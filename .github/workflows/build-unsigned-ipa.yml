@@ -1,0 +1,72 @@
+name: Build unsigned IPA (AUREA Phone Agent)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate missing binary assets
+        run: |
+          python3 - <<'PY'
+          import os, struct, wave, zlib
+          def png(path, rgb):
+              if os.path.exists(path): return
+              w=h=1024
+              raw=b''.join(b'\x00'+bytes(rgb)*w for _ in range(h))
+              def chunk(t,d):
+                  c=struct.pack('>I',len(d))+t+d
+                  return c+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+              data=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
+              open(path,'wb').write(data)
+          d='Sources/App/Assets.xcassets/AppIcon.appiconset'
+          png(d+'/AppIcon.png',(10,60,40)); png(d+'/AppIcon-Dark.png',(5,30,20)); png(d+'/AppIcon-Tinted.png',(120,120,120))
+          p='Sources/App/FinishSilent.wav'
+          if not os.path.exists(p):
+              with wave.open(p,'wb') as f:
+                  f.setnchannels(1); f.setsampwidth(2); f.setframerate(44100)
+                  f.writeframes(b'\x00\x00'*4410)
+          PY
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: List schemes
+        run: xcodebuild -list -project AdvPilot.xcodeproj
+
+      - name: Build unsigned app
+        run: |
+          set -euo pipefail
+          SCHEME="$(xcodebuild -list -project AdvPilot.xcodeproj | awk '/Schemes:/{flag=1;next} flag && NF {print $1; exit}')"
+          echo "Scheme: $SCHEME"
+          xcodebuild build \
+            -project AdvPilot.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find build/DerivedData -name '*.app' -path '*Release-iphoneos*' | head -n 1)"
+          test -n "$APP_PATH"
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          cd build && zip -qry AureaPhoneAgent-unsigned.ipa Payload
+          ls -lh AureaPhoneAgent-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AureaPhoneAgent-unsigned-ipa
+          path: build/AureaPhoneAgent-unsigned.ipa
+          retention-days: 14
