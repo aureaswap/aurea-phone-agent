@@ -12,3 +12,8 @@ Changes by AUREA:
 - Tap path wired through the gate (PhoneController+Tap.swift);
   dangerous taps return needs_approval unless aurea_approved=true.
 Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
+- Replaced the avatar renderer: ThirdParty/MusePixel/muse_pixel.c is an
+  original AUREA clean-room implementation (Apache-2.0) written from the
+  muse_pixel.h API specification only. The upstream SDK avatar is outside
+  the Apache-2.0 grant, so Scripts/fetch-muse-pixel.sh no longer fetches
+  it; it only verifies the in-repo file exists.

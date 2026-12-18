@@ -83,7 +83,7 @@ HID レポートの並び（マウス・キーボード・コンシューマー�
 | 物 | ライセンス | 注意 |
 |---|---|---|
 | [sanoTTS-jp](https://github.com/ayutaz/sanoTTS-jp) v1.2.0（`Firmware/advpilot-fw/fetch-sanotts.sh`） | コードは MIT。漢字の読みに使う `csrc/openjtalk/` は修正 BSD（Nagoya Institute of Technology）。重みは `LICENSE-MODEL.md`。辞書（`k1-dict-*.bin`）は NAIST-JDIC / UniDic 由来の BSD（`NOTICE-dictionary.txt`） | このファームは漢字の読みを有効にしてビルドするので Open JTalk のコードが入る。ファームを人に配る時は `NOTICE.txt`（`LICENSE-MODEL.md` の (A)）・用途の禁止事項・`LICENSE-APACHE-2.0.txt`・`NOTICE-openjtalk.txt`・`NOTICE-dictionary.txt` を一緒に付ける |
-| Muse Gadget SDK の `esp32/avatar/muse_pixel.c`（commit `6a1630e`、`Scripts/fetch-muse-pixel.sh`） | SDK の README の条件 | アプリの標準アバターの描画。変更せずに使う |
+| ~~Muse Gadget SDK の `esp32/avatar/muse_pixel.c`~~ | SDK の README の条件（Apache-2.0 対象外） | AUREA フォークでは取得・同梱しない。`ThirdParty/MusePixel/muse_pixel.c` はヘッダ API 仕様のみに基づく AUREA 自前実装（Apache-2.0） |
 | ESP-IDF と `espressif/esp_new_jpeg` | Apache-2.0、ESPRESSIF MIT | `esp_new_jpeg` は Espressif の製品でだけ使える |
 | ESP-IDF v6.0.3 の部品（`Firmware/musedive-hid/` のファーム） | Apache-2.0 と、NimBLE・TinyCrypt・FreeRTOS・picolibc・TLSF・Xtensa HAL の BSD・MIT などの条件 | ファームに入る物の一覧と本文は [Firmware/musedive-hid/LICENSES/](Firmware/musedive-hid/LICENSES/README.md) |
 | Muse Gadget SDK のファーム一式（`build-stackchan.sh`） | Apache-2.0 と、SDK の README にある例外 | SDK の Jollybot アバターは Apache-2.0 の対象外 |

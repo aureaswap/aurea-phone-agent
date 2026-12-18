@@ -6,4 +6,4 @@
 
 | 場所 | 中身 |
 |---|---|
-| [MusePixel](MusePixel/README.md) | Muse の標準アバターの描画（本体の `muse_pixel.c` はビルド前に SDK から取る） |
+| [MusePixel](MusePixel/README.md) | アバター描画 API のヘッダ（Apache-2.0）と AUREA 自前実装の `muse_pixel.c`（SDK アバターは取得しない） |
