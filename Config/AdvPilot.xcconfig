@@ -1,0 +1,6 @@
+// 連携サービス（Adv Pilot Bridge）の接続先と、その入口で接続キーを渡すヘッダーの名前。
+// 環境ごとに変える値なので、本物の値は git に入れない Config/AdvPilot.local.xcconfig に書く
+// （見本: Config/AdvPilot.local.xcconfig.example）。空のままなら連携サービスは使わない。
+ADVPILOT_BRIDGE_ORIGIN = https:/$()/aureaagent.com/api/phone-agent
+ADVPILOT_BRIDGE_GATEWAY_HEADER = X-Aurea-Phone-Key
+#include? "AdvPilot.local.xcconfig"
