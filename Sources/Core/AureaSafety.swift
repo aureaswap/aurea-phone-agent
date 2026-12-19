@@ -9,6 +9,15 @@ import Foundation
 
 enum AureaApprovalCategory: String, CaseIterable {
     case send, purchasePayment, delete, sign
+
+    var japaneseLabel: String {
+        switch self {
+        case .send: return "送信"
+        case .purchasePayment: return "購入・支払い"
+        case .delete: return "削除"
+        case .sign: return "署名"
+        }
+    }
 }
 
 enum AureaGateDecision: Equatable {
@@ -56,6 +65,12 @@ final class AureaSafety: ObservableObject {
     }
 
     var anyApprovalOff: Bool { approvalOn.values.contains(false) }
+
+    /// Categories the user turned approval OFF for, in the server API's
+    /// vocabulary (sent as approval_off_categories; default empty = all ON).
+    var approvalOffCategories: [String] {
+        AureaApprovalCategory.allCases.filter { approvalOn[$0] == false }.map(\.rawValue)
+    }
 
     // MARK: Emergency stop (always available, regardless of toggles)
 

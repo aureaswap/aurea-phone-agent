@@ -1,0 +1,275 @@
+// AUREA Phone Agent in-app loop (added 2026-12-19, Apache-2.0 fork
+// modification). Instruction -> server judgement (/api/phone-agent)
+// -> local safety gate -> board tap/type -> result ack. Mirrors the
+// Android AgentEngine: the server judges, this loop never invents a
+// tap. Approval prompts wait for the user in AureaAgentView; the
+// emergency stop is always available and checked every step.
+#if !LAB_PAD
+import Foundation
+import SwiftUI
+
+@MainActor
+final class AureaAgentEngine: ObservableObject {
+    struct PendingApproval: Identifiable {
+        let id = UUID()
+        let label: String
+        let category: String
+    }
+
+    @Published private(set) var running = false
+    @Published private(set) var log: [String] = []
+    @Published private(set) var status = "指示待ち"
+    @Published var pendingApproval: PendingApproval?
+
+    private let client = AureaServerClient()
+    private var task: Task<Void, Never>?
+    private var approvalContinuation: CheckedContinuation<Bool, Never>?
+    /// One UUID per run intent; pair retries reuse it (no double charge).
+    private var lastIntentKey: String?
+    private var lastIntentGoal: String?
+
+    func start(session: PilotSession, goal: String) {
+        let trimmed = goal.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !running, !trimmed.isEmpty else { return }
+        if AureaSafety.shared.emergencyStopped {
+            append("緊急停止中です。解除してから開始してください。")
+            return
+        }
+        guard session.prepared else {
+            append("先にホームで「準備して待機する」を押して、基板接続と画面共有を始めてください。")
+            return
+        }
+        // Re-running the same goal after a failure reuses the intent key,
+        // so the start fee is charged at most once for that intent.
+        let key: String
+        if lastIntentGoal == trimmed, let existing = lastIntentKey {
+            key = existing
+        } else {
+            key = UUID().uuidString
+            lastIntentKey = key
+            lastIntentGoal = trimmed
+        }
+        running = true
+        status = "実行中"
+        task = Task { await run(session: session, goal: trimmed, idempotencyKey: key) }
+    }
+
+    func stopByUser() {
+        task?.cancel()
+        resolveApproval(false)
+        finish("停止しました")
+    }
+
+    func emergencyStop() {
+        AureaSafety.shared.emergencyStop()
+        task?.cancel()
+        resolveApproval(false)
+        finish("緊急停止しました")
+    }
+
+    func answerApproval(_ approved: Bool) { resolveApproval(approved) }
+
+    private func resolveApproval(_ approved: Bool) {
+        pendingApproval = nil
+        approvalContinuation?.resume(returning: approved)
+        approvalContinuation = nil
+    }
+
+    private func append(_ line: String) {
+        log.append(line)
+        if log.count > 200 { log.removeFirst(log.count - 200) }
+    }
+
+    private func finish(_ reason: String) {
+        running = false
+        status = reason
+        append(reason)
+        if reason == "完了しました" {
+            lastIntentKey = nil
+            lastIntentGoal = nil
+        }
+    }
+
+    private func requestApproval(label: String, category: String) async -> Bool {
+        append("承認待ち: 「\(label)」(\(category)) — AUREA AIアプリで承認してください")
+        status = "承認待ち"
+        return await withCheckedContinuation { continuation in
+            approvalContinuation = continuation
+            pendingApproval = PendingApproval(label: label, category: category)
+        }
+    }
+
+    private func run(session: PilotSession, goal: String, idempotencyKey: String) async {
+        let pair = await client.pair(idempotencyKey: idempotencyKey)
+        guard let sessionId = pair["session_id"] as? String, !sessionId.isEmpty else {
+            let error = pair["error"] as? String ?? "unknown"
+            append("接続できませんでした (\(error))。ログイン情報が古い場合は入れ直してください。")
+            finish("接続失敗")
+            return
+        }
+        let charged = (pair["charged"] as? NSNumber)?.doubleValue ?? 0
+        let billing = pair["billing"] as? String ?? "unknown"
+        let balance = (pair["balance"] as? NSNumber).map { "\($0.doubleValue)" } ?? "—"
+        append("セッション開始 (charged=\(charged), billing=\(billing), balance=\(balance))")
+        if billing == "preparing_no_auth" {
+            append("未ログインのため課金なし（準備中）。ログインすると開始時に0.01クレジットです。")
+        }
+
+        let parsed = AureaGoalParser.parse(goal)
+        if let app = parsed.appName {
+            let opened = await session.runPhoneCommand("phone.open", params: ["name": app])
+            let ok = opened["ok"] as? Bool == true
+            append("アプリ起動 \(app): \(ok ? "成功" : "失敗")")
+            if ok { try? await Task.sleep(for: .milliseconds(1200)) }
+            if Task.isCancelled || AureaSafety.shared.emergencyStopped {
+                finish("緊急停止しました"); return
+            }
+            if !ok {
+                finish("アプリを開けませんでした"); return
+            }
+        }
+
+        var approvedLabels = Set<String>()
+        var completedLabels = Set<String>()
+        var completedTypes = Set<String>()
+        var completedActions = Set<String>()
+        var steps = 0
+        let maxSteps = 30
+
+        while steps < maxSteps {
+            if Task.isCancelled || AureaSafety.shared.emergencyStopped {
+                finish("緊急停止しました"); return
+            }
+            guard let snap = await session.screen.captureSnapshot(includeImage: false) else {
+                finish("画面を読み取れませんでした（画面共有を確認）"); return
+            }
+            let size = session.calibration?.screen
+                ?? CGSize(width: 402, height: 874)
+            let elements = snap.texts.compactMap { item -> AureaScreenElement? in
+                let label = item.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !label.isEmpty, !AureaGoalParser.isGoalEcho(label: label, goal: goal)
+                else { return nil }
+                return AureaScreenElement(
+                    label: label,
+                    x: Int((item.rect.midX * size.width).rounded()),
+                    y: Int((item.rect.midY * size.height).rounded()),
+                    kind: "text")
+            }
+            append("画面要素 \(elements.count)件")
+            let reply = await client.next(
+                sessionId: sessionId, goal: goal, elements: elements,
+                approvedLabels: approvedLabels, completedLabels: completedLabels,
+                parsed: parsed, completedTypes: completedTypes,
+                completedActions: completedActions,
+                screenWidth: Int(size.width), screenHeight: Int(size.height),
+                emergencyStop: AureaSafety.shared.emergencyStopped)
+            let verdict = reply["verdict"] as? String ?? ""
+            let action = reply["action"] as? [String: Any] ?? [:]
+            let kind = action["kind"] as? String ?? "stop"
+            let label = action["target_label"] as? String ?? ""
+            let category = reply["category"] as? String ?? ""
+            append("step \(steps + 1): verdict=\(verdict) kind=\(kind) label=\(label)")
+
+            switch verdict {
+            case "emergency_stopped":
+                finish("緊急停止しました"); return
+            case "blocked_password":
+                finish("パスワード画面のため入力を止めました"); return
+            case "stop_ambiguous":
+                finish("同じ名前の要素が複数あるため止めました"); return
+            case "needs_approval":
+                if AureaSafety.shared.emergencyStopped {
+                    finish("緊急停止しました"); return
+                }
+                let ok = await requestApproval(label: label, category: category)
+                status = "実行中"
+                guard ok else { finish("承認されなかったため止めました"); return }
+                approvedLabels.insert(label)
+                continue
+            default:
+                break
+            }
+
+            if kind == "done" { finish("完了しました"); return }
+            if kind == "stop" { finish("止めました（次の操作が決められませんでした）"); return }
+            if (kind == "tap" || kind == "type"),
+               AureaGoalParser.isGoalEcho(label: label, goal: goal) {
+                finish("指示文そのものを対象にしたため止めました"); return
+            }
+            if kind == "tap", completedLabels.contains(label) {
+                finish("完了しました"); return
+            }
+            let text = action["text"] as? String
+            if kind == "type", let text, !text.isEmpty, completedTypes.contains(text) {
+                finish("完了しました"); return
+            }
+
+            // Local gate, independent of the server verdict.
+            let screenLabels = elements.map(\.label)
+            switch AureaSafety.shared.check(
+                actionKind: kind, targetLabel: label, screenLabels: screenLabels) {
+            case .emergencyStopped:
+                finish("緊急停止しました"); return
+            case .blockedPassword:
+                finish("パスワード画面のため入力を止めました"); return
+            case .needsApproval(let cat) where !approvedLabels.contains(label):
+                let ok = await requestApproval(label: label, category: cat.rawValue)
+                status = "実行中"
+                guard ok else { finish("承認されなかったため止めました"); return }
+                approvedLabels.insert(label)
+                continue
+            default:
+                break
+            }
+
+            let direction = action["direction"] as? String ?? "up"
+            let actionKey: String? = kind == "swipe"
+                ? (direction == "down" ? "swipe_down" : "swipe_up")
+                : (kind == "back" ? "back" : nil)
+            if let actionKey, completedActions.contains(actionKey) {
+                finish("完了しました"); return
+            }
+
+            let executed: Bool
+            switch kind {
+            case "tap":
+                var params: [String: Any] = ["label": label,
+                                             "aurea_approved": approvedLabels.contains(label)]
+                if let x = action["x"] as? NSNumber { params["x"] = x }
+                if let y = action["y"] as? NSNumber { params["y"] = y }
+                executed = await session.runPhoneCommand("phone.tap", params: params)["ok"] as? Bool == true
+            case "type":
+                var params: [String: Any] = ["text": text ?? ""]
+                if !label.isEmpty { params["label"] = label }
+                executed = await session.runPhoneCommand("phone.type", params: params)["ok"] as? Bool == true
+            case "swipe":
+                // Server "up" = scroll down; PhoneController names the
+                // scroll direction, so the mapping flips.
+                let dir = direction == "down" ? "up" : "down"
+                executed = await session.runPhoneCommand(
+                    "phone.swipe", params: ["direction": dir])["ok"] as? Bool == true
+            case "home":
+                executed = await session.runPhoneCommand("phone.home", params: [:])["ok"] as? Bool == true
+            case "back":
+                executed = await session.runPhoneCommand("phone.back", params: [:])["ok"] as? Bool == true
+            case "open":
+                executed = await session.runPhoneCommand(
+                    "phone.open", params: ["name": label])["ok"] as? Bool == true
+            default:
+                executed = false
+            }
+            append("実行: \(executed ? "成功" : "失敗")")
+            if executed {
+                if kind == "tap", !label.isEmpty { completedLabels.insert(label) }
+                if kind == "type", let text, !text.isEmpty { completedTypes.insert(text) }
+                if let actionKey { completedActions.insert(actionKey) }
+            }
+            steps += 1
+            await client.result(sessionId: sessionId, steps: steps)
+            if !executed { finish("実行できませんでした"); return }
+            try? await Task.sleep(for: .milliseconds(900))
+        }
+        finish("上限ステップに達したため止めました")
+    }
+}
+#endif

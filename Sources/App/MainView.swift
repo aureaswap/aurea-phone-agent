@@ -1,7 +1,7 @@
 #if !LAB_PAD
 import SwiftUI
 
-enum HomeRoute: Hashable { case details, setup, clickTest, museLink, bridge, planEditor }
+enum HomeRoute: Hashable { case details, setup, clickTest, museLink, bridge, planEditor, aureaAgent }
 
 @MainActor
 struct MainView: View {
@@ -130,6 +130,7 @@ struct MainView: View {
         case .museLink: MuseLinkView(muse: muse, busy: active)
         case .bridge: BridgeView(bridge: session.bridge, busy: active)
         case .planEditor: PlanEditorView(session: session, route: $route)
+        case .aureaAgent: AureaAgentView(session: session)
         }
     }
 

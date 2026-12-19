@@ -166,6 +166,13 @@ final class PilotSession: ObservableObject {
     // MARK: Starting and stopping
 
     func prepareAndWait(shareFirst: Bool = false) { start(shareFirst: shareFirst) { await $0.waitForInstructions() } }
+
+    /// AUREA fork 2026-12-19: one phone command for the in-app agent loop
+    /// (AureaAgentEngine), through the same controller and safety gate as
+    /// bridge commands.
+    func runPhoneCommand(_ command: String, params: [String: Any]) async -> [String: Any] {
+        await controller.handle(command: command, params: params)
+    }
     func resumeForShortcut() { start(unseen: true) { await $0.waitForInstructions() } }
     func prepareOnly() { start { $0.phase = .ready; $0.note = String(localized: "Ready") } }
     func runLocally(_ plan: PilotPlan) {

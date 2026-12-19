@@ -1,0 +1,161 @@
+// AUREA Phone Agent instruction screen (added 2026-12-19, Apache-2.0
+// fork modification). Type an instruction, AUREA judges each step on
+// the server, the board taps/types. Approval defaults ON per category,
+// uncensored defaults OFF, emergency stop is always on screen.
+// Passwords are never auto-typed. Sign-in is optional while preparing:
+// without it the start fee is not charged.
+#if !LAB_PAD
+import SwiftUI
+
+struct AureaAgentView: View {
+    @ObservedObject var session: PilotSession
+    @StateObject private var engine = AureaAgentEngine()
+    @ObservedObject private var safety = AureaSafety.shared
+    @State private var goal = ""
+    @State private var tokenInput = ""
+    @State private var signedIn = AureaKeychain.signedIn
+    @State private var confirmCategory: AureaApprovalCategory?
+    @State private var confirmUncensored = false
+
+    var body: some View {
+        List {
+            Section {
+                TextField("例: メモを開いてテストと入力して", text: $goal, axis: .vertical)
+                    .lineLimit(2...4)
+                HStack {
+                    Button(engine.running ? "実行中…" : "開始") {
+                        engine.start(session: session, goal: goal)
+                    }
+                    .disabled(engine.running || goal.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .buttonStyle(.borderedProminent)
+                    .tint(Theme.hero)
+                    .foregroundStyle(.black)
+                    if engine.running {
+                        Button("停止") { engine.stopByUser() }
+                            .buttonStyle(.bordered)
+                    }
+                    Spacer()
+                    Text(engine.status).font(.footnote).foregroundStyle(Theme.ink2)
+                }
+                if !session.prepared {
+                    Text("先にホームで「準備して待機する」を押してください（基板接続＋画面共有）。")
+                        .font(.footnote).foregroundStyle(Theme.ink2)
+                }
+            } header: {
+                Text("AUREAに指示する（準備中）")
+            } footer: {
+                Text("開始時に0.01クレジット（ログイン時のみ）。画面の文字だけをサーバーへ送り、スクリーンショットは送りません。")
+            }
+
+            Section {
+                if safety.emergencyStopped {
+                    Button("緊急停止を解除する") { safety.clearEmergencyStop() }
+                        .buttonStyle(.borderedProminent).tint(Theme.signal)
+                } else {
+                    Button("緊急停止") { engine.emergencyStop() }
+                        .buttonStyle(.borderedProminent).tint(Theme.stop)
+                }
+            } header: {
+                Text("緊急停止（常時有効）")
+            }
+
+            Section {
+                ForEach(AureaApprovalCategory.allCases, id: \.self) { category in
+                    Toggle("\(category.japaneseLabel)の前に承認する",
+                           isOn: Binding(
+                               get: { safety.approvalOn[category] == true },
+                               set: { on in
+                                   if on {
+                                       safety.setApproval(category, on: true, userConfirmed: true)
+                                   } else {
+                                       confirmCategory = category
+                                   }
+                               }))
+                }
+                Toggle("無検閲モード", isOn: Binding(
+                    get: { safety.uncensoredOn },
+                    set: { on in
+                        if on { confirmUncensored = true }
+                        else { safety.setUncensored(false, userConfirmed: true) }
+                    }))
+            } header: {
+                Text("承認とモード（既定: 承認ON・無検閲OFF）")
+            } footer: {
+                Text("パスワードの自動入力は、どの設定でも行いません。")
+            }
+
+            Section {
+                if signedIn {
+                    Text("ログイン済み（開始時に0.01クレジット）")
+                    Button("ログアウト", role: .destructive) {
+                        AureaKeychain.jwt = ""
+                        signedIn = false
+                    }
+                } else {
+                    Text("未ログイン（課金なし・準備中）")
+                    Link("aureaagent.com でログインする",
+                         destination: URL(string: "https://aureaagent.com/signin")!)
+                    SecureField("ログイン情報を貼り付け", text: $tokenInput)
+                    Button("保存する") {
+                        AureaKeychain.jwt = tokenInput
+                        tokenInput = ""
+                        signedIn = AureaKeychain.signedIn
+                    }
+                    .disabled(tokenInput.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            } header: {
+                Text("ログイン")
+            } footer: {
+                Text("ログイン情報はこのiPhoneのKeychainにだけ保存され、表示・送信ログには出しません。")
+            }
+
+            Section {
+                if engine.log.isEmpty {
+                    Text("まだ実行していません").foregroundStyle(Theme.ink2)
+                } else {
+                    ForEach(Array(engine.log.enumerated()), id: \.offset) { _, line in
+                        Text(line).font(Theme.mono)
+                    }
+                }
+            } header: {
+                Text("実行ログ")
+            }
+        }
+        .navigationTitle("AUREAに指示する")
+        .alert(item: $engine.pendingApproval) { pending in
+            Alert(
+                title: Text("承認しますか？"),
+                message: Text("「\(pending.label)」を操作しようとしています（\(pending.category)）。"),
+                primaryButton: .default(Text("承認する")) { engine.answerApproval(true) },
+                secondaryButton: .cancel(Text("止める")) { engine.answerApproval(false) })
+        }
+        .confirmationDialog(
+            "承認をOFFにしますか？",
+            isPresented: Binding(get: { confirmCategory != nil },
+                                 set: { if !$0 { confirmCategory = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("OFFにする", role: .destructive) {
+                if let category = confirmCategory {
+                    safety.setApproval(category, on: false, userConfirmed: true)
+                }
+                confirmCategory = nil
+            }
+            Button("キャンセル", role: .cancel) { confirmCategory = nil }
+        } message: {
+            Text("\(confirmCategory?.japaneseLabel ?? "")の操作が、確認なしで実行されるようになります。")
+        }
+        .confirmationDialog(
+            "無検閲モードをONにしますか？",
+            isPresented: $confirmUncensored, titleVisibility: .visible
+        ) {
+            Button("ONにする", role: .destructive) {
+                safety.setUncensored(true, userConfirmed: true)
+            }
+            Button("キャンセル", role: .cancel) {}
+        } message: {
+            Text("承認設定と緊急停止、パスワード入力の禁止はそのまま有効です。")
+        }
+    }
+}
+#endif
