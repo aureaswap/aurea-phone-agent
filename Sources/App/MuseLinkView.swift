@@ -8,7 +8,7 @@ extension MuseBridge {
 }
 
 struct MuseLinkView: View {
-    static var nameNotice: String { String(localized: "Muse sees this iPhone as “\(MuseBridge.displayName)”.") }
+    static var nameNotice: String { String(localized: "AUREA sees this iPhone as “\(MuseBridge.displayName)”.") }
     @ObservedObject var muse: MuseBridge
     /// Waiting or at work: the link may be looked at but not undone or replaced until "止める".
     let busy: Bool
@@ -46,10 +46,10 @@ struct MuseLinkView: View {
                         confirmCall = true
                     } label: {
                         if muse.probingCall { ProgressView("Checking calls…") }
-                        else { ActionRow("Check whether Muse calls work") }
+                        else { ActionRow("Check whether AUREA calls work") }
                     }
                     .disabled(!muse.paired || busy || muse.probingCall)
-                    .confirmationDialog("A call with Muse on another device will be cut off. Check anyway?", isPresented: $confirmCall, titleVisibility: .visible) {
+                    .confirmationDialog("A call with AUREA on another device will be cut off. Check anyway?", isPresented: $confirmCall, titleVisibility: .visible) {
                         Button("Check") { Task { _ = await muse.probeCall() } }
                         Button("Not now", role: .cancel) {}
                     }
@@ -57,13 +57,13 @@ struct MuseLinkView: View {
                 } header: {
                     SectionHeading(code: "03  call", title: "Calls (trial)")
                 } footer: {
-                    Text("A call with Muse on another device is cut off. No voice or screen is sent, and the call is hung up as soon as it starts.").foregroundStyle(Theme.ink2)
+                    Text("A call with AUREA on another device is cut off. No voice or screen is sent, and the call is hung up as soon as it starts.").foregroundStyle(Theme.ink2)
                 }
             }.listRowBackground(Theme.surface)
         }
-        .navigationTitle("Connect Muse")
+        .navigationTitle("Connect AUREA")
         .tint(Theme.ink).scrollContentBackground(.hidden).background(Theme.paper)
-        .confirmationDialog("Once unlinked, Muse cannot use this iPhone until the link details are imported again", isPresented: $confirmForget, titleVisibility: .visible) {
+        .confirmationDialog("Once unlinked, AUREA cannot use this iPhone until the link details are imported again", isPresented: $confirmForget, titleVisibility: .visible) {
             Button("Unlink", role: .destructive) { muse.forget() }
             Button("Not now", role: .cancel) {}
         }

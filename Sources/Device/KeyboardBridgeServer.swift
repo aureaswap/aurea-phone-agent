@@ -10,7 +10,7 @@ import Foundation
 final class KeyboardBridgeServer: ObservableObject {
     @Published private(set) var running = false
     @Published private(set) var extensionSeen = false
-    /// In English: it also goes to Muse (phone.type, device.health). `statusText` is the same for the screen.
+    /// In English: it also goes to AUREA (phone.type, device.health). `statusText` is the same for the screen.
     @Published private(set) var lastStatus = "Waiting (not connected)"
     @Published private(set) var statusText = String(localized: "Waiting (not connected)")
     @Published private(set) var lastError: String?

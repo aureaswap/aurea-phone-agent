@@ -8,7 +8,7 @@ struct FinishToast: View {
     var body: some View {
         let text = FinishNotice.text(ok: ok, reply: reply)
         HStack(spacing: Theme.Space.m) {
-            // Muse's words may say it stopped even though the last command worked, so no green or red here.
+            // AUREA's words may say it stopped even though the last command worked, so no green or red here.
             LED(color: FinishNotice.message(reply) != nil ? Theme.hero : ok ? Theme.signal : Theme.stop)
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 Text(text.title).font(Theme.Typography.homePhase)

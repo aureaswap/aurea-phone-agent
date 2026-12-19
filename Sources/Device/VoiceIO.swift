@@ -193,7 +193,7 @@ final class VoiceRecorder {
     }
 }
 
-/// Muse's replies read out on the iPhone in a clear Japanese voice (the system's own; nothing leaves the phone).
+/// AUREA's replies read out on the iPhone in a clear Japanese voice (the system's own; nothing leaves the phone).
 @MainActor
 final class ReplySpeaker: NSObject, AVSpeechSynthesizerDelegate {
     private let synthesizer = AVSpeechSynthesizer()

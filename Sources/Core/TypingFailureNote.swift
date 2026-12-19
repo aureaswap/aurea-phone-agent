@@ -1,6 +1,6 @@
 import Foundation
 
-/// The diagnosis of a failed phone.type, put on its error message. Muse passes a failed command's message on to the
+/// The diagnosis of a failed phone.type, put on its error message. AUREA passes a failed command's message on to the
 /// conversation but, on the test device, not its payload, so the reason codes would otherwise never reach whoever reads
 /// the reply. Only reason codes, counts, ratios and the executor's trace (stage names, counts, positions) go in.
 enum TypingFailureNote {
@@ -16,7 +16,7 @@ enum TypingFailureNote {
                                      "return_band", "return_anchors", "return_keys"]
 
     /// A copy already in the rows the check compares keeps the count from rising whether or not this paste added
-    /// another, so Muse is told to look for a duplicate rather than paste again.
+    /// another, so AUREA is told to look for a duplicate rather than paste again.
     static func pasteUnconfirmed(copiesBefore: Int) -> String {
         copiesBefore > 0
             ? "Paste unconfirmed: the same text was already on screen before this paste. Check the field for a duplicate before retrying."

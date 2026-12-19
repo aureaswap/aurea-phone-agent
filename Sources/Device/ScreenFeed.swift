@@ -85,7 +85,7 @@ final class ScreenFeed: ObservableObject {
             try await run.startCapture()
             guard id == generation else { try? await run.stopCapture(); return }
             choosing = false; isSharing = true
-            message = String(localized: "Sharing the screen (the text read after each operation goes to Muse, and a picture when asked)")
+            message = String(localized: "Sharing the screen (the text read after each operation goes to AUREA, and a picture when asked)")
         } catch {
             if id == generation { await stop(String(localized: "Cannot start screen sharing: \(error.localizedDescription)")) }
         }
@@ -325,7 +325,7 @@ final class ScreenStore: @unchecked Sendable {
     /// Asks the capture side to compare from the frame it already holds.
     var seedMotion: (@Sendable () -> Void)?
 
-    /// Commands nest (a debug command can run beside Muse's), so watching is counted.
+    /// Commands nest (a debug command can run beside AUREA's), so watching is counted.
     func watchMotion(_ on: Bool) {
         lock.lock()
         let starting = on && motionWatchers == 0

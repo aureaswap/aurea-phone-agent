@@ -32,7 +32,7 @@ struct DetailsView: View {
                     status("Board", link.hid, link.hid ? "Connected" : "Not connected", link.label)
                     status("Screen sharing", screen.isSharing, screen.isSharing ? "Sharing" : "Not sharing", screen.message)
                     status("Pointer", session.calibration != nil, session.calibration == nil ? "Not lined up yet" : "Lined up")
-                    status("Muse", muse.connected, muse.summaryText, muse.status)
+                    status("AUREA", muse.connected, muse.summaryText, muse.status)
                     status("Keyboard", keyboard.extensionSeen, keyboard.extensionSeen ? "Ready to use" : "Not used yet", keyboard.statusText)
                 } header: { heading("01  status", "Right now") } footer: { Text("The small print gives clues when something does not work.").foregroundStyle(Theme.ink2) }
                 Section {
@@ -43,7 +43,7 @@ struct DetailsView: View {
                     } label: { ActionRow("Show the Battery screen") }.accessibilityIdentifier("run-battery").disabled(active)
                     DisclosureGroup("Troubleshooting") {
                         Text("Use the iPhone upright")
-                        Text("A longer Auto-Lock keeps the screen from locking while MuseDive waits, so sharing does not stop")
+                        Text("A longer Auto-Lock keeps the screen from locking while AUREA AI waits, so sharing does not stop")
                         Text("Keep \(SystemPath.text(.assistiveTouch)) on and \(SystemPath.text(.dwell)) off")
                         Text(SetupView.pasteHelp)
                         Text("If the pointer is off, press “Line up the pointer again”")
@@ -53,14 +53,14 @@ struct DetailsView: View {
                 }
                 options
                 Section {
-                    Text("While the screen is shared, each operation Muse asks for sends Muse the text read from the screen afterwards. When Muse asks, a picture of the screen goes too. Pictures sent may stay with Muse (the last one is also kept as a file on Muse's VM). No video is sent.")
-                    Text("While MuseDive is prepared and the board is connected, Muse can tap, swipe, type and open apps. Pressing “Stop” or turning the board off stops it.")
-                    Text("Muse can also press send and buy buttons. Nothing stops that automatically.")
-                    Text("Anyone who can talk to the same Muse can operate this iPhone, from other devices too (the Muse app, Stack-chan).")
+                    Text("While the screen is shared, each operation AUREA asks for sends AUREA the text read from the screen afterwards. When AUREA asks, a picture of the screen goes too. Pictures sent may stay with AUREA (the last one is also kept as a file on AUREA's VM). No video is sent.")
+                    Text("While AUREA AI is prepared and the board is connected, AUREA can tap, swipe, type and open apps. Pressing “Stop” or turning the board off stops it.")
+                    Text("AUREA can also press send and buy buttons. Nothing stops that automatically.")
+                    Text("Anyone who can talk to the same AUREA can operate this iPhone, from other devices too (the AUREA app, Stack-chan).")
                     Text("Text the keyboard cannot type is pasted through the clipboard, which replaces what was on the clipboard.")
-                    Text("The keyboard link has no authentication. While MuseDive waits, other apps on this iPhone can read the text about to be typed.")
-                    AgentBubble.offered ? Text("Your voice goes to Muse and is not kept on this iPhone. While the avatar is out, the microphone stays open (the orange dot at the top of the screen).")
-                        : Text("Your voice goes to Muse and is not kept on this iPhone.")
+                    Text("The keyboard link has no authentication. While AUREA AI waits, other apps on this iPhone can read the text about to be typed.")
+                    AgentBubble.offered ? Text("Your voice goes to AUREA and is not kept on this iPhone. While the avatar is out, the microphone stays open (the orange dot at the top of the screen).")
+                        : Text("Your voice goes to AUREA and is not kept on this iPhone.")
                 } header: { heading("05  privacy", "What is seen and sent") }.font(.subheadline)
                 Section {
                     if session.history.isEmpty { Text("Nothing yet").foregroundStyle(Theme.ink2) }
@@ -85,21 +85,21 @@ struct DetailsView: View {
                 Text("10 min").tag(600)
                 Text("Until stopped").tag(0)
             }
-            Toggle("Take instructions from Muse", isOn: $session.listenToMuse).tint(Theme.signal)
+            Toggle("Take instructions from AUREA", isOn: $session.listenToMuse).tint(Theme.signal)
             Toggle("Take instructions from the board", isOn: $session.listenToBoard).tint(Theme.signal)
             if hasBridge { Toggle("Take instructions from the linked service", isOn: $session.listenToBridge).tint(Theme.signal) }
         } header: { heading("03  wait", "How to wait") } footer: {
             Group {
                 if AgentBubble.offered {
-                    Text("While MuseDive waits, Muse can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in \(AppName.display). With “Take instructions from Muse” off, MuseDive does not connect to Muse by itself while waiting; once a conversation or the avatar connects, Muse can operate.")
+                    Text("While AUREA AI waits, AUREA can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in \(AppName.display). With “Take instructions from AUREA” off, AUREA AI does not connect to AUREA by itself while waiting; once a conversation or the avatar connects, AUREA can operate.")
                 } else {
-                    Text("While MuseDive waits, Muse can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in \(AppName.display). With “Take instructions from Muse” off, MuseDive does not connect to Muse by itself while waiting; once a conversation connects, Muse can operate.")
+                    Text("While AUREA AI waits, AUREA can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in \(AppName.display). With “Take instructions from AUREA” off, AUREA AI does not connect to AUREA by itself while waiting; once a conversation connects, AUREA can operate.")
                 }
             }.foregroundStyle(Theme.ink2)
         }.disabled(active)
         Section {
             NavigationLink(value: HomeRoute.setup) { LabeledContent { Text(verbatim: "\(progress.doneCount) / \(progress.total)") } label: { Text("Setup") } }
-            NavigationLink("Connect Muse", value: HomeRoute.museLink)
+            NavigationLink("Connect AUREA", value: HomeRoute.museLink)
             if hasBridge { NavigationLink("Linked service", value: HomeRoute.bridge) }
             Button {
                 route = []

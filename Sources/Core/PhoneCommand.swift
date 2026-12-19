@@ -1,7 +1,7 @@
 import Foundation
 
 enum PhoneCommand {
-    /// phone.open's error. Muse tends to ask for Apple's apps by their English name, which a Japanese iPhone does not
+    /// phone.open's error. AUREA tends to ask for Apple's apps by their English name, which a Japanese iPhone does not
     /// show under the icon.
     static func openFailure(name: String, reason: RunReport.Reason) -> String {
         let text = "could not open \(name): \(reason.rawValue)"
@@ -46,8 +46,8 @@ enum PhoneCommand {
         return !label.isEmpty || (target["x"] is NSNumber && target["y"] is NSNumber)
     }
 
-    /// Seconds a command may wait for its turn: what is left of Muse's timeout after the longest run the command can
-    /// take and 2 s for the result's way back, so that no command runs after Muse has given up on it. 1...20 s.
+    /// Seconds a command may wait for its turn: what is left of AUREA's timeout after the longest run the command can
+    /// take and 2 s for the result's way back, so that no command runs after AUREA has given up on it. 1...20 s.
     static func queueLimit(timeout: Double?, command: String) -> Double {
         guard let timeout else { return 20 }
         // Longest run in seconds: pointer rounds, the settle cap (2.5) and OCR; home and open add their plan budgets

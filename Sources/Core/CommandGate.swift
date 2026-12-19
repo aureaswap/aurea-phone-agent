@@ -41,7 +41,7 @@ final class CommandGate {
         return true
     }
 
-    /// Muse went away: what was queued for it would run with no one to take the result.
+    /// AUREA went away: what was queued for it would run with no one to take the result.
     func expireAll() {
         let gone = pending
         pending.removeAll()

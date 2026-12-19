@@ -31,3 +31,32 @@
 8. スクショがサーバー・端末に残らない（ハッシュのみ）
 9. 無検閲ON/OFFが本人操作でのみ切り替わる
 10. 課金が開始時0.01クレジット1回だけ
+
+## 2026-12-19 サーバー側進捗
+- [x] /api/phone-agent 課金配線: pair時にJWTがあれば固定課金RPC
+      (feature phone_agent, idem=session) で開始時0.01クレジット1回。
+      JWTなし/レート未適用は charged:0 + billing状態を返す。
+      レートseedは patch #649 (phone-agent-rate-649-patch.sql) 適用待ち。
+- [x] LLMプランナー接続: PHONE_PLANNER_URL/KEY/MODEL env設定時に
+      要素ラベル+目標のみで次の一手を生成、未設定時はルールプランナー。
+      本番は現在 rule_fallback（env未設定）。
+- [x] セッションを署名付きステートレス化（isolate間共有不可の欠陥修正）。
+- [x] 本番実測: GET 200 / pair charged:0 preparing_no_auth /
+      needs_approval(send) / rule plan ok / emergency_stopped。
+      販売ページ両面200。準備中維持・告知なし。
+- [ ] patch #649適用後の実アカウント課金E2E（0.01×1回確認）
+- [ ] PHONE_PLANNER_* env設定後のプランナー実測
+- [ ] 基板到着・IPA・実機E2E 10項目
+
+## 2026-12-19 担当B追記
+- [x] SQL #649 適用済み（親エージェント既存状態）。実アカウント課金E2Eは残る
+- [x] サーバーテスト 11→23/23（ルール順序・プランナーモック・課金モック
+      charged0.01/balance・残高不足402・レート未適用・偽造セッション拒否）
+- [x] ルールプランナー改善: 目標文に複数ラベルがある場合は文中で先に
+      出る要素を先にタップ（危険カテゴリは承認ゲート通過が必須のまま）。
+      一致なしは done のまま推測タップしない
+- [x] 基板なし代替: Firmware host-tests（enroll/status）全件pass
+      （ASan/UBSan付き、status最長176/180 bytes）
+- [ ] PHONE_PLANNER_* env設定（キー発行・設定は本人判断/秘密値のため切り分け。
+      未設定時は rule_fallback で本番稼働中を実測）
+- [ ] 基板到着・IPA実機・実アカウント課金E2E

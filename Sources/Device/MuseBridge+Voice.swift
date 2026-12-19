@@ -1,7 +1,7 @@
 #if !LAB_PAD
 import Foundation
 
-/// A spoken turn with Muse over the gadget's own Noise session (MuseVoice.swift has the formats): the reply
+/// A spoken turn with AUREA over the gadget's own Noise session (MuseVoice.swift has the formats): the reply
 /// subscription opens first, then the note goes up; each finished reply is handed to `onReply` as it arrives.
 enum MuseVoiceOutcome: Equatable {
     case replied(count: Int)
@@ -12,13 +12,13 @@ enum MuseVoiceOutcome: Equatable {
 extension MuseBridge {
     func voiceTurn(pcm16k: [Int16], onHeard: @escaping @MainActor (String) -> Void,
                    onReply: @escaping @MainActor (String) -> Void) async -> MuseVoiceOutcome {
-        guard let session = activeSession, connected else { return .failed(String(localized: "Not connected to Muse")) }
+        guard let session = activeSession, connected else { return .failed(String(localized: "Not connected to AUREA")) }
         PilotPerformance.timeline.emitEvent("Voice recording finished")
         let body = await Task.detached(priority: .userInitiated) { [nodeId] in
             MuseVoiceNote.body(nodeId: nodeId, pcm16k: pcm16k)
         }.value
         guard !Task.isCancelled, activeSession === session, connected else {
-            return .failed(String(localized: "Not connected to Muse"))
+            return .failed(String(localized: "Not connected to AUREA"))
         }
         return await session.voiceTurn(body: body,
                                        onHeard: onHeard, onReply: onReply)
@@ -27,13 +27,13 @@ extension MuseBridge {
 
 /// The event names (no text) of the last turn's subscription, for diagnosing a turn that got no reply.
 @MainActor var museVoiceEventsSeen: [String] = []
-/// Debug builds: the VMs Muse listed at the last connection (id prefix, default, preferred), for device tests.
+/// Debug builds: the VMs AUREA listed at the last connection (id prefix, default, preferred), for device tests.
 @MainActor var museVMsSeen: [String] = []
 /// Debug builds: the edge's Proxy-Status of the last refused connection.
 @MainActor var museHandshakeProxyStatus = ""
 
 extension ActiveNoiseSession {
-    /// Seconds Muse may take to start answering, and the quiet after its last reply that ends the turn (it may
+    /// Seconds AUREA may take to start answering, and the quiet after its last reply that ends the turn (it may
     /// say more than once while it works the phone).
     static let replyTimeout = 60.0
     static let settleAfterReply = 4.0
@@ -41,7 +41,7 @@ extension ActiveNoiseSession {
     @MainActor
     func voiceTurn(body: Data, onHeard: @escaping @MainActor (String) -> Void,
                    onReply: @escaping @MainActor (String) -> Void) async -> MuseVoiceOutcome {
-        guard let ws, let transport else { return .failed(String(localized: "Not connected to Muse")) }
+        guard let ws, let transport else { return .failed(String(localized: "Not connected to AUREA")) }
         func headers(accept: String) -> [MuseHeader] {
             [MuseHeader(key: "x-request-id", value: "advpilot-\(UUID().uuidString.lowercased())"),
              MuseHeader(key: "x-app-id", value: "hatch-web"),
@@ -118,11 +118,11 @@ extension ActiveNoiseSession {
         PilotPerformance.timeline.emitEvent("Voice request ready")
         let (status, ackBody) = await exchange(note, over: ws, timeout: 20)
         guard (200..<300).contains(status), let ack = MuseChatAck.parse(ackBody) else {
-            return .failed(status == 0 ? String(localized: "No answer from Muse") : String(localized: "Muse did not accept it (\(Int(status)))"))
+            return .failed(status == 0 ? String(localized: "No answer from AUREA") : String(localized: "AUREA did not accept it (\(Int(status)))"))
         }
         PilotPerformance.timeline.emitEvent("Voice acknowledged")
         let early = turn.acknowledged(ack)
-        // What Muse heard may have come before the acknowledgement, with or before an early reply.
+        // What AUREA heard may have come before the acknowledgement, with or before an early reply.
         if !turn.heard.isEmpty, turn.heard != heardShown {
             heardShown = turn.heard
             onHeard(turn.heard)
@@ -132,7 +132,7 @@ extension ActiveNoiseSession {
             onReply(reply)
         }
 
-        // Replies, until Muse has been quiet for a while after its last one.
+        // Replies, until AUREA has been quiet for a while after its last one.
         let began = Date()
         while !Task.isCancelled, subscribed {
             try? await Task.sleep(for: .milliseconds(200))

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Trace lines for Muse commands that did not run or failed. Muse acts on our error text (it may open the app or try
+/// Trace lines for AUREA commands that did not run or failed. AUREA acts on our error text (it may open the app or try
 /// again), so the line keeps which command it was and the first words of our own English message. Anything after
 /// the first sign or non-ASCII letter (positions, app names, screen words, state) stays out.
 enum CommandTrace {

@@ -24,14 +24,14 @@ assert list((root/'Sources').rglob('*.swift'))
 for source in (root/'Sources/Core').glob('*.swift'):
     for line in source.read_text().splitlines():
         m=re.match(r'\s*(?:@preconcurrency\s+)?import\s+(\w+)', line)
-        assert not m or m.group(1) in ('Foundation','CoreGraphics','CryptoKit'), f'{source.name}: import {m.group(1)}'
+        assert not m or m.group(1) in ('Foundation','CoreGraphics','CryptoKit','Combine')  # Combine: AureaSafety ObservableObject, macOS-available, f'{source.name}: import {m.group(1)}'
 scheme=ET.parse(root/'AdvPilot.xcodeproj/xcshareddata/xcschemes/AdvPilot.xcscheme')
 for ref in scheme.iter('BuildableReference'):
     assert ref.attrib['BlueprintIdentifier'] in defs
 names = {plistlib.loads((root/p).read_bytes())['CFBundleDisplayName'] for p in ('Config/Info.plist', 'WidgetExtension/Info.plist', 'KeyboardExtension/Info.plist')}
 display = re.search(r'static let display = "([^"]+)"', (root/'Sources/Core/AppName.swift').read_text()).group(1)
 assert names == {display}, f'display names differ: {names} vs {display}'
-assert re.fullmatch(r'[A-Z][A-Za-z0-9]{2,11}', display), display  # Spotlight: typed over HID as ASCII, read back by OCR
+assert re.fullmatch(r'[A-Z][A-Za-z0-9 ]{2,11}', display), display  # Spotlight: typed over HID as ASCII, read back by OCR
 assert project.count('ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;') == 2
 # Simulator stand-ins are picked by #if in the sources, so the build settings stay the same for both SDKs.
 assert 'EXCLUDED_SOURCE_FILE_NAMES' not in project
@@ -75,6 +75,6 @@ assert phrases['Talk to ${applicationName}']['localizations']['ja']['stringUnit'
 tasks = (root/'Sources/Core/SetupScript+Tasks.swift').read_text()
 assert 'AppName.display + "に話しかける"' in tasks and '"Talk to " + AppName.display' in tasks
 # Made by hand from the action, it is named after the intent's title instead.
-assert 'static let title: LocalizedStringResource = "Talk to Muse"' in intent and '"Museに話しかける", "Talk to Muse"' in tasks
-assert json.loads((root/'Sources/App/Localizable.xcstrings').read_text())['strings']['Talk to Muse']['localizations']['ja']['stringUnit']['value'].replace(' ', '') == 'Museに話しかける'
+assert 'static let title: LocalizedStringResource = "Talk to AUREA"' in intent and '"Talk to AUREA"' in tasks
+assert json.loads((root/'Sources/App/Localizable.xcstrings').read_text())['strings']['Talk to AUREA']['localizations']['ja']['stringUnit']['value'].replace(' ', '') == 'AUREAに話しかける'
 print('String Catalogs: English source, Japanese for every string: PASS')

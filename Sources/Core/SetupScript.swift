@@ -1,15 +1,15 @@
 import Foundation
 import CoreGraphics
 
-/// What MuseDive sets up on the phone by itself once the board works and AssistiveTouch is on.
+/// What AUREA AI sets up on the phone by itself once the board works and AssistiveTouch is on.
 enum SetupTask: String, CaseIterable, Sendable { case createShortcut, assignSingleTap, keyboard, liveActivities }
 
 /// A page the app opens for a setup step: Core does not reach UIKit.
 enum SetupLink: Equatable, Sendable { case url(String), appSettings }
 
-/// One step of a setup script. Only the app runs these; they are not part of the plan language Muse writes.
+/// One step of a setup script. Only the app runs these; they are not part of the plan language AUREA writes.
 /// Labels are tried in the order given (the first one shown wins) and only below the navigation bar, where a page
-/// repeats its own title or the previous page's ("MuseDive" is both the back button and a switch row).
+/// repeats its own title or the previous page's ("AUREA AI" is both the back button and a switch row).
 indirect enum SetupStep: Equatable, Sendable {
     /// An ordinary plan step, carried out and checked as in a plan.
     case plan(PilotPlan.Step)

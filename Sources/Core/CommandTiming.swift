@@ -2,7 +2,7 @@ import Foundation
 
 struct CommandTiming {
     var queue = 0.0
-    /// The app's own wait before the command (the result toast or banner), so that it is not read as Muse's.
+    /// The app's own wait before the command (the result toast or banner), so that it is not read as AUREA's.
     var cue: Double?
     var pointer, settle, ocr, jpeg, upload: Double?
     var rounds: Int?

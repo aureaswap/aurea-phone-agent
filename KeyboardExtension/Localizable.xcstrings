@@ -11,12 +11,12 @@
         }
       }
     },
-    "Connected. Waiting for Muse to type": {
+    "Connected. Waiting for AUREA to type": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "つながっています。Muse の入力を待っています"
+            "value": "つながっています。AUREA の入力を待っています"
           }
         }
       }
@@ -81,12 +81,12 @@
         }
       }
     },
-    "Waiting for Muse to type": {
+    "Waiting for AUREA to type": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muse の入力を待っています"
+            "value": "AUREA の入力を待っています"
           }
         }
       }

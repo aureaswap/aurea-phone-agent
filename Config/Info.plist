@@ -9,7 +9,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>MuseDive</string>
+	<string>AUREA AI</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -23,19 +23,19 @@
 	<key>CFBundleShortVersionString</key>
 	<string>0.1</string>
 	<key>CFBundleVersion</key>
-	<string>7</string>
+	<string>8</string>
 	<key>INAlternativeAppNames</key>
-	<array><dict><key>INAlternativeAppName</key><string>ミューズダイブ</string></dict></array>
+	<array><dict><key>INAlternativeAppName</key><string>オーリア</string></dict></array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>What you say goes to your connected Muse as an instruction. Your voice is not saved on this iPhone.</string>
+	<string>What you say goes to your connected AUREA as an instruction. Your voice is not saved on this iPhone.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>MuseDive moves this iPhone's pointer and types through the connected ESP32 board.</string>
+	<string>AUREA AI moves this iPhone's pointer and types through the connected ESP32 board.</string>
 	<key>NSScreenCaptureUsageDescription</key>
-	<string>While the screen is shared, each operation Muse asks for sends Muse the text read from the screen. When Muse asks, a picture of the screen goes too. Pictures sent may stay with Muse (the last one is also kept as a file on Muse's VM). No recording is kept on this iPhone.</string>
+	<string>While the screen is shared, each operation AUREA asks for sends AUREA the text read from the screen. When AUREA asks, a picture of the screen goes too. Pictures sent may stay with AUREA (the last one is also kept as a file on AUREA's VM). No recording is kept on this iPhone.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -1,4 +1,4 @@
-// Portions translated from the Muse Gadget SDK (linux/src/musegadget/: pairing.py, ble_framing.py,
+// Portions translated from the AUREA Gadget SDK (linux/src/musegadget/: pairing.py, ble_framing.py,
 // server_hosts.py, ble_setup.py, muse_api.py; commit 6a1630e),
 // Copyright (c) Meta Platforms, Inc. and affiliates. Licensed under the Apache License, Version 2.0.
 // Modified for MuseDive for iPhone. See NOTICE and THIRD_PARTY_NOTICES.md.
@@ -6,7 +6,7 @@
 import CryptoKit
 import Foundation
 
-/// Muse Gadget BLE pairing protocol v5 (community mode, `confirm_app`), BLE chunk framing,
+/// AUREA Gadget BLE pairing protocol v5 (community mode, `confirm_app`), BLE chunk framing,
 /// VM selection, and pairing credentials model matching `muse-gadget-sdk/linux/src/musegadget/`.
 
 enum MuseBLEConstants {
@@ -14,7 +14,7 @@ enum MuseBLEConstants {
     static let rxUUID = "4d593029-28a2-4a6e-a1f0-3c2d5e8f9b01"
     static let txUUID = "d75dc4ca-7b2b-4e9c-8f0a-1d2e3f4a5b6c"
     static let defaultAPIBase = "https://aureaagent.com" // AUREA fork 2026-12-18
-    static let defaultNoiseHost = "" // AUREA fork: no Muse VM host
+    static let defaultNoiseHost = "" // AUREA fork: no AUREA VM host
     static let allowedAPIURLs: Set<String> = ["https://aureaagent.com"]
     static let allowedNoiseHosts: Set<String> = []
 }

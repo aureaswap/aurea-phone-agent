@@ -179,7 +179,7 @@ final class WorkSignal {
         }
     }
 
-    /// The result went up silently while Muse was reading its reply: its tone (and VoiceOver's word) follow the
+    /// The result went up silently while AUREA was reading its reply: its tone (and VoiceOver's word) follow the
     /// speech, unless the next job or instruction has begun.
     private func cueAfterSpeech(ok: Bool) async {
         // Later than 15 s the sound is too far removed from the action.

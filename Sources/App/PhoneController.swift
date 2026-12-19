@@ -4,7 +4,7 @@ import Foundation
 import UIKit
 
 /// Executes universal, app-agnostic iPhone commands (screen capture + OCR, coordinate/label tap,
-/// Unicode/Japanese typing via paste or HID, keys, swipes, app opening) for Muse or any AI agent.
+/// Unicode/Japanese typing via paste or HID, keys, swipes, app opening) for AUREA or any AI agent.
 @MainActor
 final class PhoneController {
     private weak var session: PilotSession?
@@ -20,7 +20,7 @@ final class PhoneController {
         self.session = session
     }
 
-    /// `arrived`: when Muse's call came in, before the app's own wait for the result notice.
+    /// `arrived`: when AUREA's call came in, before the app's own wait for the result notice.
     func handle(command: String, params: [String: Any], reservation: CommandGate.Ticket? = nil,
                 arrived: Double? = nil) async -> [String: Any] {
         if command == "device.health" {
@@ -608,7 +608,7 @@ final class PhoneController {
         guard let planText = params["plan"] as? String else { return fail("phone.run requires plan") }
         let plan: PilotPlan
         do { plan = try PlanText.parse(planText) } catch { return fail("invalid plan: \(error)") }
-        let report = await session.execute(plan, source: "Muse", limit: navigationLimit("phone.run", cap: 110))
+        let report = await session.execute(plan, source: "AUREA", limit: navigationLimit("phone.run", cap: 110))
         return await actionResult(session, cal: cal, before: nil, plan: report, planSteps: plan.steps.count,
                                   stoppedBy: session.stopCause, fields: [
             "outcome": report.outcome.rawValue, "reason": report.reason.rawValue, "failed_step": report.failedStep as Any
@@ -617,7 +617,7 @@ final class PhoneController {
 
     // MARK: - Helpers
 
-    /// A plan's budget shortened by the time this command already spent in line, so its result reaches Muse in time.
+    /// A plan's budget shortened by the time this command already spent in line, so its result reaches AUREA in time.
     private func navigationLimit(_ command: String, cap: Double) -> Double {
         PhoneCommand.planLimit(timeout: MuseBridge.timeoutSeconds(command) ?? cap + 10,
                                elapsed: HostClock.seconds - arrival, cap: cap)

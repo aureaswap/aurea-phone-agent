@@ -1,4 +1,4 @@
-// Portions translated from the Muse Gadget SDK (linux/src/musegadget/muse_api.py and link_client.py, commit 6a1630e),
+// Portions translated from the AUREA Gadget SDK (linux/src/musegadget/muse_api.py and link_client.py, commit 6a1630e),
 // Copyright (c) Meta Platforms, Inc. and affiliates. Licensed under the Apache License, Version 2.0.
 // Modified for MuseDive for iPhone. See NOTICE and THIRD_PARTY_NOTICES.md.
 
@@ -7,7 +7,7 @@ import Combine
 import Foundation
 import Security
 
-/// Connects Adv Pilot directly to the user's Muse VM as a Muse Gadget over Noise XX WebSocket.
+/// Connects Adv Pilot directly to the user's AUREA VM as a AUREA Gadget over Noise XX WebSocket.
 /// Handles VM discovery, token rotation, `link.register`, `link.invoke` -> `link.result`,
 /// and `POST /fs/upload` for full-resolution screen images.
 @MainActor
@@ -20,7 +20,7 @@ final class MuseBridge: ObservableObject {
     }
     @Published private(set) var lastCommand = ""
 
-    /// Callback invoked whenever Muse calls a registered command on this iPhone gadget.
+    /// Callback invoked whenever AUREA calls a registered command on this iPhone gadget.
     /// Returns a JSON-encodable `link.result` body (`["ok": true, "payload": ...]` or `["ok": false, "error": "..."]` with optional diagnostic payload).
     var onInvoke: (@MainActor (_ command: String, _ params: [String: Any]) async -> [String: Any])?
 
@@ -162,7 +162,7 @@ final class MuseBridge: ObservableObject {
         if paired { status = String(localized: "Paired (not connected)") }
     }
 
-    /// Uploads a file (such as a full-resolution JPEG screenshot) into the user's Muse VM filesystem
+    /// Uploads a file (such as a full-resolution JPEG screenshot) into the user's AUREA VM filesystem
     /// via `POST /fs/upload` over the active Noise session.
     func uploadFile(path: String, data: Data, filename: String = "screen.jpg",
                     mimeType: String = "image/jpeg") async -> Bool {
@@ -179,7 +179,7 @@ final class MuseBridge: ObservableObject {
                 runTask = nil
                 return
             }
-            status = String(localized: "Checking the Muse VM…")
+            status = String(localized: "Checking the AUREA VM…")
             let (vms, httpStatus) = await fetchVMs(for: current)
             if Task.isCancelled { break }
 
@@ -205,14 +205,14 @@ final class MuseBridge: ObservableObject {
             }
             #endif
             guard let selected = MuseVMSelector.select(from: vms, preferred: current.preferred_vm_id) else {
-                status = String(localized: "Cannot connect to the Muse VM (retrying soon)")
+                status = String(localized: "Cannot connect to the AUREA VM (retrying soon)")
                 connected = false
                 try? await Task.sleep(for: .seconds(backoff))
                 backoff = min(backoff * 2, 20)
                 continue
             }
 
-            status = String(localized: "Connecting to Muse (\(selected.sessionId))…")
+            status = String(localized: "Connecting to AUREA (\(selected.sessionId))…")
             let session = ActiveNoiseSession(
                 noiseHost: MuseServerHosts.noiseHost(current.noise_host),
                 vmId: selected.sessionId,
@@ -222,7 +222,7 @@ final class MuseBridge: ObservableObject {
                 guide: Self.deviceGuide,
                 onRegistered: { [weak self] in
                     self?.connected = true
-                    self?.status = String(localized: "Connected to Muse (waiting for instructions)")
+                    self?.status = String(localized: "Connected to AUREA (waiting for instructions)")
                 },
                 onInvoke: { [weak self] command, params in
                     guard let self else { return ["ok": false, "error": "session closed"] }
@@ -242,13 +242,13 @@ final class MuseBridge: ObservableObject {
             switch outcome {
             case .unpaired:
                 forget()
-                status = String(localized: "Muse removed this device")
+                status = String(localized: "AUREA removed this device")
                 return
             case .authRejected:
                 backoff = 2
                 status = String(localized: "Signing in again…")
             case .forbidden:
-                status = String(localized: "Muse refused (retrying soon)")
+                status = String(localized: "AUREA refused (retrying soon)")
                 try? await Task.sleep(for: .seconds(backoff))
                 backoff = min(backoff * 2, 20)
             case .closed(let reason):
@@ -260,7 +260,7 @@ final class MuseBridge: ObservableObject {
         runTask = nil
     }
 
-    // MARK: - Muse REST API
+    // MARK: - AUREA REST API
 
     func fetchVMs(for rec: MusePairingRecord) async -> ([MuseVM], Int?) {
         let root = MuseServerHosts.apiRoot(rec.api_url_v2)
@@ -363,7 +363,7 @@ final class MuseBridge: ObservableObject {
                 "timeout_ms": 45000,
             ],
             "phone.type": [
-                "description": "Type in the focused field or supply x,y or label with optional index to tap first. Use enter=true to tap, type and request Enter in one call. Returns tapped_x and tapped_y when tapped. Auto uses HID for single-line ASCII and tries keyboard_ext for Unicode/newlines. Auto can fall back to clipboard_hop only if the MuseDive keyboard never received the text or confirmed it skipped insertion. committed=true means verified insertion by document context or a new normalized OCR match in changed content (one OCR error per 8 characters; the last two must read exactly). False or missing is unconfirmed, not permission to retry. Check the field first. keyboard_ext and clipboard_hop failures include payload.stage. If verification fails, requested Enter is skipped (enter_sent=false). keyboard_ext reports cycles, used_globe_menu, claimed, acked and inserted (true/false/null for confirmed/skipped/unknown). clipboard_hop reports open_outcome, open_reason, failed_step, open_trace (stage names, counts and positions only), returned_to_app (screen match; return_* are codes, counts and ratios, never screen text; return_basis is text or keyboard, return_check is ok or the failed check) and verify_* counts and distance. On fallback see fallback_from and nested keyboard_ext. HID/romaji commit_requested is intent only.",
+                "description": "Type in the focused field or supply x,y or label with optional index to tap first. Use enter=true to tap, type and request Enter in one call. Returns tapped_x and tapped_y when tapped. Auto uses HID for single-line ASCII and tries keyboard_ext for Unicode/newlines. Auto can fall back to clipboard_hop only if the AUREA AI keyboard never received the text or confirmed it skipped insertion. committed=true means verified insertion by document context or a new normalized OCR match in changed content (one OCR error per 8 characters; the last two must read exactly). False or missing is unconfirmed, not permission to retry. Check the field first. keyboard_ext and clipboard_hop failures include payload.stage. If verification fails, requested Enter is skipped (enter_sent=false). keyboard_ext reports cycles, used_globe_menu, claimed, acked and inserted (true/false/null for confirmed/skipped/unknown). clipboard_hop reports open_outcome, open_reason, failed_step, open_trace (stage names, counts and positions only), returned_to_app (screen match; return_* are codes, counts and ratios, never screen text; return_basis is text or keyboard, return_check is ok or the failed check) and verify_* counts and distance. On fallback see fallback_from and nested keyboard_ext. HID/romaji commit_requested is intent only.",
                 "required": [
                     "text": ["type": "string", "description": "Exact UTF-8 text to enter (supports Japanese, Kanji, English, spaces, emoji, newlines)."],
                 ],
@@ -375,7 +375,7 @@ final class MuseBridge: ObservableObject {
                     "enter": ["type": "boolean", "description": "Press Enter/Return after entering text (default false)."],
                     "clear": ["type": "boolean", "description": "Select all and delete existing text before entering (default false)."],
                     "refocus": ["type": "boolean", "description": "Only with method clipboard_hop or paste and clear=true: after the app hop, repeat the last single phone.tap before selecting all, if no other input command came after it (default true). Auto never re-taps."],
-                    "method": ["type": "string", "description": "auto (default) uses HID for single-line ASCII, otherwise keyboard_ext. It tries clipboard_hop only when the MuseDive keyboard did not receive the text or confirmed it skipped insertion. Explicit options are keyboard_ext, clipboard_hop, hid, paste and romaji."],
+                    "method": ["type": "string", "description": "auto (default) uses HID for single-line ASCII, otherwise keyboard_ext. It tries clipboard_hop only when the AUREA AI keyboard did not receive the text or confirmed it skipped insertion. Explicit options are keyboard_ext, clipboard_hop, hid, paste and romaji."],
                 ],
                 "timeout_ms": 60000,
             ],
@@ -429,7 +429,7 @@ final class MuseBridge: ObservableObject {
                 "timeout_ms": 120000,
             ],
             "device.health": [
-                "description": "Report iPhone MuseDive status: the ESP32 board's Bluetooth HID, ScreenCaptureKit, pointer calibration, and screen dimensions.",
+                "description": "Report iPhone AUREA AI status: the ESP32 board's Bluetooth HID, ScreenCaptureKit, pointer calibration, and screen dimensions.",
                 "required": [String: Any](),
                 "optional": [String: Any](),
                 "timeout_ms": 15000,
@@ -447,13 +447,13 @@ final class MuseBridge: ObservableObject {
         ((registeredCommands()[command] as? [String: Any])?["timeout_ms"] as? Int).map { Double($0) / 1000 }
     }
 
-    /// The name Muse lists this phone under.
+    /// The name AUREA lists this phone under.
     nonisolated static let displayName = "Adv Pilot iPhone"
 
     static let deviceGuide = """
     # Adv Pilot iPhone Controller
 
-    This gadget is the MuseDive app (MuseDive for iPhone) running directly on the user's iPhone. It captures the iPhone's live screen via ScreenCaptureKit and operates any app on the iPhone through a paired ESP32 board (Cardputer, Stack-chan, or another board running the MuseDive firmware) acting as a Bluetooth mouse and keyboard.
+    This gadget is the AUREA AI app (AUREA AI for iPhone) running directly on the user's iPhone. It captures the iPhone's live screen via ScreenCaptureKit and operates any app on the iPhone through a paired ESP32 board (Cardputer, Stack-chan, or another board running the AUREA AI firmware) acting as a Bluetooth mouse and keyboard.
 
     ## How to operate any app (Observe -> Act -> Verify)
 
@@ -468,7 +468,7 @@ final class MuseBridge: ObservableObject {
     ## Notes
     - When top_hidden=true, the top 19% may contain a banner. OCR omits that strip and the JPEG remains unchanged. A `phone.tap` label found only there waits for the banner to go, then taps.
     - Screen coordinates are logical points with origin `(0, 0)` at top-left (typically `390 x 844`).
-    - Commands require the MuseDive app to be actively waiting (ScreenCaptureKit sharing on and the ESP32 board's HID connected). Call `device.health` if an action reports not ready.
+    - Commands require the AUREA AI app to be actively waiting (ScreenCaptureKit sharing on and the ESP32 board's HID connected). Call `device.health` if an action reports not ready.
     - Never assume a previous screen layout is still open; apps reopen wherever they were left.
     """
 }

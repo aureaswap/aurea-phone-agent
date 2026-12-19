@@ -1,8 +1,8 @@
 import Foundation
 
-/// A spoken turn with Muse from this iPhone, as the SDK's gadgets take one: a voice note goes up with
-/// `POST /chat/stream`, and Muse's replies come back as rows of `POST /chat/subscribe`. Muse answers gadgets in
-/// text; Muse may also call this gadget's commands while it works on the turn.
+/// A spoken turn with AUREA from this iPhone, as the SDK's gadgets take one: a voice note goes up with
+/// `POST /chat/stream`, and AUREA's replies come back as rows of `POST /chat/subscribe`. AUREA answers gadgets in
+/// text; AUREA may also call this gadget's commands while it works on the turn.
 enum MuseVoiceNote {
     static let rate = 16000
 
@@ -34,7 +34,7 @@ enum MuseVoiceNote {
     }
 }
 
-/// Muse's answer to the note: the note's own message id, and the message it continues.
+/// AUREA's answer to the note: the note's own message id, and the message it continues.
 struct MuseChatAck: Equatable, Sendable {
     let noteId: String
     let parentId: String

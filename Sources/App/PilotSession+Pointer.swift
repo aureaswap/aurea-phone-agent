@@ -3,7 +3,7 @@ import UIKit
 
 extension PilotSession {
     /// The pointer went where it was sent: AssistiveTouch is on, whatever UIAccessibility reports. With a saved
-    /// calibration a preparation never probes, so a passed click test and Muse's tracked taps also count.
+    /// calibration a preparation never probes, so a passed click test and AUREA's tracked taps also count.
     func notePointerSeen() {
         // Where iOS reports AssistiveTouch correctly, its report alone decides (a kept flag could go stale).
         guard !UIAccessibility.isAssistiveTouchRunning else { return }

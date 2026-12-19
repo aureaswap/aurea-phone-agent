@@ -10,8 +10,8 @@ struct SetupActions {
     var stop: () -> Void = {}
 }
 
-/// The setup checklist, in the order it is done in. While MuseDive sets the phone up by itself, only the run's
-/// progress shows: the pilot clicks MuseDive's link to Shortcuts on it, which must be the only one on screen.
+/// The setup checklist, in the order it is done in. While AUREA AI sets the phone up by itself, only the run's
+/// progress shows: the pilot clicks AUREA AI's link to Shortcuts on it, which must be the only one on screen.
 struct SetupView: View {
     @Environment(\.dynamicTypeSize) private var type
     let progress: SetupProgress
@@ -19,7 +19,7 @@ struct SetupView: View {
     @ObservedObject var selfSetup: SelfSetupState
     /// What the session is doing, for the run's progress (the bring-up's hints included).
     var status = ""
-    /// The session is at something else (waiting for Muse, a plan), which has to be stopped first.
+    /// The session is at something else (waiting for AUREA, a plan), which has to be stopped first.
     var busy = false
     /// Why the last run stopped, when it did.
     var problem: String?
@@ -52,17 +52,17 @@ struct SetupView: View {
             VStack(alignment: .leading, spacing: 16) {
                 intro
                 SelfSetupModule(progress: progress, selfSetup: selfSetup, busy: busy, problem: problem, start: actions.setUpRest)
-                row(.board, "Connect the board", Text("An ESP32 board (Cardputer, Stack-chan, …) running the MuseDive firmware is Muse's hands: it moves the pointer and types. Turn it on and choose it in \(SystemPath.text(.bluetooth)). It gets a ✓ once it has connected.")) {
+                row(.board, "Connect the board", Text("An ESP32 board (Cardputer, Stack-chan, …) running the AUREA AI firmware is AUREA's hands: it moves the pointer and types. Turn it on and choose it in \(SystemPath.text(.bluetooth)). It gets a ✓ once it has connected.")) {
                     if !boardName.isEmpty { Text(verbatim: boardName).font(.footnote) }
                     Button("Look for the board", action: actions.findBoard)
                 }
-                row(.assistiveTouch, "Turn on AssistiveTouch", Text("On iPhone the board's pointer only moves while AssistiveTouch is on. Turn on \(SystemPath.text(.assistiveTouch)) and leave “\(SystemPath.name(.dwell))” on the same page off. It gets a ✓ when the click test passes or the pointer moves for Muse.")) {
+                row(.assistiveTouch, "Turn on AssistiveTouch", Text("On iPhone the board's pointer only moves while AssistiveTouch is on. Turn on \(SystemPath.text(.assistiveTouch)) and leave “\(SystemPath.name(.dwell))” on the same page off. It gets a ✓ when the click test passes or the pointer moves for AUREA.")) {
                     Button("Click test", action: actions.openClickTest)
                 }
-                row(.muse, "Connect Muse", Text("Muse hears what you say and decides what to do on the iPhone.")) {
+                row(.muse, "Connect AUREA", Text("AUREA hears what you say and decides what to do on the iPhone.")) {
                     Button(progress.musePaired ? LocalizedStringKey("Check") : LocalizedStringKey("Connect"), action: actions.openMuseLink)
                 }
-                row(.permissions, "Microphone, notifications and Live Activities", Text("Your voice goes to Muse, and one notice tells you when an operation ends. Nothing you say is kept on this iPhone. To talk with the round button, turn on \(SystemPath.text(.appLiveActivities)).")) {
+                row(.permissions, "Microphone, notifications and Live Activities", Text("Your voice goes to AUREA, and one notice tells you when an operation ends. Nothing you say is kept on this iPhone. To talk with the round button, turn on \(SystemPath.text(.appLiveActivities)).")) {
                     if progress.microphone == .unknown || progress.notifications == .unknown {
                         Button("Allow", action: actions.requestPermissions)
                     }
@@ -70,7 +70,7 @@ struct SetupView: View {
                         Button("Open Settings", action: actions.openAppSettings)
                     }
                 }
-                row(.roundButton, "Make the round button", Text("With MuseDive's shortcut on AssistiveTouch's \(SystemPath.name(.singleTap)), one press starts talking from any app. It gets a ✓ once MuseDive has set it or it has been used.")) {
+                row(.roundButton, "Make the round button", Text("With AUREA AI's shortcut on AssistiveTouch's \(SystemPath.name(.singleTap)), one press starts talking from any app. It gets a ✓ once AUREA AI has set it or it has been used.")) {
                     VStack(alignment: .leading, spacing: 8) {
                         ManualSteps(task: .createShortcut)
                         ManualSteps(task: .assignSingleTap)
@@ -79,7 +79,7 @@ struct SetupView: View {
                     .font(.footnote).foregroundStyle(Theme.ink2).frame(maxWidth: .infinity, alignment: .leading)
                     ShortcutsLink()
                 }
-                row(.keyboard, "Type Japanese without switching apps (recommended)", Text("Muse then types Japanese without going back and forth between apps. In \(SystemPath.text(.appKeyboards)), turn on \(AppName.display) and “Allow Full Access”. \(Self.pasteHelp) It gets a ✓ once used.")) {
+                row(.keyboard, "Type Japanese without switching apps (recommended)", Text("AUREA then types Japanese without going back and forth between apps. In \(SystemPath.text(.appKeyboards)), turn on \(AppName.display) and “Allow Full Access”. \(Self.pasteHelp) It gets a ✓ once used.")) {
                     Button("Open Settings", action: actions.openAppSettings)
                 }
                 Text("When everything is ready, press “Prepare and wait” on the first screen. If something does not work, see Details › Troubleshooting.")
@@ -101,7 +101,7 @@ struct SetupView: View {
                         LED(color: Theme.listen, lit: progress.done(item))
                     }
                 }.accessibilityHidden(true)
-                Text("\(AppName.full) lets Muse see this iPhone and operate it. Each step gets a ✓ when it is done.")
+                Text("\(AppName.full) lets AUREA see this iPhone and operate it. Each step gets a ✓ when it is done.")
                     .font(.subheadline)
             }
         }

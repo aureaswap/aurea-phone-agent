@@ -3,7 +3,7 @@ import AVKit
 import SwiftUI
 import UIKit
 
-/// The floating agent: Adv Pilot's own "AssistiveTouch" for Muse. iOS lets no app draw over other apps except
+/// The floating agent: Adv Pilot's own "AssistiveTouch" for AUREA. iOS lets no app draw over other apps except
 /// through picture in picture, so the agent is a small video window that stays over every app. Its face shows the
 /// turn (AgentFace); its play/pause button is the one button (AgentPress): it talks, sends or stops by the turn.
 @MainActor
@@ -11,7 +11,7 @@ final class AgentBubble: NSObject, ObservableObject {
     /// The home screen and the shortcut bring the agent up only while this is true. Off: talking through the window
     /// stopped working on the device, so it is set aside and the code kept for a return.
     static let offered = false
-    static var restingStatus: String { String(localized: "With the avatar out, Muse's face floats over every app.") }
+    static var restingStatus: String { String(localized: "With the avatar out, AUREA's face floats over every app.") }
     static var floatingStatus: String {
         String(localized: "Floating. Tap the window and press ⏸ to talk, and again to send. Push the window to the screen edge to hide it.")
     }
@@ -40,7 +40,7 @@ final class AgentBubble: NSObject, ObservableObject {
     private var starting = false
     /// Since when the pilot has left the screen alone (nil while it works): the window changes only after a calm.
     private var calmSince: Date?
-    /// 2 s: Muse's commands come one after another; a change in the short gap between two would land in the next
+    /// 2 s: AUREA's commands come one after another; a change in the short gap between two would land in the next
     /// one's reading of the screen.
     static let calmSeconds = 2.0
     /// A press made iOS show the window as paused; told again that it plays once the screen is calm.
@@ -350,7 +350,7 @@ final class AgentBubble: NSObject, ObservableObject {
     private func tick() {
         if session.screenInUse { calmSince = nil } else if calmSince == nil { calmSince = Date() }
         // While the pilot finds and moves the pointer the window holds still: no new picture, no button change, and it
-        // does not fly out as Muse leaves the app. A single changed frame in the middle of a search misleads it.
+        // does not fly out as AUREA leaves the app. A single changed frame in the middle of a search misleads it.
         guard let calmSince, Date().timeIntervalSince(calmSince) >= Self.calmSeconds else { return }
         paint()
         guard let pip else { return }

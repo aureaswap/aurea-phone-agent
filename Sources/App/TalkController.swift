@@ -15,7 +15,7 @@ final class TalkController: ObservableObject {
     @Published private(set) var level = 0.0
 
     static var restingStatus: String {
-        String(localized: "Touch the face to talk to Muse. If MuseDive is not prepared yet, it prepares first.")
+        String(localized: "Touch the face to talk to AUREA. If AUREA AI is not prepared yet, it prepares first.")
     }
 
     private let session: PilotSession
@@ -24,7 +24,7 @@ final class TalkController: ObservableObject {
     let activity = TalkActivity()
     private var task: Task<Void, Never>?
 
-    /// The board, screen sharing and pointer are up and instructions are awaited; Muse can still connect in the turn.
+    /// The board, screen sharing and pointer are up and instructions are awaited; AUREA can still connect in the turn.
     var preparedHere: Bool { session.phase == .waiting && session.prepared }
 
     /// Includes queued speech so the stop button stays available through the last sentence.
@@ -162,7 +162,7 @@ final class TalkController: ObservableObject {
         }
         guard !Task.isCancelled else { return }
         guard session.muse.paired else {
-            fail(String(localized: "Muse is not connected yet. Set it up in Details › Connect Muse."))
+            fail(String(localized: "AUREA is not connected yet. Set it up in Details › Connect AUREA."))
             return
         }
         automaticStartup = shortcut == .foreground && !session.screen.isSharing
@@ -240,16 +240,16 @@ final class TalkController: ObservableObject {
         if fromShortcut { IntentTrace.note("talk response=\(!reply.isEmpty)") }
         switch outcome {
         case .replied:
-            status = String(localized: "Muse answered")
+            status = String(localized: "AUREA answered")
         case .noReply:
-            status = String(localized: "No reply from Muse (the work may still be going on)")
+            status = String(localized: "No reply from AUREA (the work may still be going on)")
         case .failed(let why):
             fail(why)
         }
     }
 
     #if DEBUG
-    /// Device tests: a recorded note goes to Muse as if it had just been said (no preparation, no microphone).
+    /// Device tests: a recorded note goes to AUREA as if it had just been said (no preparation, no microphone).
     func debugTurn(_ samples: [Int16]) async -> String {
         if !session.muse.connected {
             session.muse.connect()
@@ -270,9 +270,9 @@ final class TalkController: ObservableObject {
 
     private func awaitMuse() async -> Bool {
         if session.muse.connected { return !Task.isCancelled }
-        status = String(localized: "Connecting to Muse")
+        status = String(localized: "Connecting to AUREA")
         guard await until(20, { self.session.muse.connected }) else {
-            if !Task.isCancelled { fail(String(localized: "Cannot connect to Muse: \(session.muse.status)")) }
+            if !Task.isCancelled { fail(String(localized: "Cannot connect to AUREA: \(session.muse.status)")) }
             return false
         }
         return !Task.isCancelled

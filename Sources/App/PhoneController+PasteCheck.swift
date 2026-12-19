@@ -2,7 +2,7 @@
 import UIKit
 
 extension PhoneController {
-    /// nil once the paste shows on screen, else the error for Muse. `prior` is the screen before the hop, nil when
+    /// nil once the paste shows on screen, else the error for AUREA. `prior` is the screen before the hop, nil when
     /// Adv Pilot was already in front.
     func verifyPaste(_ text: String, prior: ScreenFeed.Snapshot?, before: ScreenFeed.Snapshot?, session: PilotSession,
                      cal: PointerCalibration, details: inout [String: Any]) async -> String? {

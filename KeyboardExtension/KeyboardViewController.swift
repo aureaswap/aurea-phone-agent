@@ -76,8 +76,8 @@ final class KeyboardViewController: UIInputViewController {
         container.translatesAutoresizingMaskIntoConstraints = false
 
         let badge = UILabel()
-        badge.text = "musedive"
-        badge.accessibilityLabel = "MuseDive"
+        badge.text = "AUREA AI"
+        badge.accessibilityLabel = "AUREA AI"
         badge.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .monospacedSystemFont(ofSize: 13, weight: .semibold))
         badge.adjustsFontForContentSizeCategory = true
         badge.isHidden = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
@@ -90,7 +90,7 @@ final class KeyboardViewController: UIInputViewController {
         statusLabel.numberOfLines = 0
         statusLabel.adjustsFontSizeToFitWidth = true
         statusLabel.minimumScaleFactor = 0.75
-        statusLabel.text = String(localized: "Waiting for Muse to type")
+        statusLabel.text = String(localized: "Waiting for AUREA to type")
 
         var config = UIButton.Configuration.tinted()
         config.image = UIImage(systemName: "globe")
@@ -189,7 +189,7 @@ final class KeyboardViewController: UIInputViewController {
                 }
                 if http.statusCode == 204 {
                     self.dot.backgroundColor = Self.idle
-                    self.statusLabel.text = String(localized: "Connected. Waiting for Muse to type")
+                    self.statusLabel.text = String(localized: "Connected. Waiting for AUREA to type")
                     return
                 }
                 guard http.statusCode == 200,

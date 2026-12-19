@@ -22,7 +22,7 @@ extension TalkPhase {
         case .idle: String(localized: "Talk")
         case .preparing: String(localized: "Getting ready")
         case .listening: String(localized: "Speak now")
-        case .sending: String(localized: "Sending to Muse")
+        case .sending: String(localized: "Sending to AUREA")
         case .thinking: String(localized: "Thinking")
         case .answering: String(localized: "Answering")
         }
@@ -59,7 +59,7 @@ extension TalkPhase {
 
     var afterTranscript: Self { self == .sending ? .thinking : self }
 
-    /// Only "speak now" gets a banner over another app. Later states come while Muse works the screen, where a banner
+    /// Only "speak now" gets a banner over another app. Later states come while AUREA works the screen, where a banner
     /// would land in what it reads and clicks; the spoken reply tells those states anyway.
     func banner(inBackground: Bool) -> Bool {
         inBackground && self == .listening

@@ -1,17 +1,17 @@
 import Foundation
 
 extension SetupLabels {
-    /// The title of MuseDive's link to its page in Shortcuts (SwiftUI's ShortcutsLink): iOS writes it as
+    /// The title of AUREA AI's link to its page in Shortcuts (SwiftUI's ShortcutsLink): iOS writes it as
     /// "<app> shortcuts" / "<app>のショートカット", or only "Shortcuts" on some systems.
     static let shortcutsLink = ["\(AppName.display) shortcuts", "\(AppName.display) Shortcuts"]
         + spacings("\(AppName.display)のショートカット") + ["Shortcuts", "ショートカット"]
 }
 
-/// "Let MuseDive set up the rest": every setup task in one run that starts on MuseDive's setup screen, so that the
-/// screen sharing goes on from one task to the next, and that ends back in MuseDive.
+/// "Let AUREA AI set up the rest": every setup task in one run that starts on AUREA AI's setup screen, so that the
+/// screen sharing goes on from one task to the next, and that ends back in AUREA AI.
 enum SelfSetup {
-    /// The app's own settings first: the settings link opens only while MuseDive is in front, which it is when the
-    /// run starts. Then the shortcut, from MuseDive's link to its page in Shortcuts, and Single-Tap last: it offers
+    /// The app's own settings first: the settings link opens only while AUREA AI is in front, which it is when the
+    /// run starts. Then the shortcut, from AUREA AI's link to its page in Shortcuts, and Single-Tap last: it offers
     /// only shortcuts that exist.
     static let order: [SetupTask] = [.keyboard, .liveActivities, .createShortcut, .assignSingleTap]
 
@@ -22,7 +22,7 @@ enum SelfSetup {
         var keyboardSeen: Bool
     }
 
-    /// Seconds MuseDive's setup screen may take to show the link once MuseDive is back in front.
+    /// Seconds AUREA AI's setup screen may take to show the link once AUREA AI is back in front.
     static let linkWait = 4.0
 
     /// Ends the run where it began.
@@ -42,8 +42,8 @@ enum SelfSetup {
         }
     }
 
-    /// The task's script as this run carries it out. `appInFront`: MuseDive is on screen as the task begins; when it is
-    /// not, the task first comes back to it, because the links it starts from only open from MuseDive.
+    /// The task's script as this run carries it out. `appInFront`: AUREA AI is on screen as the task begins; when it is
+    /// not, the task first comes back to it, because the links it starts from only open from AUREA AI.
     static func script(for task: SetupTask, appInFront: Bool) -> SetupScript {
         let base = SetupScript.script(for: task)
         let back: [SetupStep] = appInFront ? [] : [.plan(.open(names: SetupLabels.app))]

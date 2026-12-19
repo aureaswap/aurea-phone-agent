@@ -45,7 +45,7 @@ struct TalkStage: View {
     let actions: TalkActions
     @Environment(\.dynamicTypeSize) private var type
     private var listening: Bool { snapshot.phase == .listening }
-    private var stopAllNote: String { String(localized: "Also stops screen sharing and waiting for Muse") }
+    private var stopAllNote: String { String(localized: "Also stops screen sharing and waiting for AUREA") }
 
     var body: some View {
         GeometryReader { bounds in

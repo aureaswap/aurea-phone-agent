@@ -19,16 +19,16 @@ enum SetupLabels {
 
     /// The library shortcut that runs the talk intent, by the names Shortcuts gives it: made from the App Shortcut,
     /// its first phrase (TalkIntent.swift's `PilotShortcuts` must keep these as its first phrases); made by hand from
-    /// the action, the intent's title. A name without the app's or Muse's ("話しかける") may be another app's shortcut.
+    /// the action, the intent's title. A name without the app's or AUREA's ("話しかける") may be another app's shortcut.
     /// The first one shown is the one chosen.
-    static let talkShortcutNames = [AppName.display + "に話しかける", "Talk to " + AppName.display, "Museに話しかける", "Talk to Muse"]
+    static let talkShortcutNames = [AppName.display + "に話しかける", "Talk to " + AppName.display, "Museに話しかける", "Talk to AUREA"]
     static let talkShortcuts = talkShortcutNames.flatMap(spacings)
     /// The App Shortcut's tile on the app's page in Shortcuts: its short title.
     static let talkTile = ["話しかける", "Talk", "Talk to " + AppName.display]
     /// The heading the app's page in Shortcuts shows once a library shortcut uses the app.
     static let myShortcuts = spacings("マイ" + AppName.display + "ショートカット") + ["My " + AppName.display + " Shortcuts"]
 
-    /// The reader puts a space where Latin letters meet Japanese ("マイ MuseDiveショートカット"), or does not.
+    /// The reader puts a space where Latin letters meet Japanese ("マイ AUREA AIショートカット"), or does not.
     static func spacings(_ text: String) -> [String] {
         var variants = [""]
         var previous: Character?

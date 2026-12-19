@@ -103,7 +103,7 @@ final class TalkActivity {
         }
     }
 
-    /// Text already in the reader's language (or Muse's own words), handed on as it is.
+    /// Text already in the reader's language (or AUREA's own words), handed on as it is.
     private static func shown(_ text: String) -> LocalizedStringResource { LocalizedStringResource(stringLiteral: text) }
 
     func result(ok: Bool, sound: Bool, ending: Bool, reply: String?) {

@@ -14,7 +14,7 @@ struct ScreenshotGallery: View {
         } else if name == "cover" {
             Cover().ignoresSafeArea()
         } else if name == "la-listening" {
-            Text(verbatim: "Muse").task {
+            Text(verbatim: "AUREA").task {
                 if activity.begin() {
                     activity.show(.listening)
                     try? await Task.sleep(for: .milliseconds(1100))
@@ -76,10 +76,10 @@ struct ScreenshotGallery: View {
                 shot.face = .working
                 shot.face.ring = 2.0 / 3
                 shot.phaseText = String(localized: "Running: \(PilotSession.stepText(2, of: 3))")
-                shot.talkStatus = String(localized: "Muse answered")
+                shot.talkStatus = String(localized: "AUREA answered")
                 shot.heard = Self.sampleHeard
                 shot.reply = Self.sampleReply
-                shot.note = String(localized: "Muse at work: \(MuseActivity.verb(for: "phone.tap") ?? "")")
+                shot.note = String(localized: "AUREA at work: \(MuseActivity.verb(for: "phone.tap") ?? "")")
             }
             if name == "home-bubble" {
                 shot.bubbleActive = true

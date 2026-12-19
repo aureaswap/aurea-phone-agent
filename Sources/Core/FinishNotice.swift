@@ -12,11 +12,11 @@ enum FinishNotice {
         case tone, none
     }
 
-    /// Muse's words when it said something after its last job: whether the job did what was asked (an App Store
+    /// AUREA's words when it said something after its last job: whether the job did what was asked (an App Store
     /// password stops a download whose last tap still worked) is in its words, not in the last command's result.
     static func text(ok: Bool, reply: String? = nil) -> (title: String, body: String) {
-        if let message = message(reply) { return ("Muse", message) }
-        return (AgentFace.resultCaption(ok: ok), ok ? String(localized: "Muse has finished") : String(localized: "Muse's operation stopped"))
+        if let message = message(reply) { return ("AUREA", message) }
+        return (AgentFace.resultCaption(ok: ok), ok ? String(localized: "AUREA has finished") : String(localized: "AUREA's operation stopped"))
     }
 
     // 140: about four lines of a notification banner; the Live Activity shows what fits.

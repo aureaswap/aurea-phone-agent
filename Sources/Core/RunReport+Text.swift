@@ -4,7 +4,7 @@ extension RunReport {
     /// What stopped a cancelled run, when the app knows it.
     enum StopCause: Sendable { case inputLost, appOpened }
 
-    /// The error Muse shows for a run that was not verified; nil for a verified one. `total` is the plan's step count.
+    /// The error AUREA shows for a run that was not verified; nil for a verified one. `total` is the plan's step count.
     func failureText(of total: Int, stoppedBy cause: StopCause? = nil) -> String? {
         let at = failedStep.map { " at step \($0 + 1) of \(total)" } ?? ""
         // Words, not the raw "not_verified": the trace keeps the leading English words of an error.

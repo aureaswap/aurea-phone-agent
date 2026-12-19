@@ -4,8 +4,8 @@ import Foundation
 import UIKit
 
 struct TalkToPilotIntent: AudioRecordingIntent, LiveActivityIntent {
-    static let title: LocalizedStringResource = "Talk to Muse"
-    static let description = IntentDescription("Talks to Muse right on the screen you are looking at. If screen sharing is off, MuseDive prepares first.")
+    static let title: LocalizedStringResource = "Talk to AUREA"
+    static let description = IntentDescription("Talks to AUREA right on the screen you are looking at. If screen sharing is off, AUREA AI prepares first.")
     // Dynamic starts in the background and keeps Open When Run out of the existing shortcut.
     static let supportedModes: IntentModes = .foreground(.dynamic)
 
@@ -22,7 +22,7 @@ struct TalkToPilotIntent: AudioRecordingIntent, LiveActivityIntent {
             talker.talk()
             return .result()
         }
-        // Muse's own pointer may hit the button while it works the screen.
+        // AUREA's own pointer may hit the button while it works the screen.
         if session.screenInUse {
             talker.holdLive()
             return .result()

@@ -43,6 +43,7 @@ struct HomeStage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
+                        AureaDiamond(size: 20)
                         Text(AppName.full.lowercased()).font(.system(.headline, design: .monospaced, weight: .bold))
                             .lineLimit(1).minimumScaleFactor(0.36)
                         Spacer(minLength: 8)
@@ -105,8 +106,12 @@ struct HomeStage: View {
 
     private var status: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(snapshot.phaseText).font(Theme.Typography.homePhase).monospacedDigit()
-                .accessibilityIdentifier("phase")
+            HStack(spacing: 10) {
+                Text(snapshot.phaseText).font(Theme.Typography.homePhase).monospacedDigit()
+                    .accessibilityIdentifier("phase")
+                AureaStatusPill(state: snapshot.active ? .working : .idle,
+                                label: snapshot.active ? "Working" : "Idle")
+            }
             HStack(alignment: .firstTextBaseline) {
                 if snapshot.noteIsProblem { warning }
                 Text(snapshot.note).font(Theme.Typography.homeNote)
@@ -129,7 +134,7 @@ struct HomeStage: View {
             }
             Text(snapshot.talkStatus).foregroundStyle(Theme.ink2).accessibilityIdentifier("talk-status")
             if !snapshot.heard.isEmpty { Text("You: “\(snapshot.heard)”").foregroundStyle(Theme.ink2) }
-            if !snapshot.reply.isEmpty { Text("Muse: “\(snapshot.reply)”") }
+            if !snapshot.reply.isEmpty { Text("AUREA: “\(snapshot.reply)”") }
         }
     }
 
@@ -188,7 +193,7 @@ struct HomeStage: View {
 private extension SetupProgress.Hint {
     var text: String {
         switch self {
-        case .museNotPaired: String(localized: "Muse is not connected yet")
+        case .museNotPaired: String(localized: "AUREA is not connected yet")
         case .assistiveTouchOff: String(localized: "Turn on AssistiveTouch. If this shows although it is on, check it with Details › Click test and it goes away.")
         case .microphoneDenied: String(localized: "The microphone is not allowed")
         case .liveActivitiesOff: String(localized: "Live Activities are off")

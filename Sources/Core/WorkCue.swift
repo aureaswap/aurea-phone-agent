@@ -9,16 +9,16 @@ struct WorkCue {
         case result(ok: Bool)
     }
 
-    // Muse thinks a few seconds between two tool calls: shorter splits one job in two, longer delays the result.
+    // AUREA thinks a few seconds between two tool calls: shorter splits one job in two, longer delays the result.
     static let quietSeconds = 6.0
-    // Muse usually calls a tool within 1–2 s of announcing it. After 2.5 s without a call,
+    // AUREA usually calls a tool within 1–2 s of announcing it. After 2.5 s without a call,
     // treat the reply as the answer (safe range about 1.5–4 s).
     static let replyGrace = 2.5
-    // Bound the silence if Muse never returns a reply after its last command.
+    // Bound the silence if AUREA never returns a reply after its last command.
     static let longestWait = 30.0
     // Keep the result readable for a glance before restoring the turn caption.
     static let resultSeconds = 3.0
-    // Muse's own sentence takes longer to read than the mark.
+    // AUREA's own sentence takes longer to read than the mark.
     static let replySeconds = 6.0
 
     private var working = false
@@ -26,7 +26,7 @@ struct WorkCue {
     private var replies: [String] = []
     private var lastEnd: (time: Double, ok: Bool)?
     private(set) var resultUntil: Double?
-    /// What Muse said after its last job, shown with the result instead of the plain mark (nil: it said nothing).
+    /// What AUREA said after its last job, shown with the result instead of the plain mark (nil: it said nothing).
     private(set) var finishReply: String?
 
     mutating func begin(at time: Double) -> Event? {
@@ -44,7 +44,7 @@ struct WorkCue {
         forgetReplies()
     }
 
-    /// Muse called something other than a phone job (camera.capture): it is still at work, so a reply before this
+    /// AUREA called something other than a phone job (camera.capture): it is still at work, so a reply before this
     /// call was not its answer.
     mutating func invoked() { forgetReplies() }
 

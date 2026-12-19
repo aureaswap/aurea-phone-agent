@@ -106,7 +106,7 @@ enum AgentPress: Equatable, Sendable {
     /// Not prepared: preparing needs Adv Pilot in front (the screen-sharing sheet) and the window out of the way
     /// (the pointer adjustment clicks all over the screen), so it is never started from the window.
     case needsApp
-    /// The pilot is moving the pointer for Muse: the press may be Muse's own click landing on the window.
+    /// The pilot is moving the pointer for AUREA: the press may be AUREA's own click landing on the window.
     case wait
 
     static func on(_ phase: TalkPhase, ready: Bool, pilotAtWork: Bool) -> AgentPress {

@@ -1,4 +1,4 @@
-// Portions translated from the Muse Gadget SDK (linux/src/musegadget/noise/ and link_client.py, commit 6a1630e),
+// Portions translated from the AUREA Gadget SDK (linux/src/musegadget/noise/ and link_client.py, commit 6a1630e),
 // Copyright (c) Meta Platforms, Inc. and affiliates. Licensed under the Apache License, Version 2.0.
 // Modified for MuseDive for iPhone. See NOTICE and THIRD_PARTY_NOTICES.md.
 
@@ -6,7 +6,7 @@ import CryptoKit
 import Foundation
 
 /// Minimal protobuf primitives and Noise XX (`Noise_XX_25519_AESGCM_SHA256`) transport
-/// compatible with the Muse Gadget SDK (`linux/src/musegadget/noise/`).
+/// compatible with the AUREA Gadget SDK (`linux/src/musegadget/noise/`).
 enum MuseNoiseError: Error, LocalizedError, Equatable {
     case proto(String)
     case protocolError(String)
@@ -15,10 +15,10 @@ enum MuseNoiseError: Error, LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .proto(let msg): "Muse protobuf error: \(msg)"
-        case .protocolError(let msg): "Muse Noise error: \(msg)"
-        case .poisoned: "Muse Noise state poisoned after prior failure"
-        case .payloadTooLarge(let n): "Muse payload too large (\(n) bytes)"
+        case .proto(let msg): "AUREA protobuf error: \(msg)"
+        case .protocolError(let msg): "AUREA Noise error: \(msg)"
+        case .poisoned: "AUREA Noise state poisoned after prior failure"
+        case .payloadTooLarge(let n): "AUREA payload too large (\(n) bytes)"
         }
     }
 }

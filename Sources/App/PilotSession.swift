@@ -3,7 +3,7 @@ import Combine
 import SwiftUI
 import UIKit
 
-/// The one owner of "what is MuseDive doing now": bringing the board and the capture up, waiting for an
+/// The one owner of "what is AUREA AI doing now": bringing the board and the capture up, waiting for an
 /// instruction, running a plan or setting the phone up. Everything that may send input goes through here, one at a time.
 @MainActor
 final class PilotSession: ObservableObject {
@@ -37,7 +37,7 @@ final class PilotSession: ObservableObject {
     let bridge = RelayBridge()
     let muse = MuseBridge()
     let keyboard = KeyboardBridgeServer()
-    /// "話しかける": the one-button voice turn with Muse (TalkController.swift).
+    /// "話しかける": the one-button voice turn with AUREA (TalkController.swift).
     private(set) lazy var talker = TalkController(session: self)
     private(set) lazy var workSignal = WorkSignal(session: self)
     private(set) lazy var bubble = AgentBubble(session: self, talker: talker)
@@ -47,7 +47,7 @@ final class PilotSession: ObservableObject {
     static let shared = PilotSession()
     let clock = HostClock()
     @Published private(set) var phase = Phase.idle
-    @Published private(set) var note = String(localized: "Press “Prepare and wait”: MuseDive connects the board, shares the screen and lines up the pointer, then waits for Muse.") { didSet { noteIsProblem = false } }
+    @Published private(set) var note = String(localized: "Press “Prepare and wait”: AUREA AI connects the board, shares the screen and lines up the pointer, then waits for AUREA.") { didSet { noteIsProblem = false } }
     @Published private(set) var noteIsProblem = false
     @Published private(set) var calibration: PointerCalibration?
     @Published private(set) var history = [Record]()
@@ -61,7 +61,7 @@ final class PilotSession: ObservableObject {
     /// Why the relay could not be asked for an instruction, while waiting; nil when the last poll went through.
     @Published private(set) var bridgeProblem: String?
     private var board = BoardQueue()
-    /// Muse commands being carried out right now (each may move the pointer and read the screen).
+    /// AUREA commands being carried out right now (each may move the pointer and read the screen).
     private var commandsAtWork = 0
     /// Around the pointer adjustment, which clicks all over the screen: anything floating over it (the agent's
     /// window) has to step aside and may come back after.
@@ -80,11 +80,11 @@ final class PilotSession: ObservableObject {
     private var ending: Task<Void, Never>?
     private var current: UUID?
     private var leftTheFront = false
-    /// What cancelled the last plan, when it was not the user's stop (that also ends the link to Muse).
+    /// What cancelled the last plan, when it was not the user's stop (that also ends the link to AUREA).
     private(set) var stopCause: RunReport.StopCause?
     /// A stop that already wrote why the run ended; the cancelled run then leaves that note alone.
     private(set) var stopNoted = false
-    /// "Let MuseDive set up the rest" (PilotSession+Setup.swift).
+    /// "Let AUREA AI set up the rest" (PilotSession+Setup.swift).
     let selfSetup = SelfSetupState()
     private var executor: PlanExecutor?
     private var watchers = Set<AnyCancellable>()
@@ -121,7 +121,7 @@ final class PilotSession: ObservableObject {
                         + "Wait until device.health shows hid_connected true."]
             }
             if let verb = MuseActivity.verb(for: command) {
-                let doing = String(localized: "Muse at work: \(verb)")
+                let doing = String(localized: "AUREA at work: \(verb)")
                 if self.note != doing { self.note = doing }
             }
             let canPaint = !self.screenInUse
@@ -142,7 +142,7 @@ final class PilotSession: ObservableObject {
             let result = await self.controller.handle(command: command, params: params, reservation: reservation, arrived: arrived)
             if result["ok"] as? Bool != true { IntentTrace.note(CommandTrace.failure(command: command, result: result)) }
             if phone { self.workSignal.end(ok: result["ok"] as? Bool == true) }
-            // Muse may have replied while the call ran: that reply was not its answer either.
+            // AUREA may have replied while the call ran: that reply was not its answer either.
             if atWork { self.workSignal.invoked() }
             return result
         }
@@ -176,7 +176,7 @@ final class PilotSession: ObservableObject {
         }
     }
 
-    /// Nothing is awaited any more: the capture may stay on only while MuseDive itself is on screen.
+    /// Nothing is awaited any more: the capture may stay on only while AUREA AI itself is on screen.
     func settleAfterWork() async {
         if UIApplication.shared.applicationState == .active, readiness.canWait {
             phase = .ready
@@ -263,7 +263,7 @@ final class PilotSession: ObservableObject {
 
     func stop(caller: StaticString = #function) {
         IntentTrace.note("stop by \(caller)")
-        halt(String(localized: "Stopped. Screen sharing and the link to Muse are off too."))
+        halt(String(localized: "Stopped. Screen sharing and the link to AUREA are off too."))
     }
 
     /// Ends whatever is going on and leaves nothing behind that could act later: no capture, no relay that still
@@ -294,8 +294,8 @@ final class PilotSession: ObservableObject {
         if case .ready = phase { phase = .idle; Task { await screen.stop() } }
     }
 
-    /// Someone brought MuseDive back while a plan was at work elsewhere: the plan would go on clicking on this screen.
-    /// Setting the phone up comes back to MuseDive on purpose.
+    /// Someone brought AUREA AI back while a plan was at work elsewhere: the plan would go on clicking on this screen.
+    /// Setting the phone up comes back to AUREA AI on purpose.
     func cameToFront() {
         guard leftTheFront, executor != nil, !selfSetup.running else { return }
         stopCause = .appOpened
@@ -485,7 +485,7 @@ final class PilotSession: ObservableObject {
         var nextLookup: Double?
         while !Task.isCancelled, readiness.canWait, waitEnds.map({ $0 > Date() }) ?? true {
             guard prepared else {
-                if nextLookup == nil { note = String(localized: "Waiting for the board to connect. Until then Muse can do nothing.") }
+                if nextLookup == nil { note = String(localized: "Waiting for the board to connect. Until then AUREA can do nothing.") }
                 // A BLE scan gives up after 12 s. Retry only while still waiting for instructions.
                 if nextLookup.map({ clock.now >= $0 }) ?? true {
                     link.find()
@@ -547,7 +547,7 @@ final class PilotSession: ObservableObject {
         dropBoardJobs()
         if bridge.connected { _ = try? await bridge.next(armed: false) }
         waitEnds = nil
-        note = String(localized: "The waiting time is over, so MuseDive stopped waiting.")
+        note = String(localized: "The waiting time is over, so AUREA AI stopped waiting.")
         await settleAfterWork()
     }
 
@@ -636,7 +636,7 @@ final class PilotSession: ObservableObject {
     // MARK: Running a plan
 
     func execute(_ plan: PilotPlan, source: String, limit: Double?) async -> RunReport {
-        // A plan asked for by Muse while waiting runs inside the wait: afterwards it is still waiting.
+        // A plan asked for by AUREA while waiting runs inside the wait: afterwards it is still waiting.
         let waitingBefore = phase == .waiting
         let count = plan.steps.count
         let ran = await withRunner { runner in
@@ -674,7 +674,7 @@ final class PilotSession: ObservableObject {
     }
 
     /// Hands a new executor to `body` as the session's run, for a plan or for setting the phone up: a stop, a lost
-    /// board, lost sharing or MuseDive brought to the front cancel it alike. nil when the session is not prepared.
+    /// board, lost sharing or AUREA AI brought to the front cancel it alike. nil when the session is not prepared.
     func withRunner<T>(_ body: (PlanExecutor) async -> T) async -> T? {
         guard let calibration, prepared else { return nil }
         let runner = PlanExecutor(hands: link, eyes: screen, clock: clock, calibration: calibration,
@@ -701,7 +701,7 @@ final class PilotSession: ObservableObject {
 
     static func stepText(_ step: Int, of count: Int) -> String { String(localized: "Step \(step)/\(count)") }
     static var waitingNote: String {
-        String(localized: "Muse can see this iPhone's screen and operate it. Press “Stop” when you are finished.")
+        String(localized: "AUREA can see this iPhone's screen and operate it. Press “Stop” when you are finished.")
     }
     static var pointerMissing: String {
         String(localized: "The pointer is not on screen. Turn on \(SystemPath.text(.assistiveTouch)), then press again.")

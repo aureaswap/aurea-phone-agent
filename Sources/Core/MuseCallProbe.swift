@@ -137,17 +137,17 @@ enum MuseCallProbe {
                 return ack ? String(localized: "Calls work. A call started and was hung up right away.")
                     : String(localized: "A call started. It was asked to hang up right away, but the end was not confirmed.")
             case .notDeployed(let code):
-                return String(localized: "Not available yet (Muse does not take calls: 404\(suffix(code))). Talking with voice messages works as before.")
-            case .refused(let status, let code): return String(localized: "Muse did not take the call (\(status)\(suffix(code))).")
-            case .reset(let code): return String(localized: "Muse turned the call down (reset_\(Int(code))).")
+                return String(localized: "Not available yet (AUREA does not take calls: 404\(suffix(code))). Talking with voice messages works as before.")
+            case .refused(let status, let code): return String(localized: "AUREA did not take the call (\(status)\(suffix(code))).")
+            case .reset(let code): return String(localized: "AUREA turned the call down (reset_\(Int(code))).")
             case .failed(let code):
                 guard let detail = clean(code) else { return String(localized: "The request went through, but the call did not start.") }
                 return String(localized: "The request went through, but the call did not start (\(detail)).")
             case .unconfirmed: return String(localized: "The request went through, but whether the call starts could not be confirmed.")
-            case .noAnswer: return String(localized: "Muse did not answer the call.")
+            case .noAnswer: return String(localized: "AUREA did not answer the call.")
             case .needsWaitOnce: return String(localized: "The sign-in needs renewing. Press “Check the connection” above, and try again once connected.")
-            case .cannotConnect(let reason): return reason == "busy" ? String(localized: "Already checking calls.") : String(localized: "Could not connect to Muse.")
-            case .notPaired: return String(localized: "Connect Muse first.")
+            case .cannotConnect(let reason): return reason == "busy" ? String(localized: "Already checking calls.") : String(localized: "Could not connect to AUREA.")
+            case .notPaired: return String(localized: "Connect AUREA first.")
             }
         }
 
