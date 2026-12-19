@@ -24,11 +24,11 @@ assert list((root/'Sources').rglob('*.swift'))
 for source in (root/'Sources/Core').glob('*.swift'):
     for line in source.read_text().splitlines():
         m=re.match(r'\s*(?:@preconcurrency\s+)?import\s+(\w+)', line)
-        assert not m or m.group(1) in ('Foundation','CoreGraphics','CryptoKit','Combine')  # Combine: AureaSafety ObservableObject, macOS-available, f'{source.name}: import {m.group(1)}'
+        assert not m or m.group(1) in ('Foundation','CoreGraphics','CryptoKit','Combine','Security')  # Combine: AureaSafety ObservableObject, macOS-available, f'{source.name}: import {m.group(1)}'
 scheme=ET.parse(root/'AdvPilot.xcodeproj/xcshareddata/xcschemes/AdvPilot.xcscheme')
 for ref in scheme.iter('BuildableReference'):
     assert ref.attrib['BlueprintIdentifier'] in defs
-names = {plistlib.loads((root/p).read_bytes())['CFBundleDisplayName'] for p in ('Config/Info.plist', 'WidgetExtension/Info.plist', 'KeyboardExtension/Info.plist')}
+names = {plistlib.loads((root/p).read_bytes())[k] for p in ('Config/Info.plist', 'WidgetExtension/Info.plist', 'KeyboardExtension/Info.plist') for k in ('CFBundleDisplayName', 'CFBundleName')}
 display = re.search(r'static let display = "([^"]+)"', (root/'Sources/Core/AppName.swift').read_text()).group(1)
 assert names == {display}, f'display names differ: {names} vs {display}'
 assert re.fullmatch(r'[A-Z][A-Za-z0-9 ]{2,11}', display), display  # Spotlight: typed over HID as ASCII, read back by OCR
@@ -65,7 +65,9 @@ for target, folder in [('AgentFlickKeyboard', 'KeyboardExtension'), ('AdvPilotWi
     assert any('PBXResourcesBuildPhase' in entry(p) and build in entry(p) for p in re.findall(r'[0-9A-F]{24}', phases)), target
 info = plistlib.loads((root/'Config/Info.plist').read_bytes())
 usage = {k for k in info if k.endswith('UsageDescription')}
-assert usage == set(json.loads((root/'Sources/App/InfoPlist.xcstrings').read_text())['strings']), usage
+catalog = json.loads((root/'Sources/App/InfoPlist.xcstrings').read_text())['strings']
+assert usage | {'CFBundleDisplayName', 'CFBundleName'} == set(catalog), usage
+assert all(catalog[k]['localizations']['ja']['stringUnit']['value'] == display for k in ('CFBundleDisplayName', 'CFBundleName'))
 assert all(info[k].isascii() for k in usage), 'usage descriptions are the English source'
 # The library shortcut made from the talk App Shortcut is named after its first phrase; the setup looks for it by name.
 intent = (root/'Sources/App/TalkIntent.swift').read_text()

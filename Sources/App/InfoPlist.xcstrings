@@ -30,6 +30,26 @@
           }
         }
       }
+    },
+    "CFBundleDisplayName": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA AI"
+          }
+        }
+      }
+    },
+    "CFBundleName": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA AI"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

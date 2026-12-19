@@ -448,10 +448,10 @@ final class MuseBridge: ObservableObject {
     }
 
     /// The name AUREA lists this phone under.
-    nonisolated static let displayName = "Adv Pilot iPhone"
+    nonisolated static let displayName = "AUREA AI iPhone"
 
     static let deviceGuide = """
-    # Adv Pilot iPhone Controller
+    # AUREA AI iPhone Controller
 
     This gadget is the AUREA AI app (AUREA AI for iPhone) running directly on the user's iPhone. It captures the iPhone's live screen via ScreenCaptureKit and operates any app on the iPhone through a paired ESP32 board (Cardputer, Stack-chan, or another board running the AUREA AI firmware) acting as a Bluetooth mouse and keyboard.
 
@@ -597,7 +597,7 @@ final class ActiveNoiseSession {
                     "version": "0.2.0",
                     "device_family": "gadget",
                     "model_id": "advpilot-iphone",
-                    "metadata": ["model_name": "Adv Pilot iPhone"],
+                    "metadata": ["model_name": "AUREA AI iPhone"],
                     "is_wakeup_supported": false,
                     "commands_v2": commands,
                 ] as [String: Any],
