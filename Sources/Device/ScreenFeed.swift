@@ -21,9 +21,9 @@ final class ScreenFeed: ObservableObject {
     let store = ScreenStore()
     /// Timing of a wait that never saw the screen come to rest (counts and ages only), for diagnosing a run.
     var onUnsettled: ((String) -> Void)?
-    private let picker = SCContentSharingPicker.shared
-    private lazy var receiver = PickerBridge(self)
-    private var stream: SCStream?
+    private var pickerBox: AnyObject?
+    private var receiverBox: AnyObject?
+    private var streamBox: AnyObject?
     private var sink: FrameSink?
     private var generation: UUID?
     private var observing = false
@@ -35,6 +35,11 @@ final class ScreenFeed: ObservableObject {
 
     func start() {
         guard !isSharing, !choosing, UIApplication.shared.applicationState == .active else { return }
+        guard #available(iOS 27, *) else {
+            message = String(localized: "Screen sharing needs iOS 27 or later. Update iOS to use screen sharing.")
+            return
+        }
+        let picker = SCContentSharingPicker.shared
         guard picker.isAvailable else {
             message = String(localized: "Screen sharing is not available. Check iOS and the device's restrictions.")
             return
@@ -44,16 +49,19 @@ final class ScreenFeed: ObservableObject {
         var settings = SCContentSharingPickerConfiguration()
         settings.showsMicrophoneControl = false
         picker.defaultConfiguration = settings
+        let receiver = PickerBridge(self)
+        receiverBox = receiver; pickerBox = picker
         picker.add(receiver); observing = true
         picker.isActive = true
         picker.present(using: .display)
     }
 
-    var selectionPending: Bool { choosing && stream == nil }
-    var awaitingSelection: Bool { selectionPending && observing && picker.isActive }
+    var selectionPending: Bool { choosing && streamBox == nil }
+    var awaitingSelection: Bool { if #available(iOS 27, *) { return selectionPending && observing && (pickerBox as? SCContentSharingPicker)?.isActive == true }; return false }
 
+    @available(iOS 27, *)
     func selected(_ filter: SCContentFilter) async {
-        guard choosing, stream == nil, let id = generation else { return }
+        guard choosing, streamBox == nil, let id = generation else { return }
         guard filter.style == .display else {
             await stop(String(localized: "Share the entire screen: choose “\(SystemPath.shareEntireScreen())”"))
             return
@@ -67,10 +75,11 @@ final class ScreenFeed: ObservableObject {
         c.capturesAudio = false
         c.captureDynamicRange = .SDR
         let output = FrameSink(store)
+        let receiver = receiverBox as? PickerBridge
         let run = SCStream(filter: filter, configuration: c, delegate: receiver)
-        sink = output; stream = run
+        sink = output; streamBox = run
         do {
-            try run.addStreamOutput(output, type: .screen, sampleHandlerQueue: output.queue)
+            try run.addStreamOutput(StreamOutputAdapter(output), type: .screen, sampleHandlerQueue: output.queue)
             try await run.startCapture()
             guard id == generation else { try? await run.stopCapture(); return }
             choosing = false; isSharing = true
@@ -85,8 +94,8 @@ final class ScreenFeed: ObservableObject {
         await stop(String(localized: "Screen sharing was cancelled"))
     }
 
-    func failed(_ error: Error, stream candidate: SCStream? = nil) async {
-        if let candidate, stream !== candidate { return }
+    func failed(_ error: Error, stream candidate: AnyObject? = nil) async {
+        if let candidate, streamBox !== candidate { return }
         #if !LAB_PAD
         IntentTrace.note("stream error=\((error as NSError).code)")
         #endif
@@ -98,11 +107,15 @@ final class ScreenFeed: ObservableObject {
         if isSharing { IntentTrace.note("sharing stopped by \(caller)") }
         #endif
         generation = nil; choosing = false; isSharing = false
-        let oldRun = stream; stream = nil; sink = nil
+        let oldRun = streamBox; streamBox = nil; sink = nil
         store.reset()
-        if observing { picker.isActive = false; picker.remove(receiver); observing = false }
+        if #available(iOS 27, *), observing, let picker = pickerBox as? SCContentSharingPicker,
+           let receiver = receiverBox as? PickerBridge {
+            picker.isActive = false; picker.remove(receiver)
+        }
+        observing = false; pickerBox = nil; receiverBox = nil
         message = text
-        try? await oldRun?.stopCapture()
+        if #available(iOS 27, *) { try? await (oldRun as? SCStream)?.stopCapture() }
         if oldRun != nil { stoppedAt = HostClock.seconds }
     }
 
@@ -426,6 +439,7 @@ final class ScreenStore: @unchecked Sendable {
     }
 }
 
+@available(iOS 27, *)
 private final class PickerBridge: NSObject, SCContentSharingPickerObserver, SCStreamDelegate, @unchecked Sendable {
     weak var owner: ScreenFeed?
     init(_ owner: ScreenFeed) { self.owner = owner }
@@ -443,7 +457,7 @@ private final class PickerBridge: NSObject, SCContentSharingPickerObserver, SCSt
     }
 }
 
-private final class FrameSink: NSObject, SCStreamOutput, @unchecked Sendable {
+private final class FrameSink: NSObject, @unchecked Sendable {
     let queue = DispatchQueue(label: "AdvPilot.screen", qos: .userInitiated)
     // Each cache belongs to one serial queue and dies with this capture session.
     private let encoder = DispatchQueue(label: "AdvPilot.jpeg", qos: .userInitiated)
@@ -562,15 +576,7 @@ private final class FrameSink: NSObject, SCStreamOutput, @unchecked Sendable {
         }
     }
 
-    func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard type == .screen, sample.isValid,
-              let rows = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
-              let info = rows.first, let status = info[.status] as? Int,
-              status == SCFrameStatus.complete.rawValue || status == SCFrameStatus.started.rawValue,
-              let pixels = CMSampleBufferGetImageBuffer(sample),
-              let displayTime = info[.displayTime] as? NSNumber else { return }
-        let stamp = CMClockMakeHostTimeFromSystemUnits(displayTime.uint64Value).seconds
-        guard stamp.isFinite, stamp > 0, stamp <= HostClock.seconds + 0.05 else { return }
+    func ingest(pixels: CVPixelBuffer, stamp: Double) {
         store.frameArrived(at: stamp)
         held = (pixels, stamp)
         if !pendingGrids.isEmpty {
@@ -821,6 +827,23 @@ private final class FrameSink: NSObject, SCStreamOutput, @unchecked Sendable {
                                  format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
         }
         store.measured(.init(at: stamp, red: ProbeLogic.redShare(swatch), green: ProbeLogic.greenShare(swatch)))
+    }
+}
+
+@available(iOS 27, *)
+private final class StreamOutputAdapter: NSObject, SCStreamOutput, @unchecked Sendable {
+    private let sink: FrameSink
+    init(_ sink: FrameSink) { self.sink = sink }
+    func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard type == .screen, sample.isValid,
+              let rows = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
+              let info = rows.first, let status = info[.status] as? Int,
+              status == SCFrameStatus.complete.rawValue || status == SCFrameStatus.started.rawValue,
+              let pixels = CMSampleBufferGetImageBuffer(sample),
+              let displayTime = info[.displayTime] as? NSNumber else { return }
+        let stamp = CMClockMakeHostTimeFromSystemUnits(displayTime.uint64Value).seconds
+        guard stamp.isFinite, stamp > 0, stamp <= HostClock.seconds + 0.05 else { return }
+        sink.ingest(pixels: pixels, stamp: stamp)
     }
 }
 #endif
