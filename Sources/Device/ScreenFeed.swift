@@ -14,7 +14,8 @@ import Vision
 
 /// The phone's own screen, captured and read on the device. Frames arrive only while something on the screen changes.
 @MainActor
-final class ScreenFeed: ObservableObject {
+@available(iOS 27, *)
+final class ScreenFeed27: ObservableObject {
     @Published private(set) var isSharing = false
     @Published private(set) var choosing = false
     @Published private(set) var message = String(localized: "Screen sharing is off")
@@ -221,7 +222,7 @@ private final class OnceContinuation<T: Sendable>: @unchecked Sendable {
     }
 }
 
-extension ScreenFeed: PilotEyes {
+extension ScreenFeed27: PilotEyes {
     var alive: Bool { isSharing }
     func want(_ labels: Set<String>) { store.want(labels) }
     func latest() -> ScreenReading? { store.reading() }
@@ -427,8 +428,8 @@ final class ScreenStore: @unchecked Sendable {
 }
 
 private final class PickerBridge: NSObject, SCContentSharingPickerObserver, SCStreamDelegate, @unchecked Sendable {
-    weak var owner: ScreenFeed?
-    init(_ owner: ScreenFeed) { self.owner = owner }
+    weak var owner: ScreenFeed27?
+    init(_ owner: ScreenFeed27) { self.owner = owner }
     func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
         Task { @MainActor [weak self] in await self?.owner?.selected(filter) }
     }
