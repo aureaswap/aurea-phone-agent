@@ -21,6 +21,46 @@ struct AureaAgentView: View {
     var body: some View {
         List {
             Section {
+                VertStageView(
+                    state: VertState.from(
+                        listening: speech.listening,
+                        running: engine.running,
+                        approvalPending: engine.pendingApproval != nil,
+                        emergencyStopped: safety.emergencyStopped,
+                        status: engine.status),
+                    detail: engine.status)
+                    .listRowBackground(Color.clear)
+                if !goal.trimmingCharacters(in: .whitespaces).isEmpty {
+                    VertBubble(text: goal, isUser: true)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+                if !engine.lastReply.isEmpty {
+                    VertBubble(text: engine.lastReply)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(["Safariで天気を検索して",
+                                 "Chromeで天気を検索して",
+                                 "ファイルを開いて",
+                                 "メモを開いてテストと入力して",
+                                 "設定を開いて接続をタップして"],
+                                id: \.self) { example in
+                            Button(example) { goal = example }
+                                .buttonStyle(.bordered)
+                                .font(.footnote)
+                        }
+                    }
+                }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                NavigationLink("ワークスペース・メール（準備中）") {
+                    AureaWorkspaceView()
+                }
+            }
+            Section {
                 TextField("例: メモを開いてテストと入力して", text: $goal, axis: .vertical)
                     .lineLimit(2...4)
                 HStack {
@@ -75,18 +115,6 @@ struct AureaAgentView: View {
                 Text("AUREAに指示する（準備中）")
             } footer: {
                 Text("開始時に0.01クレジット（ログイン時のみ）。画面の文字だけをサーバーへ送り、スクリーンショットは送りません。返答の声は\(engine.speaker.voiceName)\(engine.speaker.hasHighQualityVoice ? "（高品質）" : "。設定＞アクセシビリティ＞読み上げコンテンツで高品質な日本語の声をダウンロードすると、より自然になります")。")
-            }
-
-            Section {
-                if safety.emergencyStopped {
-                    Button("緊急停止を解除する") { safety.clearEmergencyStop() }
-                        .buttonStyle(.borderedProminent).tint(Theme.signal)
-                } else {
-                    Button("緊急停止") { speech.cancel(); engine.emergencyStop() }
-                        .buttonStyle(.borderedProminent).tint(Theme.stop)
-                }
-            } header: {
-                Text("緊急停止（常時有効）")
             }
 
             Section {
@@ -152,6 +180,17 @@ struct AureaAgentView: View {
             }
         }
         .navigationTitle("AUREAに指示する")
+        .safeAreaInset(edge: .bottom) {
+            if safety.emergencyStopped {
+                Button("緊急停止を解除する") { safety.clearEmergencyStop() }
+                    .buttonStyle(.borderedProminent).tint(Theme.signal)
+                    .padding(.vertical, 8)
+            } else {
+                Button("緊急停止") { speech.cancel(); engine.emergencyStop() }
+                    .buttonStyle(.borderedProminent).tint(Theme.stop)
+                    .padding(.vertical, 8)
+            }
+        }
         .alert(item: $engine.pendingApproval) { pending in
             Alert(
                 title: Text("承認しますか？"),

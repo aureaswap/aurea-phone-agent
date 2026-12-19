@@ -19,6 +19,8 @@ final class AureaAgentEngine: ObservableObject {
     @Published private(set) var running = false
     @Published private(set) var log: [String] = []
     @Published private(set) var status = "指示待ち"
+    /// Latest spoken reply, shown as a bubble under Vert.
+    @Published private(set) var lastReply = ""
     @Published var pendingApproval: PendingApproval?
 
     private let client = AureaServerClient()
@@ -56,7 +58,8 @@ final class AureaAgentEngine: ObservableObject {
         }
         running = true
         status = "実行中"
-        if voiceReplies { speaker.say("承知しました。\(trimmed)を行います。") }
+        lastReply = "承知しました。\(trimmed)を行います。"
+        if voiceReplies { speaker.say(lastReply) }
         task = Task { await run(session: session, goal: trimmed, idempotencyKey: key) }
     }
 
@@ -164,6 +167,14 @@ final class AureaAgentEngine: ObservableObject {
         var completedActions = Set<String>()
         var steps = 0
         let maxSteps = 30
+        var history: [[String: Any]] = []
+        var lastAction: [String: Any]? = nil
+        var previousLabels: [String] = []
+        // Completion is only recorded after the server verifies the
+        // previous action on the fresh screen (build 15 loop).
+        var pendingLabel: String? = nil
+        var pendingType: String? = nil
+        var pendingActionKey: String? = nil
 
         while steps < maxSteps {
             if Task.isCancelled || AureaSafety.shared.emergencyStopped {
@@ -191,13 +202,35 @@ final class AureaAgentEngine: ObservableObject {
                 parsed: parsed, completedTypes: completedTypes,
                 completedActions: completedActions,
                 screenWidth: Int(size.width), screenHeight: Int(size.height),
-                emergencyStop: AureaSafety.shared.emergencyStopped)
+                emergencyStop: AureaSafety.shared.emergencyStopped,
+                history: history, lastAction: lastAction,
+                previousLabels: previousLabels)
             let verdict = reply["verdict"] as? String ?? ""
             let action = reply["action"] as? [String: Any] ?? [:]
             let kind = action["kind"] as? String ?? "stop"
             let label = action["target_label"] as? String ?? ""
             let category = reply["category"] as? String ?? ""
             append("step \(steps + 1): verdict=\(verdict) kind=\(kind) label=\(label)")
+            if let browserAction = action["browser_action"] as? String,
+               !browserAction.isEmpty {
+                append("ブラウザ操作: \(browserAction)")
+            }
+            let verification = reply["verification"] as? [String: Any]
+            let verifyStatus = verification?["status"] as? String ?? ""
+            if !verifyStatus.isEmpty {
+                append("検証: \(verifyStatus)")
+            }
+            if verifyStatus != "failed" {
+                if let pendingLabel { completedLabels.insert(pendingLabel) }
+                if let pendingType { completedTypes.insert(pendingType) }
+                if let pendingActionKey {
+                    completedActions.insert(pendingActionKey)
+                }
+            }
+            pendingLabel = nil; pendingType = nil; pendingActionKey = nil
+            if let say = reply["say"] as? String, !say.isEmpty {
+                lastReply = say
+            }
 
             switch verdict {
             case "emergency_stopped":
@@ -206,6 +239,23 @@ final class AureaAgentEngine: ObservableObject {
                 finish("パスワード画面のため入力を止めました"); return
             case "stop_ambiguous":
                 finish("同じ名前の要素が複数あるため止めました"); return
+            case "needs_clarification":
+                let question = reply["question"] as? String
+                    ?? reply["say"] as? String
+                    ?? "もう少し具体的に教えてください。"
+                lastReply = question
+                if voiceReplies { speaker.say(question) }
+                finish("聞き返しました: \(question)"); return
+            case "blocked_forbidden":
+                finish("しないでと言われた操作のため実行しませんでした"); return
+            case "condition_not_met":
+                finish("条件に当てはまらなかったため、何も実行しませんでした"); return
+            case "stop_not_found":
+                finish("対象が画面に見つからなかったため止めました"); return
+            case "stop_retry_exhausted":
+                finish("うまくいかなかったため止めました"); return
+            case "stop_step_limit":
+                finish("上限ステップに達したため止めました"); return
             case "needs_approval":
                 if AureaSafety.shared.emergencyStopped {
                     finish("緊急停止しました"); return
@@ -288,13 +338,23 @@ final class AureaAgentEngine: ObservableObject {
                 executed = false
             }
             append("実行: \(executed ? "成功" : "失敗")")
+            previousLabels = screenLabels
+            var record: [String: Any] = ["kind": kind, "label": label,
+                                         "ok": executed]
+            if let text, !text.isEmpty { record["text"] = text }
+            history.append(record)
+            lastAction = record
             if executed {
-                if kind == "tap", !label.isEmpty { completedLabels.insert(label) }
-                if kind == "type", let text, !text.isEmpty { completedTypes.insert(text) }
-                if let actionKey { completedActions.insert(actionKey) }
+                if kind == "tap", !label.isEmpty { pendingLabel = label }
+                if kind == "type", let text, !text.isEmpty {
+                    pendingType = text
+                }
+                if let actionKey { pendingActionKey = actionKey }
             }
             steps += 1
-            await client.result(sessionId: sessionId, steps: steps)
+            await client.result(sessionId: sessionId, steps: steps,
+                                outcome: ["kind": kind, "label": label,
+                                          "ok": executed])
             if !executed { finish("実行できませんでした"); return }
             try? await Task.sleep(for: .milliseconds(900))
         }

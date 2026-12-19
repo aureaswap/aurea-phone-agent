@@ -249,6 +249,10 @@ final class ReplySpeaker: NSObject, AVSpeechSynthesizerDelegate {
     /// bracketed asides and symbol runs.
     static func naturalText(_ text: String) -> String {
         var t = text
+        // Brand reading is always オーリア (never あうれあ); display keeps AUREA.
+        t = t.replacingOccurrences(of: "AUREA", with: "オーリア", options: .caseInsensitive)
+        t = t.replacingOccurrences(of: "あうれあ", with: "オーリア")
+        t = t.replacingOccurrences(of: "アウレア", with: "オーリア")
         t = t.replacingOccurrences(of: "https?://\\S+", with: "リンク", options: .regularExpression)
         t = t.replacingOccurrences(of: "[*_#>`~|]", with: "", options: .regularExpression)
         t = t.replacingOccurrences(of: "\\([^)]*\\)", with: "", options: .regularExpression)

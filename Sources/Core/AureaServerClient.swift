@@ -73,7 +73,10 @@ struct AureaServerClient {
               approvedLabels: Set<String>, completedLabels: Set<String>,
               parsed: AureaParsedGoal, completedTypes: Set<String>,
               completedActions: Set<String>, screenWidth: Int, screenHeight: Int,
-              emergencyStop: Bool) async -> [String: Any] {
+              emergencyStop: Bool,
+              history: [[String: Any]] = [],
+              lastAction: [String: Any]? = nil,
+              previousLabels: [String] = []) async -> [String: Any] {
         let safety = AureaSafety.shared
         let body: [String: Any] = [
             "session_id": sessionId,
@@ -96,13 +99,19 @@ struct AureaServerClient {
             "emergency_stop": emergencyStop,
             "uncensored": safety.uncensoredOn,
             "platform": "ios",
+            "history": Array(history.suffix(30)),
+            "last_action": lastAction ?? [:],
+            "previous_labels": Array(previousLabels.prefix(200)),
         ]
         return await post("/api/phone-agent/next", body)
     }
 
-    func result(sessionId: String, steps: Int) async {
-        _ = await post("/api/phone-agent/result",
-                       ["session_id": sessionId, "steps": steps])
+    func result(sessionId: String, steps: Int,
+                outcome: [String: Any]? = nil) async {
+        var body: [String: Any] = ["session_id": sessionId,
+                                   "steps": steps]
+        if let outcome { body["outcome"] = outcome }
+        _ = await post("/api/phone-agent/result", body)
     }
 
     private func post(_ path: String, _ body: [String: Any]) async -> [String: Any] {
