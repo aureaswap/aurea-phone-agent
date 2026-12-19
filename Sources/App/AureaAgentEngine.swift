@@ -180,7 +180,19 @@ final class AureaAgentEngine: ObservableObject {
             if Task.isCancelled || AureaSafety.shared.emergencyStopped {
                 finish("緊急停止しました"); return
             }
-            guard let snap = await session.screen.captureSnapshot(includeImage: false) else {
+            var snap = await session.screen.captureSnapshot(includeImage: false)
+            if snap?.texts.isEmpty == true {
+                // Icon-only / still-loading screen: one fresh-frame
+                // recapture before asking the server, which then
+                // takes the coordinate fallback for known chrome
+                // or answers screen_unreadable (never false-done).
+                try? await Task.sleep(for: .milliseconds(800))
+                if Task.isCancelled || AureaSafety.shared.emergencyStopped {
+                    finish("緊急停止しました"); return
+                }
+                snap = await session.screen.captureSnapshot(includeImage: false) ?? snap
+            }
+            guard let snap else {
                 finish("画面を読み取れませんでした（画面共有を確認）"); return
             }
             let size = session.calibration?.screen
@@ -214,6 +226,13 @@ final class AureaAgentEngine: ObservableObject {
             if let browserAction = action["browser_action"] as? String,
                !browserAction.isEmpty {
                 append("ブラウザ操作: \(browserAction)")
+            }
+            if let folderAction = action["folder_action"] as? String,
+               !folderAction.isEmpty {
+                append("ファイル操作: \(folderAction)")
+            }
+            if action["fallback"] as? String == "coordinate" {
+                append("座標タップで操作します（アイコンのみの画面）")
             }
             let verification = reply["verification"] as? [String: Any]
             let verifyStatus = verification?["status"] as? String ?? ""
@@ -250,6 +269,8 @@ final class AureaAgentEngine: ObservableObject {
                 finish("しないでと言われた操作のため実行しませんでした"); return
             case "condition_not_met":
                 finish("条件に当てはまらなかったため、何も実行しませんでした"); return
+            case "screen_unreadable":
+                finish("画面を読み取れませんでした（画面共有を確認）"); return
             case "stop_not_found":
                 finish("対象が画面に見つからなかったため止めました"); return
             case "stop_retry_exhausted":
@@ -309,6 +330,9 @@ final class AureaAgentEngine: ObservableObject {
                 finish("完了しました"); return
             }
 
+            if Task.isCancelled || AureaSafety.shared.emergencyStopped {
+                finish("緊急停止しました"); return
+            }
             let executed: Bool
             switch kind {
             case "tap":
@@ -316,6 +340,9 @@ final class AureaAgentEngine: ObservableObject {
                                              "aurea_approved": approvedLabels.contains(label)]
                 if let x = action["x"] as? NSNumber { params["x"] = x }
                 if let y = action["y"] as? NSNumber { params["y"] = y }
+                if let ms = action["long_press_ms"] as? NSNumber {
+                    params["long_press_ms"] = ms
+                }
                 executed = await session.runPhoneCommand("phone.tap", params: params)["ok"] as? Bool == true
             case "type":
                 var params: [String: Any] = ["text": text ?? ""]

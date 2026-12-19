@@ -44,7 +44,8 @@ struct AureaAgentView: View {
                     HStack(spacing: 8) {
                         ForEach(["Safariで天気を検索して",
                                  "Chromeで天気を検索して",
-                                 "ファイルを開いて",
+                                 "ダウンロードフォルダを開いて",
+                                 "画面中央をタップして",
                                  "メモを開いてテストと入力して",
                                  "設定を開いて接続をタップして"],
                                 id: \.self) { example in

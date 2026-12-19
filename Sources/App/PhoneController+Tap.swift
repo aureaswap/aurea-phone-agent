@@ -41,14 +41,23 @@ extension PhoneController {
                 snap = fresh
             }
             let found = matches(visibleTexts(snap.texts))
-            guard index < found.count else {
+            if index < found.count {
+                let r = found[index].rect
+                targetPoint = CGPoint(x: r.midX * size.width, y: r.midY * size.height)
+            } else if let xNum = params["x"] as? NSNumber,
+                      let yNum = params["y"] as? NSNumber {
+                // Coordinate fallback (build 16): icon-only chrome
+                // (browser address bar/tabs, Files menu) has no OCR
+                // label; the server supplied a known-position x/y.
+                // The approval/emergency gate above already ran on
+                // the semantic label.
+                targetPoint = CGPoint(x: xNum.doubleValue, y: yNum.doubleValue)
+            } else {
                 return [
                     "ok": false,
                     "error": "label not found on screen: \(label)",
                 ]
             }
-            let r = found[index].rect
-            targetPoint = CGPoint(x: r.midX * size.width, y: r.midY * size.height)
         } else if let xNum = params["x"] as? NSNumber, let yNum = params["y"] as? NSNumber {
             targetPoint = CGPoint(x: xNum.doubleValue, y: yNum.doubleValue)
         }

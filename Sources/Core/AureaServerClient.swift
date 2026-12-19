@@ -102,6 +102,11 @@ struct AureaServerClient {
             "history": Array(history.suffix(30)),
             "last_action": lastAction ?? [:],
             "previous_labels": Array(previousLabels.prefix(200)),
+            // Screen-share provenance (build 16): frames come from
+            // ScreenCaptureKit and are OCR'd on-device; only labels
+            // and coordinates leave the phone, never image bytes.
+            "capture_source": "screencapturekit_ocr",
+            "ocr_count": elements.count,
         ]
         return await post("/api/phone-agent/next", body)
     }
