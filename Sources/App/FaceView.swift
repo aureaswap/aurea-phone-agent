@@ -43,41 +43,84 @@ extension PilotSession {
     }
 }
 
+/// AUREA's face: Vert, the green dragon (official logo art). The state stays readable without the old
+/// pixel robot: off is dimmed and desaturated, idle is full colour with a green ring, listening and
+/// speaking pulse, thinking shows a turning violet arc, working fills a green progress arc, error is red.
 struct FaceView: View {
     let face: AgentFace
     let size: CGFloat
     var still = false
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @Environment(\.displayScale) private var scale
     @State private var visible = false
 
-    var body: some View {
-        let pixels = max(1, floor(size * scale / 64))
-        let side = pixels * 64 / scale
-        TimelineView(.animation(minimumInterval: 0.04, paused: still || reduce || !visible || phase != .active)) { _ in
-            let frame = still || reduce ? AgentFacePainter.still(face) : MuseDisplay.shared.live(face).image
-            Image(decorative: frame, scale: 1).interpolation(.none).resizable()
+    private var pose: MusePose { MusePose(face) }
+    private var mode: MusePose.Mode { pose.mode }
+    private var working: Bool { pose.working }
+
+    private var ringColor: Color {
+        if working { return Color(red: 0.16, green: 0.78, blue: 0.42) }
+        switch mode {
+        case .off: return Color.white.opacity(0.35)
+        case .idle: return Color(red: 0.16, green: 0.78, blue: 0.42)
+        case .listening: return Aurea.gold
+        case .boot, .thinking: return Aurea.violet
+        case .speaking: return Aurea.gold
+        case .error: return Color(red: 0.92, green: 0.3, blue: 0.3)
         }
-        .frame(width: side, height: side)
-        .overlay {
-            if pixels >= 3 {
-                Canvas { context, bounds in
-                    var grid = Path()
-                    for i in 1..<64 {
-                        let x = (CGFloat(i) * pixels + 0.5) / scale
-                        grid.move(to: CGPoint(x: x, y: 0))
-                        grid.addLine(to: CGPoint(x: x, y: bounds.height))
-                        grid.move(to: CGPoint(x: 0, y: x))
-                        grid.addLine(to: CGPoint(x: bounds.width, y: x))
-                    }
-                    context.stroke(grid, with: .color(.black.opacity(0.14)), lineWidth: 1 / scale)
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 0.05, paused: still || reduce || !visible || phase != .active)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            let pulse = still || reduce ? 0.0 : sin(t * 6)
+            ZStack {
+                Image("VertFace").resizable().scaledToFill()
+                    .saturation(mode == .off ? 0.2 : 1)
+                    .brightness(mode == .off ? -0.28 : 0)
+                    .scaleEffect(mode == .speaking ? 1 + 0.015 * pulse : 1)
+                ring(at: t)
+                if mode == .off {
+                    Image(systemName: "moon.zzz.fill")
+                        .font(.system(size: max(14, size * 0.11), weight: .bold))
+                        .foregroundStyle(Color.white.opacity(0.85))
+                        .shadow(color: .black.opacity(0.7), radius: 4)
+                        .offset(x: size * 0.3, y: -size * 0.3)
                 }
             }
         }
-        .frame(width: size, height: size).background(.black)
+        .frame(width: size, height: size)
+        .background(Color(red: 0.02, green: 0.05, blue: 0.14))
+        .clipped()
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
         .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func ring(at t: Double) -> some View {
+        let inset = max(3, size * 0.02)
+        let width = max(3, size * 0.022)
+        if working {
+            Circle().trim(from: 0, to: max(0.04, min(1, face.ring)))
+                .stroke(ringColor, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .rotationEffect(.degrees(-90)).padding(inset)
+            Circle().stroke(ringColor.opacity(0.25), lineWidth: width).padding(inset)
+        } else if mode == .thinking || mode == .boot {
+            Circle().trim(from: 0, to: 0.3)
+                .stroke(ringColor, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .rotationEffect(.degrees(still || reduce ? -90 : t.truncatingRemainder(dividingBy: 1.2) / 1.2 * 360))
+                .padding(inset)
+            Circle().stroke(ringColor.opacity(0.25), lineWidth: width).padding(inset)
+        } else if mode == .listening {
+            Circle().stroke(ringColor.opacity(0.45 + 0.55 * min(1, max(0, face.ring))),
+                            lineWidth: width + CGFloat(min(1, max(0, face.ring))) * width)
+                .padding(inset)
+        } else if mode == .speaking {
+            Circle().stroke(ringColor.opacity(0.65 + 0.35 * abs(sin(t * 6))), lineWidth: width).padding(inset)
+        } else if mode == .off {
+            Circle().stroke(ringColor, style: StrokeStyle(lineWidth: width, dash: [6, 6])).padding(inset)
+        } else {
+            Circle().stroke(ringColor.opacity(0.9), lineWidth: width).padding(inset)
+        }
     }
 }
 
