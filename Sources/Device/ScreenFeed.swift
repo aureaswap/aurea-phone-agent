@@ -92,7 +92,7 @@ final class ScreenFeed: ObservableObject {
     }
 
     func cancelled() async {
-        guard choosing, stream == nil else { return }
+        guard choosing, streamBox == nil else { return }
         await stop(String(localized: "Screen sharing was cancelled"))
     }
 
