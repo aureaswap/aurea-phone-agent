@@ -111,31 +111,15 @@ final class ScreenFeed27: ObservableObject {
     func measureColour(in region: CGRect?) { store.setColourRegion(region) }
     var colour: ScreenStore.Colour? { store.colour }
 
-    struct TextItem: Sendable {
-        let text: String
-        /// Normalized top-left coordinates (0...1).
-        let rect: CGRect
-    }
-
-    struct Snapshot: Sendable {
-        let jpeg: Data
-        let pixelSize: CGSize
-        let texts: [TextItem]
-        let grid: ProbeLogic.Grid?
-        let frameAt: Double
-        let jpegSeconds, ocrSeconds: Double?
-        let ocrCached: Bool
-    }
-
     /// Captures the current screen on demand as JPEG + full OCR text boxes + grayscale grid.
     func captureSnapshot(maxDimension: CGFloat = 768, quality: CGFloat = 0.65,
                          includeImage: Bool = true, recognize: Bool = true,
-                         onJPEG: (@Sendable (Data) -> Void)? = nil, timeout: Double = 3.0) async -> Snapshot? {
+                         onJPEG: (@Sendable (Data) -> Void)? = nil, timeout: Double = 3.0) async -> ScreenFeed.Snapshot? {
         guard isSharing, let sink else { return nil }
         let timeline = PilotPerformance.timeline
         let interval = timeline.beginInterval("Screen snapshot", id: timeline.makeSignpostID())
         defer { timeline.endInterval("Screen snapshot", interval) }
-        let result: Snapshot? = await withCheckedContinuation { cont in
+        let result: ScreenFeed.Snapshot? = await withCheckedContinuation { cont in
             let box = OnceContinuation(cont)
             let options = FrameSink.Options(maxDimension: maxDimension, quality: quality, includeImage: includeImage,
                                             recognize: recognize, onJPEG: onJPEG)
