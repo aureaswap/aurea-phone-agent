@@ -3,13 +3,13 @@ import SwiftUI
 
 /// App-only tokens. Avatar and Live Activity colours live with AgentFacePainter: the widget cannot read this file.
 enum Theme {
-    static let paper = adaptive(0xE4E4E1, 0x121212)
-    static let surface = adaptive(0xEFEFEC, 0x1C1C1C)
-    static let key = adaptive(0xF7F7F5, 0x262626)
-    static let ink = adaptive(0x111111, 0xF2F2F2)
-    static let ink2 = adaptive(0x535351, 0xB8B8B5)       // 6.0:1 on paper, 6.7:1 on surface; dark 9.4:1 and 8.6:1
-    static let hairline = adaptive(0xCBCBC6, 0x2E2E2E)
-    static let hero = rgb(0xFF5B14)
+    static let paper = adaptive(0xEEF0FA, 0x0A0F1E)
+    static let surface = adaptive(0xF7F7FC, 0x182040)
+    static let key = adaptive(0xFFFFFF, 0x232C52)
+    static let ink = adaptive(0x11142B, 0xF4F2FF)
+    static let ink2 = adaptive(0x4B4F6E, 0xA7ACC2)
+    static let hairline = adaptive(0xC9CBE8, 0x39415F)
+    static let hero = rgb(0xFFD700)
     static let stop = rgb(0xF03A2E)
     static let caution = ink
     static let socket = rgb(0x757575)

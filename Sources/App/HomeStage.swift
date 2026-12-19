@@ -44,7 +44,9 @@ struct HomeStage: View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
                         AureaDiamond(size: 20)
-                        Text(AppName.full.lowercased()).font(.system(.headline, design: .monospaced, weight: .bold))
+                        Text(AppName.full).font(.system(.headline, design: .rounded, weight: .heavy))
+                            .foregroundStyle(LinearGradient(colors: [Aurea.gold, Aurea.violetSoft],
+                                                            startPoint: .leading, endPoint: .trailing))
                             .lineLimit(1).minimumScaleFactor(0.36)
                         Spacer(minLength: 8)
                         Button("Details", action: actions.details).buttonStyle(InstrumentKey())
@@ -88,13 +90,21 @@ struct HomeStage: View {
         } label: {
             VStack(spacing: 0) {
                 FaceView(face: snapshot.face, size: side)
+                    .clipShape(Circle())
+                    .overlay(Circle().strokeBorder(
+                        LinearGradient(colors: [Aurea.gold, Color(red: 0.16, green: 0.78, blue: 0.42), Aurea.violet],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 3))
+                    .shadow(color: Aurea.violet.opacity(0.55), radius: 18)
+                    .padding(.top, 14)
                 DisplayStrip(face: snapshot.face, expiry: snapshot.expiry)
-                    .padding(.horizontal, 16).padding(.bottom, 16)
+                    .padding(.horizontal, 16).padding(.vertical, 14)
             }
-            .frame(width: max(80, width)).background(.black, in: bezel)
-            .overlay(bezel.strokeBorder(Theme.hairline, lineWidth: 1))
-            .overlay(bezel.inset(by: 1).strokeBorder(
-                LinearGradient(colors: [.white.opacity(0.14), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
+            .frame(width: max(80, width))
+            .background(LinearGradient(colors: [Aurea.navy, Color(red: 0.16, green: 0.07, blue: 0.34)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing), in: bezel)
+            .overlay(bezel.strokeBorder(
+                LinearGradient(colors: [Aurea.gold.opacity(0.85), Aurea.violet.opacity(0.9)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.5))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).frame(maxWidth: .infinity)
