@@ -1,4 +1,5 @@
 #if !targetEnvironment(simulator)
+import Combine
 import CoreGraphics
 import Foundation
 
