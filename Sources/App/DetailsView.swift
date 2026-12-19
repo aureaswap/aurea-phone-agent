@@ -44,7 +44,7 @@ struct DetailsView: View {
                     } label: { ActionRow("Show the Battery screen") }.accessibilityIdentifier("run-battery").disabled(active)
                     DisclosureGroup("Troubleshooting") {
                         Text("Use the iPhone upright")
-                        Text("A longer Auto-Lock keeps the screen from locking while AUREA AI waits, so sharing does not stop")
+                        Text("A longer Auto-Lock keeps the screen from locking while AUREA Dive waits, so sharing does not stop")
                         Text("Keep \(SystemPath.text(.assistiveTouch)) on and \(SystemPath.text(.dwell)) off")
                         Text(SetupView.pasteHelp)
                         Text("If the pointer is off, press “Line up the pointer again”")
@@ -55,11 +55,11 @@ struct DetailsView: View {
                 options
                 Section {
                     Text("While the screen is shared, each operation AUREA asks for sends AUREA the text read from the screen afterwards. When AUREA asks, a picture of the screen goes too. Pictures sent may stay with AUREA (the last one is also kept as a file on AUREA's VM). No video is sent.")
-                    Text("While AUREA AI is prepared and the board is connected, AUREA can tap, swipe, type and open apps. Pressing “Stop” or turning the board off stops it.")
+                    Text("While AUREA Dive is prepared and the board is connected, AUREA can tap, swipe, type and open apps. Pressing “Stop” or turning the board off stops it.")
                     Text("AUREA can also press send and buy buttons. Nothing stops that automatically.")
                     Text("Anyone who can talk to the same AUREA can operate this iPhone, from other devices too (the AUREA app, Stack-chan).")
                     Text("Text the keyboard cannot type is pasted through the clipboard, which replaces what was on the clipboard.")
-                    Text("The keyboard link has no authentication. While AUREA AI waits, other apps on this iPhone can read the text about to be typed.")
+                    Text("The keyboard link has no authentication. While AUREA Dive waits, other apps on this iPhone can read the text about to be typed.")
                     AgentBubble.offered ? Text("Your voice goes to AUREA and is not kept on this iPhone. While the avatar is out, the microphone stays open (the orange dot at the top of the screen).")
                         : Text("Your voice goes to AUREA and is not kept on this iPhone.")
                 } header: { heading("05  privacy", "What is seen and sent") }.font(.subheadline)
@@ -92,9 +92,9 @@ struct DetailsView: View {
         } header: { heading("03  wait", "How to wait") } footer: {
             Group {
                 if AgentBubble.offered {
-                    Text("While AUREA AI waits, AUREA can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in \(AppName.display). With “Take instructions from AUREA” off, AUREA AI does not connect to AUREA by itself while waiting; once a conversation or the avatar connects, AUREA can operate.")
+                    Text("While AUREA Dive waits, AUREA can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in \(AppName.display). With “Take instructions from AUREA” off, AUREA Dive does not connect to AUREA by itself while waiting; once a conversation or the avatar connects, AUREA can operate.")
                 } else {
-                    Text("While AUREA AI waits, AUREA can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in \(AppName.display). With “Take instructions from AUREA” off, AUREA AI does not connect to AUREA by itself while waiting; once a conversation connects, AUREA can operate.")
+                    Text("While AUREA Dive waits, AUREA can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in \(AppName.display). With “Take instructions from AUREA” off, AUREA Dive does not connect to AUREA by itself while waiting; once a conversation connects, AUREA can operate.")
                 }
             }.foregroundStyle(Theme.ink2)
         }.disabled(active)

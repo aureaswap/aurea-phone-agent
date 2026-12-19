@@ -36,7 +36,7 @@ enum ProbeLogic {
             "general", "notifications", "sounds & haptics", "accessibility", "機内モード", "モバイル通信", "一般", "通知", "アクセシビリティ"]
         let batteryRows: Set<String> = ["battery health", "battery health & charging", "battery percentage", "low power mode",
             "battery usage", "last 24 hours", "battery level", "バッテリーの状態", "バッテリー残量", "低電力モード", "バッテリー使用状況"]
-        let notSystem: Set<String> = ["AUREA AI", "muse dive", "agentflick", "adv pilot", "chatgpt", "ask chatgpt", "new chat", "新しいチャット"]
+        let notSystem: Set<String> = ["AUREA Dive", "muse dive", "agentflick", "adv pilot", "chatgpt", "ask chatgpt", "new chat", "新しいチャット"]
         switch stage {
         case .search:
             let search = named(searchWords, inY: 0.075...0.83)

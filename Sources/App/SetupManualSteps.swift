@@ -1,7 +1,7 @@
 #if !LAB_PAD
 import SwiftUI
 
-/// How to do a setup task by hand: shown under the round button and the keyboard, and for whatever AUREA AI could
+/// How to do a setup task by hand: shown under the round button and the keyboard, and for whatever AUREA Dive could
 /// not set up itself.
 struct ManualSteps: View {
     let task: SetupTask

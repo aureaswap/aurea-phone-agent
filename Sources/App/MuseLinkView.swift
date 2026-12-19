@@ -70,7 +70,7 @@ struct MuseLinkView: View {
     }
 
     @ViewBuilder private var editor: some View {
-        Text("The easiest way is to make the link details with Scripts/muse-pair.sh on a Mac and put them on this iPhone with Scripts/device.sh muse-stage. Pasting the JSON here works too.")
+        Text("Paste the link details (JSON) here to import them.")
             .font(.footnote)
         TextEditor(text: $pairingJSON).font(Theme.Typography.raw).frame(minHeight: 110)
             .textInputAutocapitalization(.never).autocorrectionDisabled()

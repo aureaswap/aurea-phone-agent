@@ -28,7 +28,7 @@ enum SetupLabels {
     /// The heading the app's page in Shortcuts shows once a library shortcut uses the app.
     static let myShortcuts = spacings("マイ" + AppName.display + "ショートカット") + ["My " + AppName.display + " Shortcuts"]
 
-    /// The reader puts a space where Latin letters meet Japanese ("マイ AUREA AIショートカット"), or does not.
+    /// The reader puts a space where Latin letters meet Japanese ("マイ AUREA Diveショートカット"), or does not.
     static func spacings(_ text: String) -> [String] {
         var variants = [""]
         var previous: Character?

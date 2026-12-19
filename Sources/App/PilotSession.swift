@@ -3,7 +3,7 @@ import Combine
 import SwiftUI
 import UIKit
 
-/// The one owner of "what is AUREA AI doing now": bringing the board and the capture up, waiting for an
+/// The one owner of "what is AUREA Dive doing now": bringing the board and the capture up, waiting for an
 /// instruction, running a plan or setting the phone up. Everything that may send input goes through here, one at a time.
 @MainActor
 final class PilotSession: ObservableObject {
@@ -47,7 +47,7 @@ final class PilotSession: ObservableObject {
     static let shared = PilotSession()
     let clock = HostClock()
     @Published private(set) var phase = Phase.idle
-    @Published private(set) var note = String(localized: "Press “Prepare and wait”: AUREA AI connects the board, shares the screen and lines up the pointer, then waits for AUREA.") { didSet { noteIsProblem = false } }
+    @Published private(set) var note = String(localized: "Press “Prepare and wait”: AUREA Dive connects the board, shares the screen and lines up the pointer, then waits for AUREA.") { didSet { noteIsProblem = false } }
     @Published private(set) var noteIsProblem = false
     @Published private(set) var calibration: PointerCalibration?
     @Published private(set) var history = [Record]()
@@ -84,7 +84,7 @@ final class PilotSession: ObservableObject {
     private(set) var stopCause: RunReport.StopCause?
     /// A stop that already wrote why the run ended; the cancelled run then leaves that note alone.
     private(set) var stopNoted = false
-    /// "Let AUREA AI set up the rest" (PilotSession+Setup.swift).
+    /// "Let AUREA Dive set up the rest" (PilotSession+Setup.swift).
     let selfSetup = SelfSetupState()
     private var executor: PlanExecutor?
     private var watchers = Set<AnyCancellable>()
@@ -183,7 +183,7 @@ final class PilotSession: ObservableObject {
         }
     }
 
-    /// Nothing is awaited any more: the capture may stay on only while AUREA AI itself is on screen.
+    /// Nothing is awaited any more: the capture may stay on only while AUREA Dive itself is on screen.
     func settleAfterWork() async {
         if UIApplication.shared.applicationState == .active, readiness.canWait {
             phase = .ready
@@ -301,8 +301,8 @@ final class PilotSession: ObservableObject {
         if case .ready = phase { phase = .idle; Task { await screen.stop() } }
     }
 
-    /// Someone brought AUREA AI back while a plan was at work elsewhere: the plan would go on clicking on this screen.
-    /// Setting the phone up comes back to AUREA AI on purpose.
+    /// Someone brought AUREA Dive back while a plan was at work elsewhere: the plan would go on clicking on this screen.
+    /// Setting the phone up comes back to AUREA Dive on purpose.
     func cameToFront() {
         guard leftTheFront, executor != nil, !selfSetup.running else { return }
         stopCause = .appOpened
@@ -554,7 +554,7 @@ final class PilotSession: ObservableObject {
         dropBoardJobs()
         if bridge.connected { _ = try? await bridge.next(armed: false) }
         waitEnds = nil
-        note = String(localized: "The waiting time is over, so AUREA AI stopped waiting.")
+        note = String(localized: "The waiting time is over, so AUREA Dive stopped waiting.")
         await settleAfterWork()
     }
 
@@ -681,7 +681,7 @@ final class PilotSession: ObservableObject {
     }
 
     /// Hands a new executor to `body` as the session's run, for a plan or for setting the phone up: a stop, a lost
-    /// board, lost sharing or AUREA AI brought to the front cancel it alike. nil when the session is not prepared.
+    /// board, lost sharing or AUREA Dive brought to the front cancel it alike. nil when the session is not prepared.
     func withRunner<T>(_ body: (PlanExecutor) async -> T) async -> T? {
         guard let calibration, prepared else { return nil }
         let runner = PlanExecutor(hands: link, eyes: screen, clock: clock, calibration: calibration,

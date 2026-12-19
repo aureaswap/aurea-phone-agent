@@ -91,7 +91,7 @@ final class AureaAgentEngine: ObservableObject {
     }
 
     private func requestApproval(label: String, category: String) async -> Bool {
-        append("承認待ち: 「\(label)」(\(category)) — AUREA AIアプリで承認してください")
+        append("承認待ち: 「\(label)」(\(category)) — AUREA Diveアプリで承認してください")
         status = "承認待ち"
         return await withCheckedContinuation { continuation in
             approvalContinuation = continuation

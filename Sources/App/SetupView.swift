@@ -10,8 +10,8 @@ struct SetupActions {
     var stop: () -> Void = {}
 }
 
-/// The setup checklist, in the order it is done in. While AUREA AI sets the phone up by itself, only the run's
-/// progress shows: the pilot clicks AUREA AI's link to Shortcuts on it, which must be the only one on screen.
+/// The setup checklist, in the order it is done in. While AUREA Dive sets the phone up by itself, only the run's
+/// progress shows: the pilot clicks AUREA Dive's link to Shortcuts on it, which must be the only one on screen.
 struct SetupView: View {
     @Environment(\.dynamicTypeSize) private var type
     let progress: SetupProgress
@@ -52,7 +52,7 @@ struct SetupView: View {
             VStack(alignment: .leading, spacing: 16) {
                 intro
                 SelfSetupModule(progress: progress, selfSetup: selfSetup, busy: busy, problem: problem, start: actions.setUpRest)
-                row(.board, "Connect the board", Text("An ESP32 board (Cardputer, Stack-chan, …) running the AUREA AI firmware is AUREA's hands: it moves the pointer and types. Turn it on and choose it in \(SystemPath.text(.bluetooth)). It gets a ✓ once it has connected.")) {
+                row(.board, "Connect the board", Text("An ESP32 board (Cardputer, Stack-chan, …) running the AUREA Dive firmware is AUREA's hands: it moves the pointer and types. Turn it on and choose it in \(SystemPath.text(.bluetooth)). It gets a ✓ once it has connected.")) {
                     if !boardName.isEmpty { Text(verbatim: boardName).font(.footnote) }
                     Button("Look for the board", action: actions.findBoard)
                 }
@@ -70,7 +70,7 @@ struct SetupView: View {
                         Button("Open Settings", action: actions.openAppSettings)
                     }
                 }
-                row(.roundButton, "Make the round button", Text("With AUREA AI's shortcut on AssistiveTouch's \(SystemPath.name(.singleTap)), one press starts talking from any app. It gets a ✓ once AUREA AI has set it or it has been used.")) {
+                row(.roundButton, "Make the round button", Text("With AUREA Dive's shortcut on AssistiveTouch's \(SystemPath.name(.singleTap)), one press starts talking from any app. It gets a ✓ once AUREA Dive has set it or it has been used.")) {
                     VStack(alignment: .leading, spacing: 8) {
                         ManualSteps(task: .createShortcut)
                         ManualSteps(task: .assignSingleTap)

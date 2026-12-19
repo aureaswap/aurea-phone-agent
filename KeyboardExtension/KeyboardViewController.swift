@@ -76,8 +76,8 @@ final class KeyboardViewController: UIInputViewController {
         container.translatesAutoresizingMaskIntoConstraints = false
 
         let badge = UILabel()
-        badge.text = "AUREA AI"
-        badge.accessibilityLabel = "AUREA AI"
+        badge.text = "AUREA Dive"
+        badge.accessibilityLabel = "AUREA Dive"
         badge.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .monospacedSystemFont(ofSize: 13, weight: .semibold))
         badge.adjustsFontForContentSizeCategory = true
         badge.isHidden = traitCollection.preferredContentSizeCategory.isAccessibilityCategory

@@ -15,7 +15,7 @@ final class TalkController: ObservableObject {
     @Published private(set) var level = 0.0
 
     static var restingStatus: String {
-        String(localized: "Touch the face to talk to AUREA. If AUREA AI is not prepared yet, it prepares first.")
+        String(localized: "Touch the face to talk to AUREA. If AUREA Dive is not prepared yet, it prepares first.")
     }
 
     private let session: PilotSession
