@@ -1,5 +1,4 @@
 #if !targetEnvironment(simulator)
-import Combine
 import CoreGraphics
 import Foundation
 
@@ -22,8 +21,7 @@ final class ScreenFeed: ObservableObject, PilotEyes {
     }
 
     private let realBox: AnyObject?
-    private var cancellable: AnyCancellable?
-    @Published private(set) var stubMessage = String(localized: "Screen sharing needs iOS 27 or later. Update iOS to use screen sharing.")
+    private var stubMessage = String(localized: "Screen sharing needs iOS 27 or later. Update iOS to use screen sharing.")
     let store = ScreenStore()
     var onUnsettled: ((String) -> Void)? {
         didSet { if #available(iOS 27, *) { real?.onUnsettled = onUnsettled } }
@@ -33,7 +31,6 @@ final class ScreenFeed: ObservableObject, PilotEyes {
         if #available(iOS 27, *) {
             let real = ScreenFeed27()
             realBox = real
-            cancellable = real.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         } else {
             realBox = nil
         }
