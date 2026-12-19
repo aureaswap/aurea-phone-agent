@@ -207,7 +207,14 @@ final class ReplySpeaker: NSObject, AVSpeechSynthesizerDelegate {
 
     var speaking: Bool { !pending.isEmpty }
 
+    /// Name of the voice actually used (for the settings/log display).
+    var voiceName: String { Self.voice?.name ?? "ja-JP" }
+    /// True when an enhanced/premium Japanese voice is installed.
+    var hasHighQualityVoice: Bool { (Self.voice?.quality.rawValue ?? 0) >= AVSpeechSynthesisVoiceQuality.enhanced.rawValue }
+
     func say(_ text: String) {
+        let spoken = Self.naturalText(text)
+        guard !spoken.isEmpty else { return }
         if TalkAudio.holdOpen {
             TalkAudio.activate()
         } else {
@@ -215,14 +222,55 @@ final class ReplySpeaker: NSObject, AVSpeechSynthesizerDelegate {
             try? audio.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
             try? audio.setActive(true)
         }
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = Self.voice
-        // A little brisker and brighter than the default (0.5 / 1.0): crisp rather than calm.
-        utterance.rate = 0.53
-        utterance.pitchMultiplier = 1.05
-        utterance.volume = 1.0
-        pending.insert(ObjectIdentifier(utterance))
-        synthesizer.speak(utterance)
+        // One utterance per sentence with a short breath between them:
+        // a single long utterance reads flat and machine-like.
+        for (index, sentence) in Self.sentences(spoken).enumerated() {
+            let utterance = AVSpeechUtterance(string: sentence)
+            utterance.voice = Self.voice
+            // Natural conversational pace: a touch slower than the
+            // 0.5 default, pitch left at the voice's own 1.0. Raising
+            // pitch/rate is what makes system TTS sound robotic.
+            utterance.rate = 0.48
+            utterance.pitchMultiplier = 1.0
+            utterance.volume = 1.0
+            utterance.preUtteranceDelay = index == 0 ? 0.05 : 0.18
+            utterance.postUtteranceDelay = 0.08
+            if #available(iOS 17.0, *) {
+                // Respect the user's own spoken-content voice/rate
+                // when they have personalised it in Settings.
+                utterance.prefersAssistiveTechnologySettings = true
+            }
+            pending.insert(ObjectIdentifier(utterance))
+            synthesizer.speak(utterance)
+        }
+    }
+
+    /// Strip things that sound wrong read aloud: URLs, markdown,
+    /// bracketed asides and symbol runs.
+    static func naturalText(_ text: String) -> String {
+        var t = text
+        t = t.replacingOccurrences(of: "https?://\\S+", with: "リンク", options: .regularExpression)
+        t = t.replacingOccurrences(of: "[*_#>`~|]", with: "", options: .regularExpression)
+        t = t.replacingOccurrences(of: "\\([^)]*\\)", with: "", options: .regularExpression)
+        t = t.replacingOccurrences(of: "（[^）]*）", with: "", options: .regularExpression)
+        t = t.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+        return t.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func sentences(_ text: String) -> [String] {
+        var out: [String] = []
+        var current = ""
+        for ch in text {
+            current.append(ch)
+            if "。！？!?".contains(ch) {
+                let s = current.trimmingCharacters(in: .whitespaces)
+                if !s.isEmpty { out.append(s) }
+                current = ""
+            }
+        }
+        let rest = current.trimmingCharacters(in: .whitespaces)
+        if !rest.isEmpty { out.append(rest) }
+        return out.isEmpty ? [text] : out
     }
 
     func stop() {
@@ -232,10 +280,18 @@ final class ReplySpeaker: NSObject, AVSpeechSynthesizerDelegate {
         if wasSpeaking { TalkAudio.release() }
     }
 
-    /// The best Japanese voice installed: an enhanced or premium one when the user has downloaded it.
+    /// The most human Japanese voice installed: premium first, then
+    /// enhanced, then the compact default. Within one quality tier a
+    /// voice whose identifier advertises premium/enhanced wins, so a
+    /// downloaded natural voice is never shadowed by a compact one.
     private static var voice: AVSpeechSynthesisVoice? {
         let japanese = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == "ja-JP" }
-        return japanese.max { $0.quality.rawValue < $1.quality.rawValue } ?? AVSpeechSynthesisVoice(language: "ja-JP")
+        func rank(_ v: AVSpeechSynthesisVoice) -> (Int, Int) {
+            let id = v.identifier.lowercased()
+            let tier = id.contains("premium") ? 2 : (id.contains("enhanced") ? 1 : 0)
+            return (v.quality.rawValue, tier)
+        }
+        return japanese.max { rank($0) < rank($1) } ?? AVSpeechSynthesisVoice(language: "ja-JP")
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {

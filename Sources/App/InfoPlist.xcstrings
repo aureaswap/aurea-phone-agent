@@ -50,6 +50,16 @@
           }
         }
       }
+    },
+    "NSSpeechRecognitionUsageDescription": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話しかけた指示をこのiPhoneで文字にして、AUREA Diveが操作できるようにします。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

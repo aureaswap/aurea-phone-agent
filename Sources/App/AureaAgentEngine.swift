@@ -22,6 +22,11 @@ final class AureaAgentEngine: ObservableObject {
     @Published var pendingApproval: PendingApproval?
 
     private let client = AureaServerClient()
+    /// Natural Japanese voice replies (build 14). Emergency stop
+    /// silences it immediately; approval is prompted by voice but
+    /// still decided by tap, never by voice alone.
+    let speaker = ReplySpeaker()
+    @Published var voiceReplies = true
     private var task: Task<Void, Never>?
     private var approvalContinuation: CheckedContinuation<Bool, Never>?
     /// One UUID per run intent; pair retries reuse it (no double charge).
@@ -51,16 +56,19 @@ final class AureaAgentEngine: ObservableObject {
         }
         running = true
         status = "実行中"
+        if voiceReplies { speaker.say("承知しました。\(trimmed)を行います。") }
         task = Task { await run(session: session, goal: trimmed, idempotencyKey: key) }
     }
 
     func stopByUser() {
+        speaker.stop()
         task?.cancel()
         resolveApproval(false)
         finish("停止しました")
     }
 
     func emergencyStop() {
+        speaker.stop()
         AureaSafety.shared.emergencyStop()
         task?.cancel()
         resolveApproval(false)
@@ -84,6 +92,9 @@ final class AureaAgentEngine: ObservableObject {
         running = false
         status = reason
         append(reason)
+        if voiceReplies, reason != "緊急停止しました", reason != "停止しました" {
+            speaker.say(Self.spokenFinish(reason))
+        }
         if reason == "完了しました" {
             lastIntentKey = nil
             lastIntentGoal = nil
@@ -93,9 +104,27 @@ final class AureaAgentEngine: ObservableObject {
     private func requestApproval(label: String, category: String) async -> Bool {
         append("承認待ち: 「\(label)」(\(category)) — AUREA Diveアプリで承認してください")
         status = "承認待ち"
+        if voiceReplies {
+            speaker.say("承認が必要です。「\(label)」を操作します。画面で承認か、止めるを押してください。")
+        }
         return await withCheckedContinuation { continuation in
             approvalContinuation = continuation
             pendingApproval = PendingApproval(label: label, category: category)
+        }
+    }
+
+    /// Finish reasons phrased the way a person would say them.
+    static func spokenFinish(_ reason: String) -> String {
+        switch reason {
+        case "完了しました": return "完了しました。"
+        case "接続失敗": return "接続できませんでした。ログイン情報を確認してください。"
+        case "アプリを開けませんでした": return "アプリを開けませんでした。"
+        case "承認されなかったため止めました": return "承認されなかったため、実行しませんでした。"
+        case "パスワード画面のため入力を止めました":
+            return "パスワードの画面のため、入力を止めました。"
+        case "画面を読み取れませんでした（画面共有を確認）":
+            return "画面を読み取れませんでした。画面共有を確認してください。"
+        default: return reason.hasSuffix("。") ? reason : reason + "。"
         }
     }
 

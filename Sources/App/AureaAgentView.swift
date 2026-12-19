@@ -10,6 +10,7 @@ import SwiftUI
 struct AureaAgentView: View {
     @ObservedObject var session: PilotSession
     @StateObject private var engine = AureaAgentEngine()
+    @StateObject private var speech = AureaSpeechInput()
     @ObservedObject private var safety = AureaSafety.shared
     @State private var goal = ""
     @State private var tokenInput = ""
@@ -22,6 +23,35 @@ struct AureaAgentView: View {
             Section {
                 TextField("例: メモを開いてテストと入力して", text: $goal, axis: .vertical)
                     .lineLimit(2...4)
+                HStack {
+                    Button {
+                        if speech.listening {
+                            speech.stopAndDeliver()
+                        } else {
+                            engine.speaker.stop()
+                            speech.onFinal = { text in
+                                goal = text
+                                engine.start(session: session, goal: text)
+                            }
+                            Task { await speech.start() }
+                        }
+                    } label: {
+                        Label(speech.listening ? "聞き取り中…タップで開始" : "音声で指示",
+                              systemImage: speech.listening ? "waveform" : "mic.fill")
+                    }
+                    .disabled(engine.running)
+                    .buttonStyle(.bordered)
+                    .tint(speech.listening ? Theme.stop : Theme.hero)
+                    Toggle("音声で返答", isOn: $engine.voiceReplies)
+                        .font(.footnote)
+                }
+                if speech.listening {
+                    Text(speech.transcript.isEmpty ? "話してください…" : speech.transcript)
+                        .font(.footnote).foregroundStyle(Theme.ink2)
+                }
+                if let voiceError = speech.errorMessage {
+                    Text(voiceError).font(.footnote).foregroundStyle(Theme.stop)
+                }
                 HStack {
                     Button(engine.running ? "実行中…" : "開始") {
                         engine.start(session: session, goal: goal)
@@ -44,7 +74,7 @@ struct AureaAgentView: View {
             } header: {
                 Text("AUREAに指示する（準備中）")
             } footer: {
-                Text("開始時に0.01クレジット（ログイン時のみ）。画面の文字だけをサーバーへ送り、スクリーンショットは送りません。")
+                Text("開始時に0.01クレジット（ログイン時のみ）。画面の文字だけをサーバーへ送り、スクリーンショットは送りません。返答の声は\(engine.speaker.voiceName)\(engine.speaker.hasHighQualityVoice ? "（高品質）" : "。設定＞アクセシビリティ＞読み上げコンテンツで高品質な日本語の声をダウンロードすると、より自然になります")。")
             }
 
             Section {
@@ -52,7 +82,7 @@ struct AureaAgentView: View {
                     Button("緊急停止を解除する") { safety.clearEmergencyStop() }
                         .buttonStyle(.borderedProminent).tint(Theme.signal)
                 } else {
-                    Button("緊急停止") { engine.emergencyStop() }
+                    Button("緊急停止") { speech.cancel(); engine.emergencyStop() }
                         .buttonStyle(.borderedProminent).tint(Theme.stop)
                 }
             } header: {
