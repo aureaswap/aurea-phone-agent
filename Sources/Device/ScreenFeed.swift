@@ -14,17 +14,17 @@ import Vision
 
 /// The phone's own screen, captured and read on the device. Frames arrive only while something on the screen changes.
 @MainActor
-@available(iOS 27, *)
-final class ScreenFeed27: ObservableObject {
+final class ScreenFeed: ObservableObject {
     @Published private(set) var isSharing = false
     @Published private(set) var choosing = false
     @Published private(set) var message = String(localized: "Screen sharing is off")
     let store = ScreenStore()
     /// Timing of a wait that never saw the screen come to rest (counts and ages only), for diagnosing a run.
     var onUnsettled: ((String) -> Void)?
-    private let picker = SCContentSharingPicker.shared
-    private lazy var receiver = PickerBridge(self)
-    private var stream: SCStream?
+    private var pickerBox: AnyObject?
+    private var receiverBox: AnyObject?
+    private var streamBox: AnyObject?
+    private var adapterBox: AnyObject?
     private var sink: FrameSink?
     private var generation: UUID?
     private var observing = false
@@ -36,6 +36,11 @@ final class ScreenFeed27: ObservableObject {
 
     func start() {
         guard !isSharing, !choosing, UIApplication.shared.applicationState == .active else { return }
+        guard #available(iOS 27, *) else {
+            message = "Screen sharing needs iOS 27 or later. Update iOS to use screen sharing."
+            return
+        }
+        let picker = SCContentSharingPicker.shared
         guard picker.isAvailable else {
             message = String(localized: "Screen sharing is not available. Check iOS and the device's restrictions.")
             return
@@ -45,16 +50,19 @@ final class ScreenFeed27: ObservableObject {
         var settings = SCContentSharingPickerConfiguration()
         settings.showsMicrophoneControl = false
         picker.defaultConfiguration = settings
+        let receiver = PickerBridge(self)
+        receiverBox = receiver; pickerBox = picker
         picker.add(receiver); observing = true
         picker.isActive = true
         picker.present(using: .display)
     }
 
-    var selectionPending: Bool { choosing && stream == nil }
-    var awaitingSelection: Bool { selectionPending && observing && picker.isActive }
+    var selectionPending: Bool { choosing && streamBox == nil }
+    var awaitingSelection: Bool { if #available(iOS 27, *) { return selectionPending && observing && (pickerBox as? SCContentSharingPicker)?.isActive == true }; return false }
 
+    @available(iOS 27, *)
     func selected(_ filter: SCContentFilter) async {
-        guard choosing, stream == nil, let id = generation else { return }
+        guard choosing, streamBox == nil, let id = generation else { return }
         guard filter.style == .display else {
             await stop(String(localized: "Share the entire screen: choose “\(SystemPath.shareEntireScreen())”"))
             return
@@ -68,10 +76,12 @@ final class ScreenFeed27: ObservableObject {
         c.capturesAudio = false
         c.captureDynamicRange = .SDR
         let output = FrameSink(store)
+        let receiver = receiverBox as? PickerBridge
         let run = SCStream(filter: filter, configuration: c, delegate: receiver)
-        sink = output; stream = run
+        let adapter = StreamOutputAdapter(output)
+        sink = output; streamBox = run; adapterBox = adapter
         do {
-            try run.addStreamOutput(output, type: .screen, sampleHandlerQueue: output.queue)
+            try run.addStreamOutput(adapter, type: .screen, sampleHandlerQueue: output.queue)
             try await run.startCapture()
             guard id == generation else { try? await run.stopCapture(); return }
             choosing = false; isSharing = true
@@ -86,8 +96,8 @@ final class ScreenFeed27: ObservableObject {
         await stop(String(localized: "Screen sharing was cancelled"))
     }
 
-    func failed(_ error: Error, stream candidate: SCStream? = nil) async {
-        if let candidate, stream !== candidate { return }
+    func failed(_ error: Error, stream candidate: AnyObject? = nil) async {
+        if let candidate, streamBox !== candidate { return }
         #if !LAB_PAD
         IntentTrace.note("stream error=\((error as NSError).code)")
         #endif
@@ -99,11 +109,15 @@ final class ScreenFeed27: ObservableObject {
         if isSharing { IntentTrace.note("sharing stopped by \(caller)") }
         #endif
         generation = nil; choosing = false; isSharing = false
-        let oldRun = stream; stream = nil; sink = nil
+        let oldRun = streamBox; streamBox = nil; sink = nil; adapterBox = nil
         store.reset()
-        if observing { picker.isActive = false; picker.remove(receiver); observing = false }
+        if #available(iOS 27, *), observing, let picker = pickerBox as? SCContentSharingPicker,
+           let receiver = receiverBox as? PickerBridge {
+            picker.isActive = false; picker.remove(receiver)
+        }
+        observing = false; pickerBox = nil; receiverBox = nil
         message = text
-        try? await oldRun?.stopCapture()
+        if #available(iOS 27, *) { try? await (oldRun as? SCStream)?.stopCapture() }
         if oldRun != nil { stoppedAt = HostClock.seconds }
     }
 
@@ -111,15 +125,31 @@ final class ScreenFeed27: ObservableObject {
     func measureColour(in region: CGRect?) { store.setColourRegion(region) }
     var colour: ScreenStore.Colour? { store.colour }
 
+    struct TextItem: Sendable {
+        let text: String
+        /// Normalized top-left coordinates (0...1).
+        let rect: CGRect
+    }
+
+    struct Snapshot: Sendable {
+        let jpeg: Data
+        let pixelSize: CGSize
+        let texts: [TextItem]
+        let grid: ProbeLogic.Grid?
+        let frameAt: Double
+        let jpegSeconds, ocrSeconds: Double?
+        let ocrCached: Bool
+    }
+
     /// Captures the current screen on demand as JPEG + full OCR text boxes + grayscale grid.
     func captureSnapshot(maxDimension: CGFloat = 768, quality: CGFloat = 0.65,
                          includeImage: Bool = true, recognize: Bool = true,
-                         onJPEG: (@Sendable (Data) -> Void)? = nil, timeout: Double = 3.0) async -> ScreenFeed.Snapshot? {
+                         onJPEG: (@Sendable (Data) -> Void)? = nil, timeout: Double = 3.0) async -> Snapshot? {
         guard isSharing, let sink else { return nil }
         let timeline = PilotPerformance.timeline
         let interval = timeline.beginInterval("Screen snapshot", id: timeline.makeSignpostID())
         defer { timeline.endInterval("Screen snapshot", interval) }
-        let result: ScreenFeed.Snapshot? = await withCheckedContinuation { cont in
+        let result: Snapshot? = await withCheckedContinuation { cont in
             let box = OnceContinuation(cont)
             let options = FrameSink.Options(maxDimension: maxDimension, quality: quality, includeImage: includeImage,
                                             recognize: recognize, onJPEG: onJPEG)
@@ -206,7 +236,7 @@ private final class OnceContinuation<T: Sendable>: @unchecked Sendable {
     }
 }
 
-extension ScreenFeed27: PilotEyes {
+extension ScreenFeed: PilotEyes {
     var alive: Bool { isSharing }
     func want(_ labels: Set<String>) { store.want(labels) }
     func latest() -> ScreenReading? { store.reading() }
@@ -411,9 +441,10 @@ final class ScreenStore: @unchecked Sendable {
     }
 }
 
+@available(iOS 27, *)
 private final class PickerBridge: NSObject, SCContentSharingPickerObserver, SCStreamDelegate, @unchecked Sendable {
-    weak var owner: ScreenFeed27?
-    init(_ owner: ScreenFeed27) { self.owner = owner }
+    weak var owner: ScreenFeed?
+    init(_ owner: ScreenFeed) { self.owner = owner }
     func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
         Task { @MainActor [weak self] in await self?.owner?.selected(filter) }
     }
@@ -428,7 +459,7 @@ private final class PickerBridge: NSObject, SCContentSharingPickerObserver, SCSt
     }
 }
 
-private final class FrameSink: NSObject, SCStreamOutput, @unchecked Sendable {
+private final class FrameSink: NSObject, @unchecked Sendable {
     let queue = DispatchQueue(label: "AdvPilot.screen", qos: .userInitiated)
     // Each cache belongs to one serial queue and dies with this capture session.
     private let encoder = DispatchQueue(label: "AdvPilot.jpeg", qos: .userInitiated)
@@ -547,15 +578,7 @@ private final class FrameSink: NSObject, SCStreamOutput, @unchecked Sendable {
         }
     }
 
-    func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard type == .screen, sample.isValid,
-              let rows = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
-              let info = rows.first, let status = info[.status] as? Int,
-              status == SCFrameStatus.complete.rawValue || status == SCFrameStatus.started.rawValue,
-              let pixels = CMSampleBufferGetImageBuffer(sample),
-              let displayTime = info[.displayTime] as? NSNumber else { return }
-        let stamp = CMClockMakeHostTimeFromSystemUnits(displayTime.uint64Value).seconds
-        guard stamp.isFinite, stamp > 0, stamp <= HostClock.seconds + 0.05 else { return }
+    func ingest(pixels: CVPixelBuffer, stamp: Double) {
         store.frameArrived(at: stamp)
         held = (pixels, stamp)
         if !pendingGrids.isEmpty {
@@ -808,98 +831,21 @@ private final class FrameSink: NSObject, SCStreamOutput, @unchecked Sendable {
         store.measured(.init(at: stamp, red: ProbeLogic.redShare(swatch), green: ProbeLogic.greenShare(swatch)))
     }
 }
-#endif
-#if !targetEnvironment(simulator)
-import Combine
-import CoreGraphics
-import Foundation
 
-/// Screen sharing uses ScreenCaptureKit, which is iOS 27+. On older iOS the app still
-/// installs and runs (board connection, setup), but sharing reports that iOS 27 is needed.
-@MainActor
-final class ScreenFeed: ObservableObject, PilotEyes {
-    struct TextItem: Sendable {
-        let text: String
-        let rect: CGRect
-    }
-    struct Snapshot: Sendable {
-        let jpeg: Data
-        let pixelSize: CGSize
-        let texts: [TextItem]
-        let grid: ProbeLogic.Grid?
-        let frameAt: Double
-        let jpegSeconds, ocrSeconds: Double?
-        let ocrCached: Bool
-    }
-
-    private let realBox: AnyObject?
-    private var stubMessage = "Screen sharing needs iOS 27 or later. Update iOS to use screen sharing."
-    let store = ScreenStore()
-    var onUnsettled: ((String) -> Void)? {
-        didSet { if #available(iOS 27, *) { real?.onUnsettled = onUnsettled } }
-    }
-
-    init() {
-        if #available(iOS 27, *) {
-            let real = ScreenFeed27()
-            realBox = real
-        } else {
-            realBox = nil
-        }
-    }
-
-    @available(iOS 27, *)
-    private var real: ScreenFeed27? { realBox as? ScreenFeed27 }
-
-    var isSharing: Bool { if #available(iOS 27, *) { return real?.isSharing ?? false }; return false }
-    var choosing: Bool { if #available(iOS 27, *) { return real?.choosing ?? false }; return false }
-    var message: String { if #available(iOS 27, *) { return real?.message ?? stubMessage }; return stubMessage }
-    var selectionPending: Bool { if #available(iOS 27, *) { return real?.selectionPending ?? false }; return false }
-    var awaitingSelection: Bool { if #available(iOS 27, *) { return real?.awaitingSelection ?? false }; return false }
-    var mayAsk: Bool { if #available(iOS 27, *) { return real?.mayAsk ?? false }; return false }
-    var alive: Bool { isSharing }
-    var newestMotion: Double { if #available(iOS 27, *) { return real?.newestMotion ?? 0 }; return 0 }
-    var caretBlinks: Bool { if #available(iOS 27, *) { return real?.caretBlinks ?? false }; return false }
-    var colour: ScreenStore.Colour? { store.colour }
-
-    func start() {
-        if #available(iOS 27, *) { real?.start() } else {
-            stubMessage = "Screen sharing needs iOS 27 or later. Update iOS to use screen sharing."
-        }
-    }
-    func stop() async { if #available(iOS 27, *) { await real?.stop() } }
-    func stop(_ text: String) async { if #available(iOS 27, *) { await real?.stop(text) } }
-    func measureColour(in region: CGRect?) { if #available(iOS 27, *) { real?.measureColour(in: region) } }
-    func want(_ labels: Set<String>) { if #available(iOS 27, *) { real?.want(labels) } }
-    func latest() -> ScreenReading? { if #available(iOS 27, *) { return real?.latest() }; return nil }
-    func reading(newerThan stamp: Double, timeout: Double) async -> ScreenReading? {
-        if #available(iOS 27, *) { return await real?.reading(newerThan: stamp, timeout: timeout) }; return nil
-    }
-    func settled(quiet: Double, timeout: Double) async -> ScreenReading? {
-        if #available(iOS 27, *) { return await real?.settled(quiet: quiet, timeout: timeout) }; return nil
-    }
-    func colour(in rect: CGRect, newerThan stamp: Double, timeout: Double) async -> ScreenColour? {
-        if #available(iOS 27, *) { return await real?.colour(in: rect, newerThan: stamp, timeout: timeout) }; return nil
-    }
-    func waitForQuiet(after start: Double, verified: Bool = false, probe: Bool = false, anyFrame: Bool = false) async {
-        if #available(iOS 27, *) { await real?.waitForQuiet(after: start, verified: verified, probe: probe, anyFrame: anyFrame) }
-    }
-    func watchMotion(_ on: Bool) { if #available(iOS 27, *) { real?.watchMotion(on) } }
-    func heldGrid() async -> ProbeLogic.Grid? {
-        if #available(iOS 27, *) { return await real?.heldGrid() }; return nil
-    }
-    func captureGrid(afterMove moved: Double, timeout: Double = 0.7) async -> (grid: ProbeLogic.Grid, frameAt: Double)? {
-        if #available(iOS 27, *) { return await real?.captureGrid(afterMove: moved, timeout: timeout) }; return nil
-    }
-    func captureSnapshot(maxDimension: CGFloat = 768, quality: CGFloat = 0.65,
-                         includeImage: Bool = true, recognize: Bool = true,
-                         onJPEG: (@Sendable (Data) -> Void)? = nil, timeout: Double = 3.0) async -> Snapshot? {
-        if #available(iOS 27, *) {
-            return await real?.captureSnapshot(maxDimension: maxDimension, quality: quality,
-                                               includeImage: includeImage, recognize: recognize,
-                                               onJPEG: onJPEG, timeout: timeout)
-        }
-        return nil
+@available(iOS 27, *)
+private final class StreamOutputAdapter: NSObject, SCStreamOutput, @unchecked Sendable {
+    private let sink: FrameSink
+    init(_ sink: FrameSink) { self.sink = sink }
+    func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard type == .screen, sample.isValid,
+              let rows = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
+              let info = rows.first, let status = info[.status] as? Int,
+              status == SCFrameStatus.complete.rawValue || status == SCFrameStatus.started.rawValue,
+              let pixels = CMSampleBufferGetImageBuffer(sample),
+              let displayTime = info[.displayTime] as? NSNumber else { return }
+        let stamp = CMClockMakeHostTimeFromSystemUnits(displayTime.uint64Value).seconds
+        guard stamp.isFinite, stamp > 0, stamp <= HostClock.seconds + 0.05 else { return }
+        sink.ingest(pixels: pixels, stamp: stamp)
     }
 }
 #endif
