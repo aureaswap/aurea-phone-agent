@@ -833,7 +833,7 @@ final class ScreenFeed: ObservableObject, PilotEyes {
     }
 
     private let realBox: AnyObject?
-    private var stubMessage = String(localized: "Screen sharing needs iOS 27 or later. Update iOS to use screen sharing.")
+    private var stubMessage = "Screen sharing needs iOS 27 or later. Update iOS to use screen sharing."
     let store = ScreenStore()
     var onUnsettled: ((String) -> Void)? {
         didSet { if #available(iOS 27, *) { real?.onUnsettled = onUnsettled } }
@@ -864,7 +864,7 @@ final class ScreenFeed: ObservableObject, PilotEyes {
 
     func start() {
         if #available(iOS 27, *) { real?.start() } else {
-            stubMessage = String(localized: "Screen sharing needs iOS 27 or later. Update iOS to use screen sharing.")
+            stubMessage = "Screen sharing needs iOS 27 or later. Update iOS to use screen sharing."
         }
     }
     func stop() async { if #available(iOS 27, *) { await real?.stop() } }
