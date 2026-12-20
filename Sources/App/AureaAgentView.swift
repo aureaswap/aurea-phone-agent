@@ -17,6 +17,7 @@ struct AureaAgentView: View {
     @State private var signedIn = AureaKeychain.signedIn
     @State private var confirmCategory: AureaApprovalCategory?
     @State private var confirmUncensored = false
+    @State private var emotion = AureaEmotionConsent.load()
 
     var body: some View {
         List {
@@ -141,6 +142,24 @@ struct AureaAgentView: View {
                 Text("承認とモード（既定: 承認ON・無検閲OFF）")
             } footer: {
                 Text("パスワードの自動入力は、どの設定でも行いません。")
+            }
+
+            Section {
+                Toggle("表情・声で反応を変える（準備中）", isOn: Binding(
+                    get: { emotion.enabled },
+                    set: { emotion.enabled = $0; emotion.save() }))
+                Toggle("　表情・視線を使う", isOn: Binding(
+                    get: { emotion.face },
+                    set: { emotion.face = $0; emotion.save() }))
+                    .disabled(!emotion.enabled)
+                Toggle("　声のトーンを使う", isOn: Binding(
+                    get: { emotion.voice },
+                    set: { emotion.voice = $0; emotion.save() }))
+                    .disabled(!emotion.enabled)
+            } header: {
+                Text("表情・声の反応（既定: OFF・準備中）")
+            } footer: {
+                Text("端末の中だけで推定し、顔や声のデータは保存・送信しません。推定なので外れることもあります。承認や購入の判断には使いません。")
             }
 
             Section {
