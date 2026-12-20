@@ -174,13 +174,15 @@ final class AureaAgentEngine: ObservableObject {
         if let app = parsed.appName {
             let opened = await session.runPhoneCommand("phone.open", params: ["name": app])
             let ok = opened["ok"] as? Bool == true
-            append("アプリ起動 \(app): \(ok ? "成功" : "失敗")")
+            let openError = opened["error"] as? String ?? ""
+            append("アプリ起動 \(app): \(ok ? "成功" : "失敗\(openError.isEmpty ? "" : " (\(openError))")")")
             if ok { try? await Task.sleep(for: .milliseconds(1200)) }
             if Task.isCancelled || AureaSafety.shared.emergencyStopped {
                 finish("緊急停止しました"); return
             }
             if !ok {
-                finish("アプリを開けませんでした"); return
+                finish(openError.isEmpty ? "アプリを開けませんでした"
+                       : "アプリを開けませんでした (\(openError))"); return
             }
         }
 
@@ -356,7 +358,7 @@ final class AureaAgentEngine: ObservableObject {
             if Task.isCancelled || AureaSafety.shared.emergencyStopped {
                 finish("緊急停止しました"); return
             }
-            let executed: Bool
+            let result: [String: Any]
             switch kind {
             case "tap":
                 var params: [String: Any] = ["label": label,
@@ -366,28 +368,36 @@ final class AureaAgentEngine: ObservableObject {
                 if let ms = action["long_press_ms"] as? NSNumber {
                     params["long_press_ms"] = ms
                 }
-                executed = await session.runPhoneCommand("phone.tap", params: params)["ok"] as? Bool == true
+                result = await session.runPhoneCommand("phone.tap", params: params)
             case "type":
-                var params: [String: Any] = ["text": text ?? ""]
+                var params: [String: Any] = ["text": text ?? "",
+                                             "aurea_approved": approvedLabels.contains(label)]
                 if !label.isEmpty { params["label"] = label }
-                executed = await session.runPhoneCommand("phone.type", params: params)["ok"] as? Bool == true
+                // Address-bar style targets often have no OCR label;
+                // the server's coordinate fallback must reach phone.type
+                // or focus fails before typing (build 21 fix).
+                if let x = action["x"] as? NSNumber { params["x"] = x }
+                if let y = action["y"] as? NSNumber { params["y"] = y }
+                result = await session.runPhoneCommand("phone.type", params: params)
             case "swipe":
                 // Server "up" = scroll down; PhoneController names the
                 // scroll direction, so the mapping flips.
                 let dir = direction == "down" ? "up" : "down"
-                executed = await session.runPhoneCommand(
-                    "phone.swipe", params: ["direction": dir])["ok"] as? Bool == true
+                result = await session.runPhoneCommand(
+                    "phone.swipe", params: ["direction": dir])
             case "home":
-                executed = await session.runPhoneCommand("phone.home", params: [:])["ok"] as? Bool == true
+                result = await session.runPhoneCommand("phone.home", params: [:])
             case "back":
-                executed = await session.runPhoneCommand("phone.back", params: [:])["ok"] as? Bool == true
+                result = await session.runPhoneCommand("phone.back", params: [:])
             case "open":
-                executed = await session.runPhoneCommand(
-                    "phone.open", params: ["name": label])["ok"] as? Bool == true
+                result = await session.runPhoneCommand(
+                    "phone.open", params: ["name": label])
             default:
-                executed = false
+                result = ["ok": false, "error": "unknown_kind:\(kind)"]
             }
-            append("実行: \(executed ? "成功" : "失敗")")
+            let executed = result["ok"] as? Bool == true
+            let execError = (result["error"] as? String) ?? ""
+            append("実行: \(executed ? "成功" : "失敗\(execError.isEmpty ? "" : " (\(execError))")")")
             previousLabels = screenLabels
             var record: [String: Any] = ["kind": kind, "label": label,
                                          "ok": executed]
@@ -405,7 +415,11 @@ final class AureaAgentEngine: ObservableObject {
             await client.result(sessionId: sessionId, steps: steps,
                                 outcome: ["kind": kind, "label": label,
                                           "ok": executed])
-            if !executed { finish("実行できませんでした"); return }
+            if !executed {
+                finish(execError.isEmpty ? "実行できませんでした"
+                       : "実行できませんでした (\(execError))")
+                return
+            }
             try? await Task.sleep(for: .milliseconds(900))
         }
         finish("上限ステップに達したため止めました")

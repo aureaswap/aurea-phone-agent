@@ -18,6 +18,7 @@ struct AureaAgentView: View {
     @State private var confirmCategory: AureaApprovalCategory?
     @State private var confirmUncensored = false
     @State private var emotion = AureaEmotionConsent.load()
+    @State private var wellness = AureaWellnessConsent.load()
 
     var body: some View {
         List {
@@ -160,6 +161,32 @@ struct AureaAgentView: View {
                 Text("表情・声の反応（既定: OFF・準備中）")
             } footer: {
                 Text("端末の中だけで推定し、顔や声のデータは保存・送信しません。推定なので外れることもあります。承認や購入の判断には使いません。")
+            }
+
+            Section {
+                Toggle("健康・ストレス・美容・歯チェック（準備中）", isOn: Binding(
+                    get: { wellness.enabled },
+                    set: { wellness.enabled = $0; wellness.save() }))
+                Toggle("　健康チェック", isOn: Binding(
+                    get: { wellness.health },
+                    set: { wellness.health = $0; wellness.save() }))
+                    .disabled(!wellness.enabled)
+                Toggle("　ストレス傾向", isOn: Binding(
+                    get: { wellness.stress },
+                    set: { wellness.stress = $0; wellness.save() }))
+                    .disabled(!wellness.enabled)
+                Toggle("　美容チェック", isOn: Binding(
+                    get: { wellness.beauty },
+                    set: { wellness.beauty = $0; wellness.save() }))
+                    .disabled(!wellness.enabled)
+                Toggle("　歯の見え方チェック", isOn: Binding(
+                    get: { wellness.dental },
+                    set: { wellness.dental = $0; wellness.save() }))
+                    .disabled(!wellness.enabled)
+            } header: {
+                Text("健康チェック・ストレス傾向・美容チェック・歯の見え方チェック（既定: OFF・準備中）")
+            } footer: {
+                Text("医療診断ではありません。表情・声から疲れ・姿勢・睡眠・呼吸・声の疲れ・食いしばり・休憩不足、ストレス、肌・唇・髪・目元や歯の見え方の傾向を端末の中だけで推定し、本人にだけ目安として示します。顔や声のデータは保存・送信しません。虫歯の有無は判定しません。体調や歯に不安があるときは医療機関・歯科医院に相談してください。")
             }
 
             Section {

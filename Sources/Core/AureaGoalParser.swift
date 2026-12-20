@@ -24,6 +24,15 @@ enum AureaGoalParser {
         }
     }
 
+    /// Browser names as spoken/typed -> the app name to open.
+    /// A bare 「ブラウザ」 means Safari (the system browser).
+    private static func browserApp(_ name: String) -> String {
+        switch name.lowercased() {
+        case "chrome", "クローム", "グーグルクローム": return "Chrome"
+        default: return "Safari"
+        }
+    }
+
     private static func clean(_ name: String) -> String {
         name.trimmingCharacters(in: CharacterSet(charactersIn: "「」\"' \t\n"))
     }
@@ -36,6 +45,9 @@ enum AureaGoalParser {
 
         // Order matters: compound forms before single forms.
         let rules: [(String, ([String]) -> AureaParsedGoal)] = [
+            // 「Safariで天気を検索して」: open that browser, search query.
+            (#"(?i)^(Safari|Chrome|サファリ|クローム|グーグルクローム|ブラウザ)で(.+?)を(?:検索して|検索し|検索|調べて|調べ|ググって|ググり)$"#,
+             { AureaParsedGoal(appName: browserApp($0[1]), typeText: clean($0[2])) }),
             (#"^(.+?)を(?:開いて|開き|起動して|起動し)[、,]?\s*(.+?)を(?:タップして|タップし|押して|押し|クリックして|クリックし)$"#,
              { AureaParsedGoal(appName: clean($0[1]), tapLabel: clean($0[2])) }),
             (#"(?i)^open\s+(.+?)\s+and\s+tap\s+(.+)$"#,
