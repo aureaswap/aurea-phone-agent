@@ -26,4 +26,27 @@ let memo = AureaGoalParser.parse("メモを開いてテストと入力して")
 expectEqual(memo.appName, "メモ", "compound open+type app")
 expectEqual(memo.typeText, "テスト", "compound open+type text")
 
+// Voice transcript variants (build 22).
+let spaced = AureaGoalParser.parse("Safari で 天気 を 検索して")
+expectEqual(spaced.appName, "Safari", "spaced voice search opens Safari")
+expectEqual(spaced.typeText, "天気", "spaced voice search query")
+
+let kanaVoice = AureaGoalParser.parse("さふぁりで天気を検索して")
+expectEqual(kanaVoice.appName, "Safari", "さふぁり normalizes to Safari")
+expectEqual(kanaVoice.typeText, "天気", "さふぁり search query")
+
+let safariBack = AureaGoalParser.parse("Safariで戻って")
+expectEqual(safariBack.action, "back", "Safariで戻って is back")
+expectEqual(safariBack.appName, nil, "Safariで戻って opens nothing")
+
+// Folder goals must not pre-open a nonexistent app (build 22);
+// the server folder flow opens ファイル itself.
+let folder = AureaGoalParser.parse("ダウンロードフォルダを開いて")
+expectEqual(folder.appName, nil, "folder goal opens no app")
+let folder2 = AureaGoalParser.parse("仕事フォルダを開いて")
+expectEqual(folder2.appName, nil, "named folder goal opens no app")
+let fileSearch = AureaGoalParser.parse("ファイルで領収書を検索して")
+expectEqual(fileSearch.appName, nil, "file search opens no app")
+expectEqual(fileSearch.typeText, nil, "file search types nothing locally")
+
 finish("AureaGoalParserTests")
