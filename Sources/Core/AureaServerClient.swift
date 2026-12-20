@@ -7,6 +7,13 @@
 // key per run intent; a retried pair with the same key is charged at
 // most once server-side (start fee 0.01 credits when signed in).
 // The optional signed-in JWT lives in the Keychain and is never logged.
+// Credential boundary (2026-12-20): this client is the network
+// router and the only place the stored credential value is read —
+// it is attached as a header here and never enters the agent loop,
+// logs, or the judgement prompt. Goal text and screen labels are
+// secret-redacted before they enter the prompt; text the user
+// explicitly asked to type is sent as-is (typing it is the task,
+// and password fields are refused before execution).
 import Foundation
 import Security
 
@@ -52,7 +59,18 @@ enum AureaKeychain {
         }
     }
 
-    static var signedIn: Bool { !jwt.isEmpty }
+    /// Whether a credential is stored, without reading its value.
+    static var signedIn: Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: false,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        return SecItemCopyMatching(query as CFDictionary, nil)
+            == errSecSuccess
+    }
 }
 
 struct AureaServerClient {
@@ -70,23 +88,26 @@ struct AureaServerClient {
     }
 
     func next(sessionId: String, goal: String, elements: [AureaScreenElement],
-              approvedLabels: Set<String>, completedLabels: Set<String>,
+              approvedLabels: Set<String>,
+              approvedBindings: [AureaApprovalBinding] = [],
+              completedLabels: Set<String>,
               parsed: AureaParsedGoal, completedTypes: Set<String>,
               completedActions: Set<String>, screenWidth: Int, screenHeight: Int,
-              emergencyStop: Bool,
-              history: [[String: Any]] = [],
-              lastAction: [String: Any]? = nil,
-              previousLabels: [String] = []) async -> [String: Any] {
+              emergencyStop: Bool) async -> [String: Any] {
         let safety = AureaSafety.shared
         let body: [String: Any] = [
             "session_id": sessionId,
-            "goal": String(goal.prefix(500)),
+            "goal": String(AureaSecretRedactor.redact(goal).prefix(500)),
             "elements": elements.prefix(200).map {
-                ["label": String($0.label.prefix(120)), "x": $0.x, "y": $0.y,
+                ["label": String(AureaSecretRedactor.redact($0.label).prefix(120)), "x": $0.x, "y": $0.y,
                  "kind": String($0.kind.prefix(24))] as [String: Any]
             },
-            "approved_labels": Array(approvedLabels),
-            "completed_labels": Array(completedLabels),
+            "approved_labels": approvedLabels.map { AureaSecretRedactor.redact($0) },
+            // Single-transmission, screen-bound approvals (build 24);
+            // the caller clears them after this one request.
+            "approved_bindings": approvedBindings.map(\.payload),
+            "voice_persona": AureaPhonePreferences.shared.voicePersona.rawValue,
+            "completed_labels": completedLabels.map { AureaSecretRedactor.redact($0) },
             "parsed_app": parsed.appName ?? "",
             "parsed_tap_label": parsed.tapLabel ?? "",
             "parsed_type_text": parsed.typeText ?? "",
@@ -99,24 +120,13 @@ struct AureaServerClient {
             "emergency_stop": emergencyStop,
             "uncensored": safety.uncensoredOn,
             "platform": "ios",
-            "history": Array(history.suffix(30)),
-            "last_action": lastAction ?? [:],
-            "previous_labels": Array(previousLabels.prefix(200)),
-            // Screen-share provenance (build 16): frames come from
-            // ScreenCaptureKit and are OCR'd on-device; only labels
-            // and coordinates leave the phone, never image bytes.
-            "capture_source": "screencapturekit_ocr",
-            "ocr_count": elements.count,
         ]
         return await post("/api/phone-agent/next", body)
     }
 
-    func result(sessionId: String, steps: Int,
-                outcome: [String: Any]? = nil) async {
-        var body: [String: Any] = ["session_id": sessionId,
-                                   "steps": steps]
-        if let outcome { body["outcome"] = outcome }
-        _ = await post("/api/phone-agent/result", body)
+    func result(sessionId: String, steps: Int) async {
+        _ = await post("/api/phone-agent/result",
+                       ["session_id": sessionId, "steps": steps])
     }
 
     private func post(_ path: String, _ body: [String: Any]) async -> [String: Any] {

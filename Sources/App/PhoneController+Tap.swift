@@ -8,12 +8,29 @@ extension PhoneController {
 
     func tap(_ session: PilotSession, cal: PointerCalibration, params: [String: Any], focus: Bool = false) async -> [String: Any] {
         // AUREA fork 2026-12-18: approval gate + emergency stop before any tap.
+        // 2026-12-20: approval is a single-use token bound to this
+        // concrete tap (label + coordinates) and the screen it was
+        // granted on; a bare approved flag is never accepted, and a
+        // consumed/expired/mismatched token refuses the tap.
         let aureaLabel = (params["label"] as? String) ?? ""
         switch AureaSafety.shared.check(actionKind: "tap", targetLabel: aureaLabel, screenLabels: []) {
         case .emergencyStopped:
             return fail("emergency stop is active")
-        case .needsApproval(let category) where (params["aurea_approved"] as? Bool) != true:
-            return ["ok": false, "error": "needs user approval: \(category.rawValue)", "needs_approval": category.rawValue]
+        case .needsApproval(let category):
+            let spec = AureaActionGuard.Spec(
+                kind: "tap", label: aureaLabel,
+                x: (params["x"] as? NSNumber)?.intValue ?? 0,
+                y: (params["y"] as? NSNumber)?.intValue ?? 0)
+            let token = params["aurea_approval_token"] as? String ?? ""
+            let screenHash = params["aurea_screen_hash"] as? String ?? ""
+            let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+            guard !token.isEmpty, !screenHash.isEmpty,
+                  AureaApprovalRegistry.shared.consume(
+                    token: token, spec: spec,
+                    currentScreenHash: screenHash, nowMs: nowMs)
+            else {
+                return ["ok": false, "error": "needs user approval: \(category.rawValue)", "needs_approval": category.rawValue]
+            }
         default:
             break
         }
@@ -41,23 +58,14 @@ extension PhoneController {
                 snap = fresh
             }
             let found = matches(visibleTexts(snap.texts))
-            if index < found.count {
-                let r = found[index].rect
-                targetPoint = CGPoint(x: r.midX * size.width, y: r.midY * size.height)
-            } else if let xNum = params["x"] as? NSNumber,
-                      let yNum = params["y"] as? NSNumber {
-                // Coordinate fallback (build 16): icon-only chrome
-                // (browser address bar/tabs, Files menu) has no OCR
-                // label; the server supplied a known-position x/y.
-                // The approval/emergency gate above already ran on
-                // the semantic label.
-                targetPoint = CGPoint(x: xNum.doubleValue, y: yNum.doubleValue)
-            } else {
+            guard index < found.count else {
                 return [
                     "ok": false,
                     "error": "label not found on screen: \(label)",
                 ]
             }
+            let r = found[index].rect
+            targetPoint = CGPoint(x: r.midX * size.width, y: r.midY * size.height)
         } else if let xNum = params["x"] as? NSNumber, let yNum = params["y"] as? NSNumber {
             targetPoint = CGPoint(x: xNum.doubleValue, y: yNum.doubleValue)
         }

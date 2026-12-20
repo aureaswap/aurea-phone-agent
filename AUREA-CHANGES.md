@@ -17,13 +17,93 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   muse_pixel.h API specification only. The upstream SDK avatar is outside
   the Apache-2.0 grant, so Scripts/fetch-muse-pixel.sh no longer fetches
   it; it only verifies the in-repo file exists.
-- 2026-12-20 UI/UX (build 23): chat-centered home
-  (Sources/App/AureaChatHomeView.swift). Top bar = menu / Vert logo +
-  AUREA + work state + preparing pill / voice call + affiliate gift
-  (preparing sheet, no code issued yet). Rounded composer (+ / mic /
-  send) and five-item bottom nav. Approval is a bottom sheet card
-  (swipe-dismiss disabled) on the chat home plus an inline card on the
-  instruction screen; both share one engine owned by MainView. Gate,
-  billing (0.01 credit on start, logged-in only), voice input/replies
-  and emergency stop are unchanged. Build 22 was folder-goal parsing;
-  the chat home ships as build 23 so no two IPAs share a version.
+- 2026-12-20 UI/UX: chat-centered home (Sources/App/AureaChatHomeView.swift).
+  Top bar = menu / Vert logo + AUREA + work state + 準備中 / voice call +
+  affiliate gift (準備中 sheet, no code issued yet). Rounded composer
+  (+ menu / mic / send) and five-item bottom nav (チャット/音声/準備・停止/
+  履歴/設定). Approval is now a bottom sheet card (内容・詳細・許可/許可しない,
+  swipe-dismiss disabled) instead of an alert; gate, billing (0.01 credit
+  on start, logged-in only) and emergency stop (always on screen) are
+  unchanged. AureaAgentView is now the 承認と安全・ログイン settings screen
+  sharing the same engine instance from MainView. CFBundleVersion 11 -> 22
+  (build 21 was the last distributed build).
+- 2026-12-20 action-safety layer (original implementation, design
+  only): Sources/Core/AureaActionGuard.swift +
+  Tests/AureaActionGuardTests.swift, wired into
+  AureaAgentEngine and PhoneController+Tap.
+  1. Approval bound to one concrete action (kind/target/coords/
+     argument hash) and the observed screen hash, single-use,
+     120s expiry; screen change expires it. The tap executor now
+     consumes a single-use registry token — the old
+     aurea_approved=true flag is no longer accepted.
+  2. Pre-execution observation match: fresh snapshot must still
+     contain the target at the observed place (coordinate-only
+     targets require the whole screen hash to match), otherwise
+     execution is refused and the loop re-observes (capped).
+  3. Idempotency ledger per run intent + action: unknown outcomes
+     (dangerous action executed/dispatched without a verified
+     effect) are never auto-retried; they reconcile against a
+     fresh observation and otherwise stop as unknown.
+  4. Completion requires recorded evidence (observation hash,
+     verified-effect record, execution log hash); evidence-free
+     "done" is refused.
+  5. Credential stays in the Keychain and is read only by the
+     network router (AureaServerClient.post) to attach the header;
+     signedIn no longer reads the value. Goal text and screen
+     labels are secret-redacted before the judgement prompt, and
+     every log line is redacted at the sink
+     (AureaSecretRedactor). Text the user asked to type is sent
+     as-is; password fields remain refused.
+  Scripts/check-project.py Core import allowlist now includes
+  Security (Keychain, macOS-available) so test.sh can compile
+  Core. Preparing state unchanged, no announcement, no IPA
+  distribution in this change.
+- 2026-12-20 build 23 (Android v26 parity, preparing, no
+  announcement, no IPA distribution in this change):
+  Sources/Core/AureaPhonePlus.swift + Tests/AureaPhonePlusTests.swift.
+  Voice persona yamato (default) / mio persisted, applied as a
+  pitch/rate offset in ReplySpeaker (spoken AUREA stays オーリア);
+  settings section in AureaAgentView (persona tap-to-switch with
+  spoken confirmation, continuous-conversation toggle default OFF,
+  clear history). Chat history persisted on-device only
+  (30 entries x 500 chars, secret-redacted before storage),
+  restored on the chat home; user goals and terminal run results
+  are recorded. Continuous conversation re-listens 900ms after a
+  finished run, never after emergency stop / while running or
+  awaiting approval, capped at 20 turns. Approval sheet shows the
+  Japanese category, single-use wording and a live 120s countdown;
+  expiry auto-rejects in the engine (same deadline as the grant
+  TTL). Screen-share loss mid-run shows a re-consent notice
+  (consent is single-use; never silently restarted).
+  CFBundleVersion 22 -> 23. Swift not compiled in the Linux VM
+  (no toolchain); verified by Scripts/check-project.py PASS and a
+  Python mirror of the pure-logic test cases. Real-device check
+  still required before any distribution.
+- 2026-12-20 build 24 (preparing, no announcement, no IPA
+  distribution in this change): the build 23 parity layer was not
+  in the distributed build 23 IPA (verified: no yamato/mio strings
+  in the IPA binary), so CFBundleVersion 23 -> 24 (extensions
+  aligned 11 -> 24) and six gaps fixed in source:
+  1. approved_bindings wiring: the server approval_binding is
+     captured on user approval and sent back exactly once on the
+     next request (120s freshness); approved_labels are likewise
+     single-transmission instead of persisting for the whole run.
+  2. Approval sheet decisions are ID-checked (a stale tap after
+     the 120s timeout cannot decide the next approval) and a
+     second approval request never overwrites a live one.
+  3. voice_persona (yamato default / mio) is sent with each
+     server judgement request, matching the persona comment.
+  4. Continuous conversation: hitting the 20-turn cap no longer
+     resets the counter (which restarted listening forever); a
+     manual instruction starts a fresh count.
+  5. Chat history renders live from preferences (redacted, 30
+     cap): clearing history clears the screen, and a raw secret
+     in a goal is never shown back.
+  6. Screen-share re-consent: user-stopped is judged from the
+     preparation phase (not engine.running), and the notice
+     carries a re-grant button.
+  Verified by Scripts/check-project.py PASS and a Python mirror
+  of the binding logic; Swift NOT compiled in the Linux VM (no
+  toolchain, no GitHub auth here) — IPA build via GitHub Actions
+  (xcode-27 workflow in .github/workflows/build-unsigned-ipa.yml)
+  and real-device check still required. Preparing state kept.

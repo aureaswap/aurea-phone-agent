@@ -1,7 +1,7 @@
 #include "advp.h"
+#include "advp_cmdparse.h"
 #include "advp_enroll.h"
 
-#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,10 +14,6 @@
 /* The pacing the app's pointer model was measured against on the earlier firmware (about 0.78 pt per unit at
  * speed 9): 8 ms between reports, one constant vector per stroke, because iOS accelerates by report speed. */
 #define STEP_MS 8
-#define DEFAULT_SPEED 10
-#define MAX_SPEED 40
-/* |DX|, |DY| of move and flick: 3.5 screen heights (about 1100 units each); keeps move_paced()'s dx * i in 32 bits. */
-#define MAX_MOVE_UNITS 4000
 #define CLICK_MS 60
 #define KEY_MS 30
 #define TYPE_BUDGET_MS 4000
@@ -82,9 +78,7 @@ static void release_all(void)
 
 static void move_paced(long dx, long dy, long speed)
 {
-    if (speed < 1) speed = 1;
-    if (speed > MAX_SPEED) speed = MAX_SPEED;
-    long n = (long)ceil(sqrt((double)dx * dx + (double)dy * dy) / (double)speed);
+    long n = advp_move_steps(dx, dy, speed);
     long sent_x = 0, sent_y = 0;
     for (long i = 1; i <= n && !s_failed; i++) {
         /* The rounding is carried from report to report so the sum is exactly (dx, dy). */
@@ -103,25 +97,6 @@ static void home(bool down)
     for (int i = 0; i < 10 && !s_failed; i++) { mouse(0, down ? 127 : -127, 0, 0); vTaskDelay(pdMS_TO_TICKS(4)); }
 }
 
-/* US layout: the usage for an ASCII character, and whether it needs Shift. */
-static bool ascii_key(char c, uint8_t *usage, bool *shift)
-{
-    /* Usages 0x1E to 0x38 in order; NUL where the key has no ASCII character (Esc, the non-US key). */
-    static const char plain[] = "1234567890\n\0\b\t -=[]\\\0;'`,./";
-    static const char shifted[] = "!@#$%^&*()\0\0\0\0\0_+{}|\0:\"~<>?";
-    *shift = false;
-    if (c >= 'a' && c <= 'z') { *usage = (uint8_t)(0x04 + c - 'a'); return true; }
-    if (c >= 'A' && c <= 'Z') { *usage = (uint8_t)(0x04 + c - 'A'); *shift = true; return true; }
-    for (unsigned i = 0; c && i < sizeof(plain) - 1; i++) {
-        if (plain[i] == c || shifted[i] == c) {
-            *usage = (uint8_t)(0x1E + i);
-            *shift = shifted[i] == c;
-            return true;
-        }
-    }
-    return false;
-}
-
 static bool press_token(const char *token)
 {
     static const struct { const char *name; uint8_t usage, modifier; } named[] = {
@@ -138,7 +113,7 @@ static bool press_token(const char *token)
             goto found;
         }
     }
-    if (strlen(token) != 1 || !ascii_key(token[0], &usage, &shift)) return false;
+    if (strlen(token) != 1 || !advp_ascii_key(token[0], &usage, &shift)) return false;
     if (shift) s_modifiers |= 0x02;
 found:
     for (int i = 0; usage && i < 6; i++) {
@@ -158,14 +133,14 @@ static void enroll_open(const char *rest, char *reply, size_t cap)
 
 static void run(const char *line, char *reply, size_t cap)
 {
-    char verb[12] = "";
-    long a = 0, b = 0, c = DEFAULT_SPEED;
-    const char *rest = strchr(line, ' ');
-    size_t verb_len = rest ? (size_t)(rest - line) : strlen(line);
-    if (verb_len >= sizeof(verb)) { snprintf(reply, cap, "err unknown command"); return; }
-    memcpy(verb, line, verb_len);
-    rest = rest ? rest + 1 : "";
-    sscanf(rest, "%ld %ld %ld", &a, &b, &c);
+    advp_cmd_t parsed;
+    if (!advp_cmd_parse(line, &parsed)) {
+        snprintf(reply, cap, "err unknown command");
+        return;
+    }
+    const char *verb = parsed.verb;
+    const char *rest = parsed.rest;
+    long a = parsed.a, b = parsed.b, c = parsed.c;
     snprintf(reply, cap, "ok");
 
     if (strcmp(verb, "result") == 0) {
@@ -182,8 +157,21 @@ static void run(const char *line, char *reply, size_t cap)
     if (!hid_ready()) { snprintf(reply, cap, "err Bluetooth HID not paired"); return; }
 
     bool stroke = strcmp(verb, "move") == 0 || strcmp(verb, "flick") == 0;
-    bool too_far = a < -MAX_MOVE_UNITS || a > MAX_MOVE_UNITS || b < -MAX_MOVE_UNITS || b > MAX_MOVE_UNITS;
-    if (stroke && too_far) { snprintf(reply, cap, "err out of range (max %d)", MAX_MOVE_UNITS); return; }
+    if (stroke && (!parsed.numbers_ok || parsed.nargs < 2)) {
+        snprintf(reply, cap, "err usage: %s DX DY [SPEED]", verb);
+        return;
+    }
+    if (stroke && !advp_stroke_in_range(a, b)) {
+        snprintf(reply, cap, "err out of range (max %d)",
+                 ADVP_MAX_MOVE_UNITS);
+        return;
+    }
+    if (strcmp(verb, "scroll") == 0 &&
+        (!parsed.numbers_ok || parsed.nargs < 2 ||
+         a < -127 || a > 127 || b < -127 || b > 127)) {
+        snprintf(reply, cap, "err usage: scroll DY DX (-127..127)");
+        return;
+    }
 
     s_failed = false;
     if (strcmp(verb, "reset") == 0) {
@@ -200,7 +188,12 @@ static void run(const char *line, char *reply, size_t cap)
         s_release_at_us = 0;
         s_buttons |= 1; mouse(0, 0, 0, 0);
     } else if (strcmp(verb, "press_for") == 0) {
-        if (a < 1 || a > 60000) { snprintf(reply, cap, "err usage: press_for MS (1-60000)"); return; }
+        if (!parsed.numbers_ok || parsed.nargs < 1 ||
+            !advp_press_for_in_range(a)) {
+            snprintf(reply, cap, "err usage: press_for MS (1-%d)",
+                     ADVP_PRESS_FOR_MAX_MS);
+            return;
+        }
         s_buttons |= 1; mouse(0, 0, 0, 0);
         s_release_at_us = esp_timer_get_time() + a * 1000;
     } else if (strcmp(verb, "release") == 0) {
@@ -222,8 +215,16 @@ static void run(const char *line, char *reply, size_t cap)
         } else {
             char combo[48];
             strlcpy(combo, rest, sizeof(combo));
-            bool known = true;
-            for (char *save = NULL, *t = strtok_r(combo, "+", &save); t && known; t = strtok_r(NULL, "+", &save)) known = press_token(t);
+            bool known = combo[0] != '\0';
+            for (char *save = NULL, *t = strtok_r(combo, "+", &save);
+                 t && known; t = strtok_r(NULL, "+", &save)) {
+                known = advp_key_token_known(t);
+            }
+            strlcpy(combo, rest, sizeof(combo));
+            for (char *save = NULL, *t = strtok_r(combo, "+", &save);
+                 t && known; t = strtok_r(NULL, "+", &save)) {
+                known = press_token(t);
+            }
             vTaskDelay(pdMS_TO_TICKS(KEY_MS));
             s_modifiers = 0;
             memset(s_keys, 0, sizeof(s_keys));
@@ -236,7 +237,7 @@ static void run(const char *line, char *reply, size_t cap)
         for (; typed < total && !s_failed; typed++) {
             uint8_t usage;
             bool shift;
-            if (!ascii_key(rest[typed], &usage, &shift) || esp_timer_get_time() - start > TYPE_BUDGET_MS * 1000LL) break;
+            if (!advp_ascii_key(rest[typed], &usage, &shift) || esp_timer_get_time() - start > TYPE_BUDGET_MS * 1000LL) break;
             s_modifiers = shift ? 0x02 : 0;
             s_keys[0] = usage;
             keyboard();
@@ -248,7 +249,9 @@ static void run(const char *line, char *reply, size_t cap)
         }
         if (typed < total) {
             snprintf(reply, cap, "err typed %u of %u: %s", (unsigned)typed, (unsigned)total,
-                     esp_timer_get_time() - start > TYPE_BUDGET_MS * 1000LL ? "budget" : "asleep");
+                     esp_timer_get_time() - start > TYPE_BUDGET_MS * 1000LL
+                         ? "budget"
+                         : (s_failed ? "asleep" : "not ascii"));
             return;
         }
     } else {

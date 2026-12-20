@@ -10,3 +10,4 @@ AddressSanitizer and UndefinedBehaviorSanitizer). Run `./run.sh`; it exits non-z
 | `run.sh` | Builds and runs every test below |
 | `test_enroll.c` | Enrolment: the first phone, the window open and closed, refusing a central that can't enrol, one phone per opening, the 4-phone roll-over and the phone it drops, the 120 s limit, the `[SECONDS]` argument of `enroll.open` and `>enroll`; which bond goes when the bond store is full |
 | `test_status.c` | The status JSON: the exact line, and that the longest possible line stays under 180 bytes |
+| `test_cmdparse.c` | AdvLink command parsing (2026-12-20): click/move/flick/press_for/key/type lines, malformed or overflowing numbers rejected, stroke and press_for ranges, ASCII-only typing, whole-combo key validation, paced-move totals and per-report int8 deltas |

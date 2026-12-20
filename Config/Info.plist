@@ -9,7 +9,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>AUREA Dive</string>
+	<string>AUREA AI</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -17,13 +17,13 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>AUREA Dive</string>
+	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>0.1</string>
 	<key>CFBundleVersion</key>
-	<string>23</string>
+	<string>24</string>
 	<key>INAlternativeAppNames</key>
 	<array><dict><key>INAlternativeAppName</key><string>オーリア</string></dict></array>
 	<key>LSRequiresIPhoneOS</key>
@@ -32,10 +32,8 @@
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>What you say goes to your connected AUREA as an instruction. Your voice is not saved on this iPhone.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Your spoken instruction is turned into text on this iPhone so AUREA Dive can act on it.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>AUREA Dive moves this iPhone's pointer and types through the connected ESP32 board.</string>
+	<string>AUREA AI moves this iPhone's pointer and types through the connected ESP32 board.</string>
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>While the screen is shared, each operation AUREA asks for sends AUREA the text read from the screen. When AUREA asks, a picture of the screen goes too. Pictures sent may stay with AUREA (the last one is also kept as a file on AUREA's VM). No recording is kept on this iPhone.</string>
 	<key>UIApplicationSceneManifest</key>

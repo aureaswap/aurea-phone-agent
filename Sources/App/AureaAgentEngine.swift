@@ -14,26 +14,30 @@ final class AureaAgentEngine: ObservableObject {
         let id = UUID()
         let label: String
         let category: String
+        /// Decision deadline (120s, Android v26 parity): the sheet
+        /// counts down to it and expiry auto-rejects, so a stale
+        /// approval can never execute later.
+        let deadlineMs: Int64
     }
 
     @Published private(set) var running = false
     @Published private(set) var log: [String] = []
     @Published private(set) var status = "指示待ち"
-    /// Latest spoken reply, shown as a bubble under Vert.
-    @Published private(set) var lastReply = ""
     @Published var pendingApproval: PendingApproval?
 
     private let client = AureaServerClient()
-    /// Natural Japanese voice replies (build 14). Emergency stop
-    /// silences it immediately; approval is prompted by voice but
-    /// still decided by tap, never by voice alone.
-    let speaker = ReplySpeaker()
-    @Published var voiceReplies = true
     private var task: Task<Void, Never>?
     private var approvalContinuation: CheckedContinuation<Bool, Never>?
     /// One UUID per run intent; pair retries reuse it (no double charge).
     private var lastIntentKey: String?
     private var lastIntentGoal: String?
+    // Deterministic action-safety state (2026-12-20,
+    // AureaActionGuard): approvals bound to one concrete action +
+    // screen, unknown outcomes never auto-retried, completion
+    // requires recorded evidence. Reset per run in run().
+    private var ledger = AureaActionGuard.Ledger()
+    private var evidence = AureaActionGuard.EvidenceLog()
+    private var approvalAskCounts: [String: Int] = [:]
 
     func start(session: PilotSession, goal: String) {
         let trimmed = goal.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -42,13 +46,9 @@ final class AureaAgentEngine: ObservableObject {
             append("緊急停止中です。解除してから開始してください。")
             return
         }
-        // Build 17: do not dead-end when sharing is on but the pointer
-        // is not lined up yet (the phone looked ready and never moved).
-        // Start preparation ourselves and wait for it, naming what is
-        // missing; the goal runs only once control is actually ready.
-        let needsPrepare = !session.prepared
-        if needsPrepare {
-            append("準備します（不足: \(session.missingReadiness.joined(separator: "・"))）。画面共有の許可が出たら「画面全体を共有」を押してください。")
+        guard session.prepared else {
+            append("先にホームで「準備して待機する」を押して、基板接続と画面共有を始めてください。")
+            return
         }
         // Re-running the same goal after a failure reuses the intent key,
         // so the start fee is charged at most once for that intent.
@@ -61,47 +61,31 @@ final class AureaAgentEngine: ObservableObject {
             lastIntentGoal = trimmed
         }
         running = true
-        status = needsPrepare ? "準備中" : "実行中"
-        lastReply = "承知しました。\(trimmed)を行います。"
-        if voiceReplies { speaker.say(lastReply) }
-        task = Task {
-            if needsPrepare {
-                session.prepareAndWait()
-                // Bring-up: board (15s) + sharing sheet + calibration.
-                for _ in 0..<240 {
-                    if Task.isCancelled { return }
-                    if AureaSafety.shared.emergencyStopped { finish("緊急停止しました"); return }
-                    if session.prepared { break }
-                    try? await Task.sleep(for: .milliseconds(500))
-                }
-                guard session.prepared else {
-                    append("準備できませんでした（不足: \(session.missingReadiness.joined(separator: "・"))）。\(session.note)")
-                    finish("準備できませんでした")
-                    return
-                }
-                append("準備できました。操作を始めます。")
-                status = "実行中"
-            }
-            await run(session: session, goal: trimmed, idempotencyKey: key)
-        }
+        status = "実行中"
+        task = Task { await run(session: session, goal: trimmed, idempotencyKey: key) }
     }
 
     func stopByUser() {
-        speaker.stop()
+        AureaApprovalRegistry.shared.revokeAll()
         task?.cancel()
         resolveApproval(false)
         finish("停止しました")
     }
 
     func emergencyStop() {
-        speaker.stop()
+        AureaApprovalRegistry.shared.revokeAll()
         AureaSafety.shared.emergencyStop()
         task?.cancel()
         resolveApproval(false)
         finish("緊急停止しました")
     }
 
-    func answerApproval(_ approved: Bool) { resolveApproval(approved) }
+    /// ID-checked (build 24, same rule as the watch): a stale sheet
+    /// tap after the 120s timeout must not decide the next approval.
+    func answerApproval(id: UUID, _ approved: Bool) {
+        guard pendingApproval?.id == id else { return }
+        resolveApproval(approved)
+    }
 
     private func resolveApproval(_ approved: Bool) {
         pendingApproval = nil
@@ -110,16 +94,21 @@ final class AureaAgentEngine: ObservableObject {
     }
 
     private func append(_ line: String) {
-        log.append(line)
+        // Log sink redaction: credential-shaped text never reaches
+        // the on-screen log.
+        log.append(AureaSecretRedactor.redact(line))
         if log.count > 200 { log.removeFirst(log.count - 200) }
     }
 
     private func finish(_ reason: String) {
+        let wasRunning = running
         running = false
         status = reason
         append(reason)
-        if voiceReplies, reason != "緊急停止しました", reason != "停止しました" {
-            speaker.say(Self.spokenFinish(reason))
+        // Persisted chat history (build 23): terminal result only,
+        // redacted inside AureaPhonePreferences before storage.
+        if wasRunning {
+            AureaPhonePreferences.shared.appendHistory(fromUser: false, text: reason)
         }
         if reason == "完了しました" {
             lastIntentKey = nil
@@ -128,33 +117,48 @@ final class AureaAgentEngine: ObservableObject {
     }
 
     private func requestApproval(label: String, category: String) async -> Bool {
-        append("承認待ち: 「\(label)」(\(category)) — AUREA Diveアプリで承認してください")
+        // Never overwrite a live continuation: a second request
+        // while one is pending is refused, not queued.
+        guard approvalContinuation == nil, pendingApproval == nil
+        else { return false }
+        let safeLabel = AureaSecretRedactor.redact(label)
+        append("承認待ち: 「\(safeLabel)」(\(category)) — AUREA AIアプリで承認してください")
         status = "承認待ち"
-        if voiceReplies {
-            speaker.say("承認が必要です。「\(label)」を操作します。画面で承認か、止めるを押してください。")
+        let pending = PendingApproval(
+            label: safeLabel, category: category,
+            deadlineMs: nowMs() + AureaApprovalSheetInfo.timeoutMs)
+        // Auto-reject at the deadline if still undecided.
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(
+                Int(AureaApprovalSheetInfo.timeoutMs)))
+            guard let self, self.pendingApproval?.id == pending.id else { return }
+            self.append("承認の有効期限が切れたため自動的に却下しました")
+            self.resolveApproval(false)
         }
         return await withCheckedContinuation { continuation in
             approvalContinuation = continuation
-            pendingApproval = PendingApproval(label: label, category: category)
+            pendingApproval = pending
         }
     }
 
-    /// Finish reasons phrased the way a person would say them.
-    static func spokenFinish(_ reason: String) -> String {
-        switch reason {
-        case "完了しました": return "完了しました。"
-        case "接続失敗": return "接続できませんでした。ログイン情報を確認してください。"
-        case "アプリを開けませんでした": return "アプリを開けませんでした。"
-        case "承認されなかったため止めました": return "承認されなかったため、実行しませんでした。"
-        case "パスワード画面のため入力を止めました":
-            return "パスワードの画面のため、入力を止めました。"
-        case "画面を読み取れませんでした（画面共有を確認）":
-            return "画面を読み取れませんでした。画面共有を確認してください。"
-        default: return reason.hasSuffix("。") ? reason : reason + "。"
+    private func nowMs() -> Int64 {
+        Int64(Date().timeIntervalSince1970 * 1000)
+    }
+
+    private func guardElements(
+        _ elements: [AureaScreenElement]
+    ) -> [AureaActionGuard.Element] {
+        elements.map {
+            AureaActionGuard.Element(label: $0.label, x: $0.x, y: $0.y,
+                                     kind: $0.kind)
         }
     }
 
     private func run(session: PilotSession, goal: String, idempotencyKey: String) async {
+        ledger = AureaActionGuard.Ledger()
+        evidence = AureaActionGuard.EvidenceLog()
+        approvalAskCounts = [:]
+        AureaApprovalRegistry.shared.revokeAll()
         let pair = await client.pair(idempotencyKey: idempotencyKey)
         guard let sessionId = pair["session_id"] as? String, !sessionId.isEmpty else {
             let error = pair["error"] as? String ?? "unknown"
@@ -174,50 +178,31 @@ final class AureaAgentEngine: ObservableObject {
         if let app = parsed.appName {
             let opened = await session.runPhoneCommand("phone.open", params: ["name": app])
             let ok = opened["ok"] as? Bool == true
-            let openError = opened["error"] as? String ?? ""
-            append("アプリ起動 \(app): \(ok ? "成功" : "失敗\(openError.isEmpty ? "" : " (\(openError))")")")
+            append("アプリ起動 \(app): \(ok ? "成功" : "失敗")")
             if ok { try? await Task.sleep(for: .milliseconds(1200)) }
             if Task.isCancelled || AureaSafety.shared.emergencyStopped {
                 finish("緊急停止しました"); return
             }
             if !ok {
-                finish(openError.isEmpty ? "アプリを開けませんでした"
-                       : "アプリを開けませんでした (\(openError))"); return
+                finish("アプリを開けませんでした"); return
             }
         }
 
         var approvedLabels = Set<String>()
+        var approvedBindings: [AureaApprovalBinding] = []
         var completedLabels = Set<String>()
         var completedTypes = Set<String>()
         var completedActions = Set<String>()
         var steps = 0
+        var executedCount = 0
+        var preflightRefusals = 0
         let maxSteps = 30
-        var history: [[String: Any]] = []
-        var lastAction: [String: Any]? = nil
-        var previousLabels: [String] = []
-        // Completion is only recorded after the server verifies the
-        // previous action on the fresh screen (build 15 loop).
-        var pendingLabel: String? = nil
-        var pendingType: String? = nil
-        var pendingActionKey: String? = nil
 
         while steps < maxSteps {
             if Task.isCancelled || AureaSafety.shared.emergencyStopped {
                 finish("緊急停止しました"); return
             }
-            var snap = await session.screen.captureSnapshot(includeImage: false)
-            if snap?.texts.isEmpty == true {
-                // Icon-only / still-loading screen: one fresh-frame
-                // recapture before asking the server, which then
-                // takes the coordinate fallback for known chrome
-                // or answers screen_unreadable (never false-done).
-                try? await Task.sleep(for: .milliseconds(800))
-                if Task.isCancelled || AureaSafety.shared.emergencyStopped {
-                    finish("緊急停止しました"); return
-                }
-                snap = await session.screen.captureSnapshot(includeImage: false) ?? snap
-            }
-            guard let snap else {
+            guard let snap = await session.screen.captureSnapshot(includeImage: false) else {
                 finish("画面を読み取れませんでした（画面共有を確認）"); return
             }
             let size = session.calibration?.screen
@@ -232,50 +217,40 @@ final class AureaAgentEngine: ObservableObject {
                     y: Int((item.rect.midY * size.height).rounded()),
                     kind: "text")
             }
-            append("画面要素 \(elements.count)件")
+            let observedHash = AureaActionGuard.screenHash(
+                guardElements(elements))
+            evidence.recordObservation(screenHash: observedHash,
+                                       atMs: nowMs())
+            append("画面要素 \(elements.count)件 screen=\(String(observedHash.prefix(12)))")
             let reply = await client.next(
                 sessionId: sessionId, goal: goal, elements: elements,
-                approvedLabels: approvedLabels, completedLabels: completedLabels,
+                approvedLabels: approvedLabels,
+                approvedBindings: approvedBindings.filter {
+                    $0.isFresh(nowMs: nowMs())
+                },
+                completedLabels: completedLabels,
                 parsed: parsed, completedTypes: completedTypes,
                 completedActions: completedActions,
                 screenWidth: Int(size.width), screenHeight: Int(size.height),
-                emergencyStop: AureaSafety.shared.emergencyStopped,
-                history: history, lastAction: lastAction,
-                previousLabels: previousLabels)
+                emergencyStop: AureaSafety.shared.emergencyStopped)
+            // Approvals are single-transmission: whatever was just
+            // sent is consumed, so a later screen can never reuse
+            // a stale label/binding approval (build 24).
+            approvedLabels = []
+            approvedBindings = []
             let verdict = reply["verdict"] as? String ?? ""
             let action = reply["action"] as? [String: Any] ?? [:]
             let kind = action["kind"] as? String ?? "stop"
             let label = action["target_label"] as? String ?? ""
             let category = reply["category"] as? String ?? ""
+            // Binding freshness runs from the server reply, not
+            // from the user's tap, so the 120s cap is strict.
+            let replyBinding = AureaApprovalBinding.parse(
+                reply["approval_binding"] as? [String: Any],
+                nowMs: nowMs())
             append("step \(steps + 1): verdict=\(verdict) kind=\(kind) label=\(label)")
-            if let browserAction = action["browser_action"] as? String,
-               !browserAction.isEmpty {
-                append("ブラウザ操作: \(browserAction)")
-            }
-            if let folderAction = action["folder_action"] as? String,
-               !folderAction.isEmpty {
-                append("ファイル操作: \(folderAction)")
-            }
-            if action["fallback"] as? String == "coordinate" {
-                append("座標タップで操作します（アイコンのみの画面）")
-            }
-            let verification = reply["verification"] as? [String: Any]
-            let verifyStatus = verification?["status"] as? String ?? ""
-            if !verifyStatus.isEmpty {
-                append("検証: \(verifyStatus)")
-            }
-            if verifyStatus != "failed" {
-                if let pendingLabel { completedLabels.insert(pendingLabel) }
-                if let pendingType { completedTypes.insert(pendingType) }
-                if let pendingActionKey {
-                    completedActions.insert(pendingActionKey)
-                }
-            }
-            pendingLabel = nil; pendingType = nil; pendingActionKey = nil
-            if let say = reply["say"] as? String, !say.isEmpty {
-                lastReply = say
-            }
 
+            var serverForceAsk = false
             switch verdict {
             case "emergency_stopped":
                 finish("緊急停止しました"); return
@@ -283,66 +258,72 @@ final class AureaAgentEngine: ObservableObject {
                 finish("パスワード画面のため入力を止めました"); return
             case "stop_ambiguous":
                 finish("同じ名前の要素が複数あるため止めました"); return
-            case "needs_clarification":
-                let question = reply["question"] as? String
-                    ?? reply["say"] as? String
-                    ?? "もう少し具体的に教えてください。"
-                lastReply = question
-                if voiceReplies { speaker.say(question) }
-                finish("聞き返しました: \(question)"); return
-            case "blocked_forbidden":
-                finish("しないでと言われた操作のため実行しませんでした"); return
-            case "condition_not_met":
-                finish("条件に当てはまらなかったため、何も実行しませんでした"); return
-            case "screen_unreadable":
-                finish("画面を読み取れませんでした（画面共有を確認）"); return
-            case "stop_not_found":
-                finish("対象が画面に見つからなかったため止めました"); return
-            case "stop_retry_exhausted":
-                finish("うまくいかなかったため止めました"); return
-            case "stop_step_limit":
-                finish("上限ステップに達したため止めました"); return
             case "needs_approval":
+                // Approval is taken at the execution gate below,
+                // bound to this concrete action and screen.
                 if AureaSafety.shared.emergencyStopped {
                     finish("緊急停止しました"); return
                 }
-                let ok = await requestApproval(label: label, category: category)
-                status = "実行中"
-                guard ok else { finish("承認されなかったため止めました"); return }
-                approvedLabels.insert(label)
-                continue
+                serverForceAsk = true
             default:
                 break
             }
 
-            if kind == "done" { finish("完了しました"); return }
+            if kind == "done" {
+                // Completion needs recorded evidence (observation
+                // plus execution/verification records). Dangerous
+                // unverified actions already stopped as unknown.
+                if evidence.canComplete(requiredVerified: 0)
+                    && (executedCount == 0 || evidence.size >= 2) {
+                    append("完了の証拠: records=\(evidence.size) verified=\(evidence.verifiedCount)")
+                    finish("完了しました")
+                } else {
+                    finish("完了の証拠が記録されていないため止めました")
+                }
+                return
+            }
             if kind == "stop" { finish("止めました（次の操作が決められませんでした）"); return }
             if (kind == "tap" || kind == "type"),
                AureaGoalParser.isGoalEcho(label: label, goal: goal) {
                 finish("指示文そのものを対象にしたため止めました"); return
             }
             if kind == "tap", completedLabels.contains(label) {
-                finish("完了しました"); return
+                // Same tap asked again: done only with verified
+                // effect (or a non-dangerous known no-effect with
+                // a recorded observation); never repeat it blindly.
+                let dangerous = AureaSafety.shared.check(
+                    actionKind: "tap", targetLabel: label,
+                    screenLabels: []) != .ok
+                if evidence.verifiedCount > 0
+                    || (!dangerous && evidence.hasObservation()) {
+                    finish("完了しました")
+                } else {
+                    finish("結果を確認できないため止めました（再実行しません）")
+                }
+                return
             }
             let text = action["text"] as? String
             if kind == "type", let text, !text.isEmpty, completedTypes.contains(text) {
-                finish("完了しました"); return
+                if evidence.verifiedCount > 0 || evidence.hasObservation() {
+                    finish("完了しました")
+                } else {
+                    finish("結果を確認できないため止めました（再実行しません）")
+                }
+                return
             }
 
             // Local gate, independent of the server verdict.
             let screenLabels = elements.map(\.label)
+            var gateCategory: String? = category.isEmpty ? nil : category
             switch AureaSafety.shared.check(
                 actionKind: kind, targetLabel: label, screenLabels: screenLabels) {
             case .emergencyStopped:
                 finish("緊急停止しました"); return
             case .blockedPassword:
                 finish("パスワード画面のため入力を止めました"); return
-            case .needsApproval(let cat) where !approvedLabels.contains(label):
-                let ok = await requestApproval(label: label, category: cat.rawValue)
-                status = "実行中"
-                guard ok else { finish("承認されなかったため止めました"); return }
-                approvedLabels.insert(label)
-                continue
+            case .needsApproval(let cat):
+                gateCategory = cat.rawValue
+                serverForceAsk = true
             default:
                 break
             }
@@ -352,75 +333,234 @@ final class AureaAgentEngine: ObservableObject {
                 ? (direction == "down" ? "swipe_down" : "swipe_up")
                 : (kind == "back" ? "back" : nil)
             if let actionKey, completedActions.contains(actionKey) {
-                finish("完了しました"); return
+                if evidence.canComplete(requiredVerified: 0) {
+                    finish("完了しました")
+                } else {
+                    finish("完了の証拠が記録されていないため止めました")
+                }
+                return
             }
 
-            if Task.isCancelled || AureaSafety.shared.emergencyStopped {
-                finish("緊急停止しました"); return
+            // Concrete action identity + approval/preflight gate +
+            // idempotency ledger, immediately before execution.
+            let observedEl = elements.first {
+                $0.label.trimmingCharacters(in: .whitespaces)
+                    == label.trimmingCharacters(in: .whitespaces)
             }
-            let result: [String: Any]
+            let specX = (action["x"] as? NSNumber)?.intValue
+                ?? observedEl?.x ?? 0
+            let specY = (action["y"] as? NSNumber)?.intValue
+                ?? observedEl?.y ?? 0
+            let spec = AureaActionGuard.Spec(
+                kind: kind, label: label, x: specX, y: specY,
+                text: kind == "type" ? text
+                    : (kind == "swipe" ? direction : nil))
+            let approvalRequired = gateCategory != nil
+                && (serverForceAsk
+                    || AureaSafety.shared.approvalOn[
+                        AureaApprovalCategory(
+                            rawValue: gateCategory!) ?? .send] != false)
+            var approvalToken: String? = nil
+            var approvalScreenHash: String? = nil
+
+            // Fresh observation right before executing: the target
+            // must still be where the decision saw it.
+            func freshElements() async -> [AureaScreenElement]? {
+                guard let snap = await session.screen
+                    .captureSnapshot(includeImage: false) else {
+                    return nil
+                }
+                return snap.texts.compactMap { item in
+                    let l = item.text.trimmingCharacters(
+                        in: .whitespacesAndNewlines)
+                    guard !l.isEmpty,
+                          !AureaGoalParser.isGoalEcho(label: l, goal: goal)
+                    else { return nil }
+                    return AureaScreenElement(
+                        label: l,
+                        x: Int((item.rect.midX * size.width).rounded()),
+                        y: Int((item.rect.midY * size.height).rounded()),
+                        kind: "text")
+                }
+            }
+            if kind == "tap" || kind == "type" {
+                guard let fresh = await freshElements() else {
+                    finish("画面を読み取れませんでした（画面共有を確認）")
+                    return
+                }
+                let pf = AureaActionGuard.preflight(
+                    spec: spec, observedScreenHash: observedHash,
+                    fresh: guardElements(fresh))
+                if pf != .ok {
+                    append("実行前確認で不一致のため実行しません: \(pf) action=\(spec.shortHash)")
+                    if preflightRefusals >= 3 {
+                        finish("画面が変わったため止めました")
+                        return
+                    }
+                    preflightRefusals += 1
+                    continue
+                }
+            }
+            if approvalRequired, let cat = gateCategory {
+                let asks = (approvalAskCounts[spec.hash] ?? 0) + 1
+                approvalAskCounts[spec.hash] = asks
+                if asks > 3 {
+                    finish("承認の有効期限が切れたため止めました")
+                    return
+                }
+                if AureaSafety.shared.emergencyStopped {
+                    finish("緊急停止しました"); return
+                }
+                let ok = await requestApproval(label: label, category: cat)
+                status = "実行中"
+                guard ok else {
+                    finish("承認されなかったため止めました"); return
+                }
+                approvedLabels.insert(label)
+                if let replyBinding {
+                    approvedBindings = [replyBinding]
+                }
+                // Bind the grant to this action on the screen as
+                // re-observed after the approval sheet; a screen
+                // change since the decision expires it.
+                guard let fresh = await freshElements() else {
+                    finish("画面を読み取れませんでした（画面共有を確認）")
+                    return
+                }
+                let freshHash = AureaActionGuard.screenHash(
+                    guardElements(fresh))
+                // Approval is bound to the observed screen: a
+                // change since the decision expires it and the
+                // loop re-observes before asking again.
+                if freshHash != observedHash {
+                    append("承認後に画面が変わったため実行しません")
+                    if preflightRefusals >= 3 {
+                        finish("画面が変わったため止めました")
+                        return
+                    }
+                    preflightRefusals += 1
+                    continue
+                }
+                if kind == "tap" || kind == "type" {
+                    let pf = AureaActionGuard.preflight(
+                        spec: spec, observedScreenHash: observedHash,
+                        fresh: guardElements(fresh))
+                    if pf != .ok {
+                        append("承認後に画面が変わったため実行しません: \(pf)")
+                        if preflightRefusals >= 3 {
+                            finish("画面が変わったため止めました")
+                            return
+                        }
+                        preflightRefusals += 1
+                        continue
+                    }
+                }
+                let grant = AureaActionGuard.Grant(
+                    spec: spec, screenHash: freshHash,
+                    issuedAtMs: nowMs())
+                if kind == "tap" {
+                    // The tap executor consumes this single-use
+                    // token; a bare approved flag is never accepted.
+                    approvalToken = AureaApprovalRegistry.shared
+                        .issue(grant)
+                    approvalScreenHash = freshHash
+                } else if !grant.consume(
+                    for: spec, currentScreenHash: freshHash,
+                    nowMs: nowMs()) {
+                    finish("承認の有効期限が切れたため止めました")
+                    return
+                }
+            }
+            let ledgerKey = AureaActionGuard.idempotencyKey(
+                intent: idempotencyKey, stepIndex: 0, spec: spec)
+            if !ledger.begin(ledgerKey) {
+                append("同じ操作の再実行を止めました action=\(spec.shortHash)")
+                finish("結果を確認できないため止めました（再実行しません）")
+                return
+            }
+
+            let executed: Bool
             switch kind {
             case "tap":
-                var params: [String: Any] = ["label": label,
-                                             "aurea_approved": approvedLabels.contains(label)]
-                if let x = action["x"] as? NSNumber { params["x"] = x }
-                if let y = action["y"] as? NSNumber { params["y"] = y }
-                if let ms = action["long_press_ms"] as? NSNumber {
-                    params["long_press_ms"] = ms
+                var params: [String: Any] = ["label": label]
+                if specX > 0 { params["x"] = specX }
+                if specY > 0 { params["y"] = specY }
+                if let approvalToken, let approvalScreenHash {
+                    params["aurea_approval_token"] = approvalToken
+                    params["aurea_screen_hash"] = approvalScreenHash
                 }
-                result = await session.runPhoneCommand("phone.tap", params: params)
+                executed = await session.runPhoneCommand("phone.tap", params: params)["ok"] as? Bool == true
             case "type":
-                var params: [String: Any] = ["text": text ?? "",
-                                             "aurea_approved": approvedLabels.contains(label)]
+                var params: [String: Any] = ["text": text ?? ""]
                 if !label.isEmpty { params["label"] = label }
-                // Address-bar style targets often have no OCR label;
-                // the server's coordinate fallback must reach phone.type
-                // or focus fails before typing (build 21 fix).
-                if let x = action["x"] as? NSNumber { params["x"] = x }
-                if let y = action["y"] as? NSNumber { params["y"] = y }
-                result = await session.runPhoneCommand("phone.type", params: params)
+                executed = await session.runPhoneCommand("phone.type", params: params)["ok"] as? Bool == true
             case "swipe":
                 // Server "up" = scroll down; PhoneController names the
                 // scroll direction, so the mapping flips.
                 let dir = direction == "down" ? "up" : "down"
-                result = await session.runPhoneCommand(
-                    "phone.swipe", params: ["direction": dir])
+                executed = await session.runPhoneCommand(
+                    "phone.swipe", params: ["direction": dir])["ok"] as? Bool == true
             case "home":
-                result = await session.runPhoneCommand("phone.home", params: [:])
+                executed = await session.runPhoneCommand("phone.home", params: [:])["ok"] as? Bool == true
             case "back":
-                result = await session.runPhoneCommand("phone.back", params: [:])
+                executed = await session.runPhoneCommand("phone.back", params: [:])["ok"] as? Bool == true
             case "open":
-                result = await session.runPhoneCommand(
-                    "phone.open", params: ["name": label])
+                executed = await session.runPhoneCommand(
+                    "phone.open", params: ["name": label])["ok"] as? Bool == true
             default:
-                result = ["ok": false, "error": "unknown_kind:\(kind)"]
+                executed = false
             }
-            let executed = result["ok"] as? Bool == true
-            let execError = (result["error"] as? String) ?? ""
-            append("実行: \(executed ? "成功" : "失敗\(execError.isEmpty ? "" : " (\(execError))")")")
-            previousLabels = screenLabels
-            var record: [String: Any] = ["kind": kind, "label": label,
-                                         "ok": executed]
-            if let text, !text.isEmpty { record["text"] = text }
-            history.append(record)
-            lastAction = record
+            append("実行: \(executed ? "成功" : "失敗") action=\(spec.shortHash)")
             if executed {
-                if kind == "tap", !label.isEmpty { pendingLabel = label }
-                if kind == "type", let text, !text.isEmpty {
-                    pendingType = text
-                }
-                if let actionKey { pendingActionKey = actionKey }
+                executedCount += 1
+                evidence.recordLog(line: "executed \(spec.hash)",
+                                   atMs: nowMs())
+                if kind == "tap", !label.isEmpty { completedLabels.insert(label) }
+                if kind == "type", let text, !text.isEmpty { completedTypes.insert(text) }
+                if let actionKey { completedActions.insert(actionKey) }
             }
             steps += 1
-            await client.result(sessionId: sessionId, steps: steps,
-                                outcome: ["kind": kind, "label": label,
-                                          "ok": executed])
+            await client.result(sessionId: sessionId, steps: steps)
             if !executed {
-                finish(execError.isEmpty ? "実行できませんでした"
-                       : "実行できませんでした (\(execError))")
+                if gateCategory != nil {
+                    // Dangerous action without a success report may
+                    // still have dispatched: outcome unknown, and
+                    // it is never auto-retried.
+                    ledger.markUnknown(ledgerKey)
+                    finish("結果を確認できないため止めました（再実行しません）")
+                } else {
+                    ledger.markFailedKnown(ledgerKey)
+                    finish("実行できませんでした")
+                }
                 return
             }
             try? await Task.sleep(for: .milliseconds(900))
+            // Verify the effect on a fresh observation and record
+            // it as evidence; a dangerous action with no observed
+            // effect is unknown, not done and not retried.
+            if let after = await freshElements() {
+                let afterHash = AureaActionGuard.screenHash(
+                    guardElements(after))
+                if afterHash != observedHash {
+                    ledger.markSucceeded(ledgerKey)
+                    evidence.recordVerified(
+                        actionHash: spec.hash,
+                        beforeScreenHash: observedHash,
+                        afterScreenHash: afterHash, atMs: nowMs())
+                    append("効果を確認 screen=\(String(afterHash.prefix(12)))")
+                } else if gateCategory != nil {
+                    ledger.markUnknown(ledgerKey)
+                    ledger.reconcile(ledgerKey, effectObserved: false)
+                    finish("結果を確認できないため止めました（再実行しません）")
+                    return
+                } else {
+                    ledger.markFailedKnown(ledgerKey)
+                }
+            } else if gateCategory != nil {
+                ledger.markUnknown(ledgerKey)
+                finish("結果を確認できないため止めました（再実行しません）")
+                return
+            }
         }
         finish("上限ステップに達したため止めました")
     }

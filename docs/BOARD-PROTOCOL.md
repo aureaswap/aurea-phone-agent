@@ -42,6 +42,27 @@ BLE 入力専用ビルド（0.2.18）で、その通信仕様（上流の `docs/
 `Firmware/musedive-hid` のファーム（2026-12-16 から）: `move`・`flick` の DX・DY は ±4000 まで（画面の高さは約 1100）。
 超えた時は動かさずに `<番号> err out of range (max 4000)` を返します。
 
+同じファームの追加コマンド（2026-12-20 に文書化。アプリ使用中）:
+
+| コマンド | 働き | 返事・範囲 |
+|---|---|---|
+| `press_for MS` | 左ボタンを MS ミリ秒押して自動で離す（長押し。サーバーの `long_press_ms` 700 等） | 1〜60000。範囲外・数字でない時は `err usage: press_for MS (1-60000)` で押さない |
+| `press` / `release` | 左ボタンを押したまま / 離す | 押し忘れは無操作5秒で自動解放。`reset` でも離れる |
+| `ping` | 生存確認（HID未接続でも可） | `ok` |
+| `pace` | 実行ペースの問い合わせ | `ok 3` |
+| `result <番号>` | 直近8件の返事の再取得（応答を取りこぼした時） | `ok <元の返事>` / `err unknown id (not among the last 8 replies)` |
+| `key eject` | ソフトキーボードの表示/非表示（Consumer Eject） | `ok` |
+| `scroll DY DX` | ホイール（iPhoneでは効かない。使わない） | 各 -127〜127、範囲外は `err usage: scroll DY DX (-127..127)` |
+
+- 数字の引数が壊れている `move`/`flick`（`move abc 0 9`、桁あふれ、引数不足）は、黙って何もしない成功にせず
+  `err usage: move DX DY [SPEED]` を返して動かしません（2026-12-20）。
+- `key` の組み合わせは全体を先に検証します。知らないキーが混ざる時（`key cmd+unknown`）は
+  修飾キーも含めて何も押さずに `err unknown key` を返します（2026-12-20）。
+- `type` は ASCII のみ。打てない文字で止まった時は `err typed N of M: not ascii`
+  （時間切れは `budget`、HID無応答は `asleep`）と理由を区別します（2026-12-20）。
+- 未知のコマンドは `err unknown command`、HID未ペアリング時の操作系は
+  `err Bluetooth HID not paired`（`ping`/`pace`/`result`/`enroll.open` は除く）。
+
 ## iPhone の登録（`enroll.open`。2026-12-16 追加、`Firmware/musedive-hid` のファーム）
 
 基板が命令を受け、マウス・キーボードの入力を送るのは、登録済みの iPhone（4 台まで）の接続だけです。ほかの機器には

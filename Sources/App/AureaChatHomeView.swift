@@ -11,6 +11,7 @@ struct AureaChatHomeView: View {
     @ObservedObject var session: PilotSession
     @ObservedObject var engine: AureaAgentEngine
     @ObservedObject private var safety = AureaSafety.shared
+    @ObservedObject private var prefs = AureaPhonePreferences.shared
 
     /// Current work state shown under the AUREA wordmark.
     let phaseText: String
@@ -23,7 +24,15 @@ struct AureaChatHomeView: View {
     var openSettings: () -> Void     // approval, login, log (AureaAgentView)
 
     @State private var draft = ""
-    @State private var sentGoals: [String] = []
+    // Build 24: the transcript renders prefs.history live (already
+    // secret-redacted, capped at 30), so clearing history in
+    // settings clears the screen too and a raw secret in a goal is
+    // never shown back on screen.
+    @State private var conversationTurns = 0
+    @State private var wasSharing = false
+    @State private var shareNotice = ""
+    @State private var shareNeedsReconsent = false
+
     @State private var showMenu = false
     @State private var showGift = false
     @FocusState private var composerFocused: Bool
@@ -51,9 +60,53 @@ struct AureaChatHomeView: View {
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showMenu) { menuSheet }
         .sheet(isPresented: $showGift) { giftSheet }
+        .onChange(of: engine.running) { _, running in
+            // Continuous conversation (build 23, default OFF): after a
+            // finished run, listen again unless stopped / capped.
+            guard !running else { return }
+            let relisten = AureaConversationLoop.shouldRelisten(
+                enabled: prefs.conversationMode,
+                finishedReason: engine.status,
+                emergencyStop: safety.emergencyStopped,
+                runActive: engine.running || engine.pendingApproval != nil,
+                turnsSoFar: conversationTurns)
+            if relisten {
+                conversationTurns += 1
+                Task {
+                    try? await Task.sleep(for: .milliseconds(
+                        AureaConversationLoop.relistenDelayMs))
+                    if prefs.conversationMode && !safety.emergencyStopped
+                        && !engine.running {
+                        talk()
+                    }
+                }
+            } else if prefs.conversationMode
+                && conversationTurns >= AureaConversationLoop.maxTurns {
+                // Stay capped until a manual instruction (build 24:
+                // resetting here restarted listening forever).
+                shareNotice = AureaConversationLoop.turnCapMessage()
+            }
+        }
+        .onReceive(session.screen.$isSharing) { sharing in
+            // Share lost mid-run without the user stopping it:
+            // consent is single-use, so ask to grant again.
+            // userStopped = preparation itself was stopped by the
+            // user (phase back to idle/ready). Build 24: this used
+            // !engine.running, which hid the notice whenever a run
+            // was not active and showed it for a manual stop mid-run.
+            if AureaScreenShareRecovery.needsReconsentNotice(
+                wasActive: wasSharing, isActive: sharing,
+                userStopped: !active && !engine.running,
+                emergencyStop: safety.emergencyStopped) {
+                shareNotice = AureaScreenShareRecovery.noticeMessage()
+                shareNeedsReconsent = true
+            }
+            if sharing { shareNeedsReconsent = false }
+            wasSharing = sharing
+        }
         .sheet(item: $engine.pendingApproval) { pending in
             approvalSheet(pending)
-                .presentationDetents([.height(340)])
+                .presentationDetents([.height(380)])
                 .presentationDragIndicator(.visible)
                 // A swipe must never decide: only 許可 / 許可しない resolves
                 // the gate, exactly like the previous alert.
@@ -148,8 +201,18 @@ struct AureaChatHomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     welcomeCard
-                    ForEach(Array(sentGoals.enumerated()), id: \.offset) { _, goal in
-                        bubble(goal, mine: true)
+                    ForEach(Array(prefs.history.enumerated()), id: \.offset) { _, entry in
+                        bubble(entry.text, mine: entry.fromUser)
+                    }
+                    if !shareNotice.isEmpty {
+                        bubble(shareNotice, mine: false)
+                        if shareNeedsReconsent && !session.prepared && !active {
+                            Button("準備して待機する（画面共有を許可し直す）",
+                                   action: primary)
+                                .buttonStyle(InstrumentKey(fill: Theme.hero))
+                                .font(.subheadline.bold())
+                                .accessibilityIdentifier("share-reconsent")
+                        }
                     }
                     if !heard.isEmpty { bubble(heard, mine: true) }
                     if !reply.isEmpty { bubble(reply, mine: false) }
@@ -172,7 +235,7 @@ struct AureaChatHomeView: View {
             .onChange(of: engine.log.count) {
                 withAnimation { proxy.scrollTo("chat-bottom", anchor: .bottom) }
             }
-            .onChange(of: sentGoals.count) {
+            .onChange(of: prefs.history.count) {
                 withAnimation { proxy.scrollTo("chat-bottom", anchor: .bottom) }
             }
         }
@@ -334,7 +397,9 @@ struct AureaChatHomeView: View {
         if engine.running { engine.stopByUser(); return }
         let goal = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !goal.isEmpty else { return }
-        sentGoals.append(goal)
+        prefs.appendHistory(fromUser: true, text: goal)
+        // A manual instruction starts a fresh conversation count.
+        conversationTurns = 0
         draft = ""
         composerFocused = false
         engine.start(session: session, goal: goal)
@@ -437,25 +502,34 @@ struct AureaChatHomeView: View {
                 Text("承認が必要です")
                     .font(.headline).foregroundStyle(Theme.ink)
                 Spacer()
-                Text(pending.category)
-                    .font(.caption.weight(.heavy)).textCase(.uppercase)
+                Text(AureaApprovalSheetInfo.categoryJapanese(pending.category))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(Aurea.warn)
             }
             Text("「\(pending.label)」を操作しようとしています。")
                 .font(.title3.weight(.bold)).foregroundStyle(Theme.ink)
             VStack(alignment: .leading, spacing: 6) {
                 Label("許可するまで、この操作は実行されません", systemImage: "pause.circle")
+                Label("承認するとこの操作だけを1回実行します", systemImage: "1.circle")
                 Label("許可しないと、ここで作業を止めます", systemImage: "hand.raised")
                 Label("パスワードの自動入力は、どの設定でも行いません", systemImage: "lock")
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    let remaining = AureaApprovalSheetInfo.remainingSeconds(
+                        deadlineMs: pending.deadlineMs,
+                        nowMs: Int64(Date().timeIntervalSince1970 * 1000))
+                    Label("残り\(remaining)秒で自動的に却下されます",
+                          systemImage: "timer")
+                        .foregroundStyle(remaining <= 10 ? Theme.stop : Theme.ink2)
+                }
             }
             .font(.subheadline).foregroundStyle(Theme.ink2)
             Spacer(minLength: 0)
             HStack(spacing: 12) {
-                Button("許可しない") { engine.answerApproval(false) }
+                Button("許可しない") { engine.answerApproval(id: pending.id, false) }
                     .buttonStyle(InstrumentKey())
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("approval-deny")
-                Button("許可する") { engine.answerApproval(true) }
+                Button("許可する") { engine.answerApproval(id: pending.id, true) }
                     .buttonStyle(InstrumentKey(fill: Aurea.gold))
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("approval-allow")
