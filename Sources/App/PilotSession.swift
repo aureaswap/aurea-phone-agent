@@ -162,6 +162,16 @@ final class PilotSession: ObservableObject {
         .init(sharing: screen.isSharing, calibrated: calibration != nil, hid: link.hid, paired: link.paired)
     }
     var prepared: Bool { readiness.canControl }
+    /// Plain Japanese list of what still blocks control (build 17:
+    /// the home screen only said "off", so a sharing-but-uncalibrated
+    /// phone looked ready yet never moved).
+    var missingReadiness: [String] {
+        var missing: [String] = []
+        if !link.hid || !link.paired { missing.append("基板接続") }
+        if !screen.isSharing { missing.append("画面共有") }
+        if calibration == nil { missing.append("ポインタ位置合わせ") }
+        return missing
+    }
 
     // MARK: Starting and stopping
 

@@ -42,9 +42,13 @@ final class AureaAgentEngine: ObservableObject {
             append("緊急停止中です。解除してから開始してください。")
             return
         }
-        guard session.prepared else {
-            append("先にホームで「準備して待機する」を押して、基板接続と画面共有を始めてください。")
-            return
+        // Build 17: do not dead-end when sharing is on but the pointer
+        // is not lined up yet (the phone looked ready and never moved).
+        // Start preparation ourselves and wait for it, naming what is
+        // missing; the goal runs only once control is actually ready.
+        let needsPrepare = !session.prepared
+        if needsPrepare {
+            append("準備します（不足: \(session.missingReadiness.joined(separator: "・"))）。画面共有の許可が出たら「画面全体を共有」を押してください。")
         }
         // Re-running the same goal after a failure reuses the intent key,
         // so the start fee is charged at most once for that intent.
@@ -57,10 +61,29 @@ final class AureaAgentEngine: ObservableObject {
             lastIntentGoal = trimmed
         }
         running = true
-        status = "実行中"
+        status = needsPrepare ? "準備中" : "実行中"
         lastReply = "承知しました。\(trimmed)を行います。"
         if voiceReplies { speaker.say(lastReply) }
-        task = Task { await run(session: session, goal: trimmed, idempotencyKey: key) }
+        task = Task {
+            if needsPrepare {
+                session.prepareAndWait()
+                // Bring-up: board (15s) + sharing sheet + calibration.
+                for _ in 0..<240 {
+                    if Task.isCancelled { return }
+                    if AureaSafety.shared.emergencyStopped { finish("緊急停止しました"); return }
+                    if session.prepared { break }
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+                guard session.prepared else {
+                    append("準備できませんでした（不足: \(session.missingReadiness.joined(separator: "・"))）。\(session.note)")
+                    finish("準備できませんでした")
+                    return
+                }
+                append("準備できました。操作を始めます。")
+                status = "実行中"
+            }
+            await run(session: session, goal: trimmed, idempotencyKey: key)
+        }
     }
 
     func stopByUser() {

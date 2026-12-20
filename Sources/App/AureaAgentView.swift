@@ -109,7 +109,7 @@ struct AureaAgentView: View {
                     Text(engine.status).font(.footnote).foregroundStyle(Theme.ink2)
                 }
                 if !session.prepared {
-                    Text("先にホームで「準備して待機する」を押してください（基板接続＋画面共有）。")
+                    Text("まだ操作できません（不足: \(session.missingReadiness.joined(separator: "・"))）。開始を押すと自動で準備します。")
                         .font(.footnote).foregroundStyle(Theme.ink2)
                 }
             } header: {

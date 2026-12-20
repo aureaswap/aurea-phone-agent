@@ -145,7 +145,7 @@ struct MainView: View {
     }
 
     private var actions: HomeActions {
-        HomeActions(talk: { talker.talk() }, primary: {
+        HomeActions(talk: { route.append(.aureaAgent) }, primary: {
             if active { session.stop() } else {
                 Task {
                     await FinishNotifier.shared.askIfNeeded()
