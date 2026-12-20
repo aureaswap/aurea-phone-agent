@@ -14,6 +14,10 @@ struct MainView: View {
     @ObservedObject private var selfSetup: SelfSetupState
     @ObservedObject private var showAgent = ShowAgentRequests.shared
     @StateObject private var watcher = SetupWatcher()
+    // One engine for the chat home and the instruction/settings screen, so
+    // an approval raised from either surface resolves through the same
+    // sheet and gate (build 23 chat-centered home).
+    @StateObject private var engine = AureaAgentEngine()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(SetupProgress.Key.seen) private var seen = false
@@ -38,7 +42,11 @@ struct MainView: View {
 
     var body: some View {
         NavigationStack(path: $route) {
-            HomeStage(snapshot: snapshot, actions: actions)
+            AureaChatHomeView(session: session, engine: engine, phaseText: phaseText,
+                              heard: talker.heard, reply: talker.reply,
+                              talk: actions.talk, primary: actions.primary,
+                              openSetup: actions.openSetup, openDetails: actions.details,
+                              openSettings: { route.append(.aureaAgent) })
                 .navigationDestination(for: HomeRoute.self, destination: destination)
         }
         .overlay(alignment: .bottomTrailing) {
@@ -130,18 +138,8 @@ struct MainView: View {
         case .museLink: MuseLinkView(muse: muse, busy: active)
         case .bridge: BridgeView(bridge: session.bridge, busy: active)
         case .planEditor: PlanEditorView(session: session, route: $route)
-        case .aureaAgent: AureaAgentView(session: session)
+        case .aureaAgent: AureaAgentView(session: session, engine: engine)
         }
-    }
-
-    private var snapshot: HomeSnapshot {
-        HomeSnapshot(face: session.displayFace, talkStatus: talker.status,
-                     heard: talker.heard, reply: talker.reply, phaseText: phaseText, note: session.note,
-                     noteIsProblem: session.noteIsProblem, bridgeProblem: session.bridgeProblem,
-                     hint: session.phase == .idle ? watcher.progress.homeHint : nil,
-                     bubbleActive: bubble.active, bubbleStatus: bubble.status,
-                     showPrepareAgain: bubble.active && !talker.preparedHere && !session.busy, active: active,
-                     expiry: session.phase == .waiting ? session.waitEnds?.formatted(date: .omitted, time: .standard) : nil)
     }
 
     private var actions: HomeActions {

@@ -9,7 +9,9 @@ import SwiftUI
 
 struct AureaAgentView: View {
     @ObservedObject var session: PilotSession
-    @StateObject private var engine = AureaAgentEngine()
+    // Shared with the chat home (MainView owns it) so approvals, the run
+    // log and emergency stop are one state on both surfaces.
+    @ObservedObject var engine: AureaAgentEngine
     @StateObject private var speech = AureaSpeechInput()
     @ObservedObject private var safety = AureaSafety.shared
     @State private var goal = ""
@@ -22,6 +24,29 @@ struct AureaAgentView: View {
 
     var body: some View {
         List {
+            // Inline approval card: the bottom sheet lives on the chat home,
+            // so while this screen is up the same decision is offered here.
+            // Nothing runs until 許可する is tapped (gate semantics unchanged).
+            if let pending = engine.pendingApproval {
+                Section {
+                    Text("「\(pending.label)」を操作しようとしています（\(pending.category)）。許可するまで実行されません。")
+                        .font(.subheadline.weight(.semibold))
+                    HStack(spacing: 12) {
+                        Button("許可しない") { engine.answerApproval(false) }
+                            .buttonStyle(.bordered)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("approval-deny")
+                        Button("許可する") { engine.answerApproval(true) }
+                            .buttonStyle(.borderedProminent)
+                            .tint(Aurea.gold)
+                            .foregroundStyle(.black)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("approval-allow")
+                    }
+                } header: {
+                    Text("承認が必要です")
+                }
+            }
             Section {
                 VertStageView(
                     state: VertState.from(
@@ -237,13 +262,6 @@ struct AureaAgentView: View {
                     .buttonStyle(.borderedProminent).tint(Theme.stop)
                     .padding(.vertical, 8)
             }
-        }
-        .alert(item: $engine.pendingApproval) { pending in
-            Alert(
-                title: Text("承認しますか？"),
-                message: Text("「\(pending.label)」を操作しようとしています（\(pending.category)）。"),
-                primaryButton: .default(Text("承認する")) { engine.answerApproval(true) },
-                secondaryButton: .cancel(Text("止める")) { engine.answerApproval(false) })
         }
         .confirmationDialog(
             "承認をOFFにしますか？",

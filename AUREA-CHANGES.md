@@ -17,3 +17,13 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   muse_pixel.h API specification only. The upstream SDK avatar is outside
   the Apache-2.0 grant, so Scripts/fetch-muse-pixel.sh no longer fetches
   it; it only verifies the in-repo file exists.
+- 2026-12-20 UI/UX (build 23): chat-centered home
+  (Sources/App/AureaChatHomeView.swift). Top bar = menu / Vert logo +
+  AUREA + work state + preparing pill / voice call + affiliate gift
+  (preparing sheet, no code issued yet). Rounded composer (+ / mic /
+  send) and five-item bottom nav. Approval is a bottom sheet card
+  (swipe-dismiss disabled) on the chat home plus an inline card on the
+  instruction screen; both share one engine owned by MainView. Gate,
+  billing (0.01 credit on start, logged-in only), voice input/replies
+  and emergency stop are unchanged. Build 22 was folder-goal parsing;
+  the chat home ships as build 23 so no two IPAs share a version.
