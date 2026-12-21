@@ -124,13 +124,46 @@ struct AureaServerClient {
         return await post("/api/phone-agent/next", body)
     }
 
+    /// Ordinary conversation (2026-12-21): never gated by the
+    /// emergency stop or screen sharing. Signed-in runs use the
+    /// same /api/ai/chat as the web chat; otherwise the guest chat
+    /// answers. Returns nil only when neither could answer.
+    func chat(_ text: String, context: String) async -> String? {
+        let q = String(AureaSecretRedactor.redact(text).prefix(500))
+        if AureaKeychain.signedIn {
+            let body: [String: Any] = [
+                "feature": "chat", "tier": "standard", "lang": "ja",
+                "messages": [["role": "user", "content": q]],
+            ]
+            let reply = await postAbsolute(
+                "https://aureaswap.com/api/ai/chat", body)
+            if let t = reply["text"] as? String, !t.isEmpty { return t }
+        }
+        let body: [String: Any] = [
+            "q": q, "lang": "ja",
+            "ctx": String(context.suffix(600)),
+        ]
+        let reply = await postAbsolute(
+            "https://aureaswap.com/api/guest-chat", body)
+        if let t = reply["text"] as? String, !t.isEmpty { return t }
+        if let hits = reply["hits"] as? [[String: Any]],
+           let answer = hits.first?["answer"] as? String,
+           !answer.isEmpty { return answer }
+        return nil
+    }
+
     func result(sessionId: String, steps: Int) async {
         _ = await post("/api/phone-agent/result",
                        ["session_id": sessionId, "steps": steps])
     }
 
     private func post(_ path: String, _ body: [String: Any]) async -> [String: Any] {
-        guard let url = URL(string: Self.base + path),
+        await postAbsolute(Self.base + path, body)
+    }
+
+    private func postAbsolute(_ absolute: String,
+                              _ body: [String: Any]) async -> [String: Any] {
+        guard let url = URL(string: absolute),
               let data = try? JSONSerialization.data(withJSONObject: body) else {
             return ["ok": false, "error": "bad_request"]
         }

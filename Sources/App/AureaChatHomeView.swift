@@ -6,6 +6,8 @@
 // billing and emergency stop are unchanged (AureaSafety / engine).
 #if !LAB_PAD
 import SwiftUI
+import PhotosUI
+import UniformTypeIdentifiers
 
 struct AureaChatHomeView: View {
     @ObservedObject var session: PilotSession
@@ -35,6 +37,10 @@ struct AureaChatHomeView: View {
 
     @State private var showMenu = false
     @State private var showGift = false
+    @State private var showPhotoPicker = false
+    @State private var showFilePicker = false
+    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var attachedImage: Image?
     @FocusState private var composerFocused: Bool
 
     private var active: Bool { session.phase != .idle && session.phase != .ready }
@@ -60,6 +66,25 @@ struct AureaChatHomeView: View {
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showMenu) { menuSheet }
         .sheet(isPresented: $showGift) { giftSheet }
+        .photosPicker(isPresented: $showPhotoPicker, selection: $pickedPhoto,
+                      matching: .images)
+        .fileImporter(isPresented: $showFilePicker,
+                      allowedContentTypes: [.item],
+                      allowsMultipleSelection: false) { result in
+            handlePickedFile(result)
+        }
+        .onChange(of: pickedPhoto) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self),
+                   let ui = UIImage(data: data) {
+                    attachedImage = Image(uiImage: ui)
+                }
+                prefs.appendHistory(fromUser: true, text: "📷 画像を送信しました")
+                engine.attachment(name: "画像", isImage: true, textPreview: nil)
+                pickedPhoto = nil
+            }
+        }
         .onChange(of: engine.running) { _, running in
             // Continuous conversation (build 23, default OFF): after a
             // finished run, listen again unless stopped / capped.
@@ -214,6 +239,14 @@ struct AureaChatHomeView: View {
                                 .accessibilityIdentifier("share-reconsent")
                         }
                     }
+                    if let attachedImage {
+                        HStack {
+                            Spacer(minLength: 48)
+                            attachedImage.resizable().scaledToFit()
+                                .frame(maxWidth: 220, maxHeight: 220)
+                                .clipShape(RoundedRectangle(cornerRadius: 18))
+                        }
+                    }
                     if !heard.isEmpty { bubble(heard, mine: true) }
                     if !reply.isEmpty { bubble(reply, mine: false) }
                     ForEach(Array(engine.log.enumerated()), id: \.offset) { _, line in
@@ -344,6 +377,8 @@ struct AureaChatHomeView: View {
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 6) {
             Menu {
+                Button("写真を送る", systemImage: "photo") { showPhotoPicker = true }
+                Button("ファイルを送る", systemImage: "doc") { showFilePicker = true }
                 Button("セットアップ", systemImage: "wrench.and.screwdriver", action: openSetup)
                 Button("詳細・履歴", systemImage: "clock.arrow.circlepath", action: openDetails)
                 Button("承認と安全・ログイン", systemImage: "shield.lefthalf.filled", action: openSettings)
@@ -391,6 +426,30 @@ struct AureaChatHomeView: View {
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous)
             .strokeBorder(Theme.hairline, lineWidth: 0.5))
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 6)
+    }
+
+    private func handlePickedFile(
+        _ result: Result<[URL], Error>) {
+        guard case .success(let urls) = result, let url = urls.first
+        else { return }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let name = url.lastPathComponent
+        let ext = url.pathExtension.lowercased()
+        let isImage = ["png", "jpg", "jpeg", "gif", "webp", "heic"]
+            .contains(ext)
+        var preview: String?
+        if isImage, let data = try? Data(contentsOf: url),
+           let ui = UIImage(data: data) {
+            attachedImage = Image(uiImage: ui)
+        } else if ["txt", "md", "csv", "json", "log"].contains(ext),
+                  let text = try? String(contentsOf: url,
+                                          encoding: .utf8) {
+            preview = String(text.prefix(2000))
+        }
+        prefs.appendHistory(fromUser: true, text: "📎 \(name)")
+        engine.attachment(name: name, isImage: isImage,
+                          textPreview: preview)
     }
 
     private func send() {

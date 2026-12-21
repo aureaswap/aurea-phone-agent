@@ -39,9 +39,56 @@ final class AureaAgentEngine: ObservableObject {
     private var evidence = AureaActionGuard.EvidenceLog()
     private var approvalAskCounts: [String: Int] = [:]
 
+    /// Ordinary conversation: always answered, even while the
+    /// emergency stop is on (it blocks device operations only)
+    /// and without screen sharing. 2026-12-21 user report.
+    func chat(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !running, !trimmed.isEmpty else { return }
+        running = true
+        status = "考え中"
+        task = Task {
+            let reply: String
+            if let local = AureaChatReply.localReply(trimmed) {
+                reply = local
+            } else {
+                let history = AureaPhonePreferences.shared.history
+                let context = history.suffix(4)
+                    .map(\.text).joined(separator: "\n")
+                reply = await client.chat(trimmed, context: context)
+                    ?? AureaChatReply.offlineReply(trimmed)
+            }
+            if !Task.isCancelled {
+                append(reply)
+                AureaPhonePreferences.shared.appendHistory(
+                    fromUser: false, text: reply)
+                running = false
+                status = "指示待ち"
+            }
+        }
+    }
+
+    /// Attachment sent from the composer (+ button): shown in the
+    /// transcript and answered. Text files are previewed on
+    /// device; the file itself never leaves the phone here.
+    func attachment(name: String, isImage: Bool, textPreview: String?) {
+        let reply = AureaChatReply.attachmentReply(
+            name: name, isImage: isImage, textPreview: textPreview)
+        append(reply)
+        AureaPhonePreferences.shared.appendHistory(
+            fromUser: false, text: reply)
+        status = "指示待ち"
+    }
+
     func start(session: PilotSession, goal: String) {
         let trimmed = goal.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !running, !trimmed.isEmpty else { return }
+        // Conversation never enters the operation engine, so the
+        // emergency stop and screen-share gates cannot silence it.
+        if AureaChatReply.intent(trimmed) == .conversation {
+            chat(trimmed)
+            return
+        }
         if AureaSafety.shared.emergencyStopped {
             append("緊急停止中です。解除してから開始してください。")
             return
