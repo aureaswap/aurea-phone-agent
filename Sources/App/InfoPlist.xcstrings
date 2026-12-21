@@ -31,32 +31,13 @@
         }
       }
     },
-    "CFBundleDisplayName": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AUREA Dive"
-          }
-        }
-      }
-    },
-    "CFBundleName": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AUREA Dive"
-          }
-        }
-      }
-    },
     "NSSpeechRecognitionUsageDescription": {
+      "extractionState": "manual",
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "話しかけた指示をこのiPhoneで文字にして、AUREA Diveが操作できるようにします。"
+            "value": "話した指示をこのiPhone上で文字に変えて、AUREA Diveが実行できるようにします。"
           }
         }
       }

@@ -44,7 +44,14 @@ final class AureaAgentEngine: ObservableObject {
     /// and without screen sharing. 2026-12-21 user report.
     func chat(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !running, !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty else { return }
+        guard !running else {
+            let reply = AureaChatReply.busyReply(status: status)
+            append(reply)
+            AureaPhonePreferences.shared.appendHistory(
+                fromUser: false, text: reply)
+            return
+        }
         running = true
         status = "考え中"
         task = Task {
@@ -77,12 +84,28 @@ final class AureaAgentEngine: ObservableObject {
         append(reply)
         AureaPhonePreferences.shared.appendHistory(
             fromUser: false, text: reply)
-        status = "指示待ち"
+        if !running { status = "指示待ち" }
+    }
+
+    /// Attachment rejected on device (size/count): still a reply.
+    func attachmentNotice(_ reply: String) {
+        append(reply)
+        AureaPhonePreferences.shared.appendHistory(
+            fromUser: false, text: reply)
+        if !running { status = "指示待ち" }
     }
 
     func start(session: PilotSession, goal: String) {
         let trimmed = goal.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !running, !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty else { return }
+        if running, AureaChatReply.intent(trimmed) == .conversation {
+            chat(trimmed)  // busy reply, never silence
+            return
+        }
+        guard !running else {
+            append(AureaChatReply.busyReply(status: status))
+            return
+        }
         // Conversation never enters the operation engine, so the
         // emergency stop and screen-share gates cannot silence it.
         if AureaChatReply.intent(trimmed) == .conversation {
@@ -90,7 +113,7 @@ final class AureaAgentEngine: ObservableObject {
             return
         }
         if AureaSafety.shared.emergencyStopped {
-            append("緊急停止中です。解除してから開始してください。")
+            append("緊急停止中なので操作は実行しません。会話はそのままできます。解除は画面の緑の「緊急停止を解除する」ボタンからです。")
             return
         }
         guard session.prepared else {
@@ -156,6 +179,7 @@ final class AureaAgentEngine: ObservableObject {
         // redacted inside AureaPhonePreferences before storage.
         if wasRunning {
             AureaPhonePreferences.shared.appendHistory(fromUser: false, text: reason)
+            FinishNotifier.shared.postEngineFinished(reason: reason)
         }
         if reason == "完了しました" {
             lastIntentKey = nil
@@ -171,6 +195,7 @@ final class AureaAgentEngine: ObservableObject {
         let safeLabel = AureaSecretRedactor.redact(label)
         append("承認待ち: 「\(safeLabel)」(\(category)) — AUREA AIアプリで承認してください")
         status = "承認待ち"
+        FinishNotifier.shared.postApprovalNeeded(label: safeLabel)
         let pending = PendingApproval(
             label: safeLabel, category: category,
             deadlineMs: nowMs() + AureaApprovalSheetInfo.timeoutMs)

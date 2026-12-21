@@ -70,18 +70,25 @@ struct AureaChatHomeView: View {
                       matching: .images)
         .fileImporter(isPresented: $showFilePicker,
                       allowedContentTypes: [.item],
-                      allowsMultipleSelection: false) { result in
+                      allowsMultipleSelection: true) { result in
             handlePickedFile(result)
         }
         .onChange(of: pickedPhoto) { _, item in
             guard let item else { return }
             Task {
-                if let data = try? await item.loadTransferable(type: Data.self),
-                   let ui = UIImage(data: data) {
+                let data = try? await item.loadTransferable(type: Data.self)
+                if let data, data.count > AureaChatReply.maxAttachmentBytes {
+                    prefs.appendHistory(fromUser: true, text: "📷 画像を送信しました")
+                    engine.attachmentNotice(
+                        AureaChatReply.attachmentTooLargeReply(name: "画像"))
+                } else if let data, let ui = UIImage(data: data) {
                     attachedImage = Image(uiImage: ui)
+                    prefs.appendHistory(fromUser: true, text: "📷 画像を送信しました")
+                    engine.attachment(name: "画像", isImage: true, textPreview: nil)
+                } else {
+                    engine.attachmentNotice(
+                        "画像を受け取れませんでした。もう一度選んでください。")
                 }
-                prefs.appendHistory(fromUser: true, text: "📷 画像を送信しました")
-                engine.attachment(name: "画像", isImage: true, textPreview: nil)
                 pickedPhoto = nil
             }
         }
@@ -430,26 +437,44 @@ struct AureaChatHomeView: View {
 
     private func handlePickedFile(
         _ result: Result<[URL], Error>) {
-        guard case .success(let urls) = result, let url = urls.first
-        else { return }
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let name = url.lastPathComponent
-        let ext = url.pathExtension.lowercased()
-        let isImage = ["png", "jpg", "jpeg", "gif", "webp", "heic"]
-            .contains(ext)
-        var preview: String?
-        if isImage, let data = try? Data(contentsOf: url),
-           let ui = UIImage(data: data) {
-            attachedImage = Image(uiImage: ui)
-        } else if ["txt", "md", "csv", "json", "log"].contains(ext),
-                  let text = try? String(contentsOf: url,
-                                          encoding: .utf8) {
-            preview = String(text.prefix(2000))
+        guard case .success(let urls) = result, !urls.isEmpty else {
+            engine.attachmentNotice(
+                "ファイルを受け取れませんでした。もう一度選んでください。")
+            return
         }
-        prefs.appendHistory(fromUser: true, text: "📎 \(name)")
-        engine.attachment(name: name, isImage: isImage,
-                          textPreview: preview)
+        if urls.count > AureaChatReply.maxAttachmentCount {
+            engine.attachmentNotice(AureaChatReply.attachmentCountReply())
+        }
+        for url in urls.prefix(AureaChatReply.maxAttachmentCount) {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let name = url.lastPathComponent
+            let size = (try? url.resourceValues(
+                forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            prefs.appendHistory(fromUser: true, text: "📎 \(name)")
+            if size > AureaChatReply.maxAttachmentBytes {
+                engine.attachmentNotice(
+                    AureaChatReply.attachmentTooLargeReply(name: name))
+                continue
+            }
+            let ext = url.pathExtension.lowercased()
+            let isImage = ["png", "jpg", "jpeg", "gif", "webp", "heic"]
+                .contains(ext)
+            var preview: String?
+            if isImage, let data = try? Data(contentsOf: url),
+               let ui = UIImage(data: data) {
+                attachedImage = Image(uiImage: ui)
+            } else if ["txt", "md", "csv", "json", "log"].contains(ext),
+                      let text = try? String(contentsOf: url,
+                                              encoding: .utf8) {
+                // Secret-shaped text is masked before it is shown
+                // back or persisted in history.
+                preview = AureaSecretRedactor.redact(
+                    String(text.prefix(2000)))
+            }
+            engine.attachment(name: name, isImage: isImage,
+                              textPreview: preview)
+        }
     }
 
     private func send() {

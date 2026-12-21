@@ -7,5 +7,5 @@ enum AppName {
     /// The product's whole name, for headings and documents.
     static let full = "AUREA Dive for iPhone"
     /// clipboard_hop types the first one into Spotlight; the others are how OCR may read the same Top Hit card.
-    static let spotlightNames = [display, "AUREA", "Adv Pilot"]
+    static let spotlightNames = [display, "AUREA", "AUREA AI", "Adv Pilot"]
 }

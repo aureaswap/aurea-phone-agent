@@ -77,8 +77,38 @@ enum AureaChatReply {
             return "「\(name)」を受け取りました。内容の先頭です:\n\(String(preview.prefix(600)))"
         }
         if isImage {
-            return "画像「\(name)」を受け取りました。見せてくれてありがとうございます。何について知りたいですか？"
+            // Never pretend to have read the picture (Android v35
+            // parity): content reading is still 準備中.
+            return "画像「\(name)」を受け取りました。画像の中身の読み取りは準備中です。内容を文字で教えてもらえれば、そのまま会話できます。"
         }
-        return "ファイル「\(name)」を受け取りました。"
+        return "ファイル「\(name)」を受け取りました。テキスト形式（txt/md/csv/json/log）なら中身の先頭を読めます。"
+    }
+
+    /// Reply when a message arrives while an operation/chat is
+    /// already running: never silence (2026-12-21 gap fix).
+    static func busyReply(status: String) -> String {
+        "今「\(status)」の途中です。終わったらもう一度送ってください。緊急停止ボタンはいつでも押せます。"
+    }
+
+    // Attachment limits (Android v35 parity).
+    static let maxAttachmentCount = 4
+    static let maxAttachmentBytes = 20 * 1024 * 1024
+
+    static func attachmentTooLargeReply(name: String) -> String {
+        "「\(name)」は大きすぎるため受け取れませんでした（1ファイル20MBまで）。小さいファイルで試してください。"
+    }
+
+    static func attachmentCountReply() -> String {
+        "添付は一度に\(maxAttachmentCount)件までです。先頭の\(maxAttachmentCount)件だけ受け取りました。"
+    }
+
+    // Local-notification copy for engine approval/finish
+    // (Android AgentNotifier parity; no server push yet).
+    static func approvalNotice(label: String) -> (title: String, body: String) {
+        ("AUREA 承認が必要です", label)
+    }
+
+    static func finishNotice(reason: String) -> (title: String, body: String) {
+        (reason == "完了しました" ? "AUREA 完了" : "AUREA 終了", reason)
     }
 }

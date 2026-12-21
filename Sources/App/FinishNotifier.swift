@@ -80,6 +80,34 @@ final class FinishNotifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// Engine approval/finish local notice (2026-12-21, Android
+    /// AgentNotifier parity). Distinct identifiers so the
+    /// command-finish clear() never removes these. No server
+    /// push (APNs) yet — local only, 準備中 for push.
+    func postAgentNotice(id: String, title: String, body: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = AureaSecretRedactor.redact(body)
+        content.threadIdentifier = FinishNotice.thread
+        content.interruptionLevel = .active
+        content.sound = .default
+        let request = UNNotificationRequest(
+            identifier: id, content: content, trigger: nil)
+        Task { try? await center.add(request) }
+    }
+
+    func postApprovalNeeded(label: String) {
+        let text = AureaChatReply.approvalNotice(label: label)
+        postAgentNotice(id: "aurea-agent-approval",
+                        title: text.title, body: text.body)
+    }
+
+    func postEngineFinished(reason: String) {
+        let text = AureaChatReply.finishNotice(reason: reason)
+        postAgentNotice(id: "aurea-agent-finish",
+                        title: text.title, body: text.body)
+    }
+
     func trace(ok: Bool, via: String, sound: Bool, settings: Settings) {
         IntentTrace.note("cue finish ok=\(ok ? 1 : 0) via=\(via) sound=\(sound ? 1 : 0) auth=\(settings.permission.rawValue) alert=\(settings.alert ? 1 : 0)")
     }
