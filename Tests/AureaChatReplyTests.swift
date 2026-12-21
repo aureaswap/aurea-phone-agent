@@ -34,4 +34,25 @@ expectEqual(AureaChatReply.finishNotice(reason: "完了しました").title,
             "AUREA 完了")
 expectEqual(AureaChatReply.finishNotice(reason: "停止しました").title,
             "AUREA 終了")
+// Build 29: busy reply reachable from composer, picker cancel
+// silent, text attachment gets a server question.
+expectEqual(AureaChatReply.composerAction(running: true, draft: "やあ"),
+            .send)
+expectEqual(AureaChatReply.composerAction(running: true, draft: "  "),
+            .stop)
+expectEqual(AureaChatReply.composerAction(running: false, draft: ""),
+            .disabled)
+expectEqual(AureaChatReply.composerAction(running: false, draft: "やあ"),
+            .send)
+expect(AureaChatReply.isPickerCancellation(
+    domain: "NSCocoaErrorDomain", code: 3072))
+expect(AureaChatReply.isPickerCancellation(
+    domain: "NSURLErrorDomain", code: -999))
+expect(!AureaChatReply.isPickerCancellation(
+    domain: "NSCocoaErrorDomain", code: 260))
+let q = AureaChatReply.attachmentServerQuestion(
+    name: "memo.txt",
+    textPreview: String(repeating: "あ", count: 2000))
+expect(q.contains("memo.txt"))
+expect(q.count <= 500)
 finish("AureaChatReplyTests")

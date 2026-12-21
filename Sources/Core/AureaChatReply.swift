@@ -90,6 +90,41 @@ enum AureaChatReply {
         "今「\(status)」の途中です。終わったらもう一度送ってください。緊急停止ボタンはいつでも押せます。"
     }
 
+    /// Composer button meaning (build 29): while running, an
+    /// empty draft keeps the stop button, but typed text sends
+    /// (and gets the busy reply) instead of silently stopping
+    /// the run. Before this, busyReply was unreachable from UI.
+    enum ComposerAction: Equatable { case send, stop, disabled }
+    static func composerAction(running: Bool, draft: String)
+        -> ComposerAction {
+        let hasText = !draft.trimmingCharacters(
+            in: .whitespacesAndNewlines).isEmpty
+        if hasText { return .send }
+        return running ? .stop : .disabled
+    }
+
+    /// File-picker cancellation is not a failure (build 29):
+    /// SwiftUI reports it as CocoaError.userCancelled
+    /// (NSCocoaErrorDomain 3072); URL loading uses
+    /// NSURLErrorDomain -999. Photo picker cancel is silent,
+    /// so the file picker must be silent too.
+    static func isPickerCancellation(domain: String, code: Int)
+        -> Bool {
+        (domain == "NSCocoaErrorDomain" && code == 3072)
+            || (domain == "NSURLErrorDomain" && code == -999)
+    }
+
+    /// Question sent to the server chat for a text attachment
+    /// (build 29). Preview is already secret-redacted by the
+    /// caller; the client redacts again and caps q at 500
+    /// chars, so keep the whole question inside that.
+    static func attachmentServerQuestion(name: String,
+                                         textPreview: String)
+        -> String {
+        let head = "添付ファイル「\(String(name.prefix(60)))」の先頭部分です。要点を短く教えてください:\n"
+        return head + String(textPreview.prefix(500 - head.count))
+    }
+
     // Attachment limits (Android v35 parity).
     static let maxAttachmentCount = 4
     static let maxAttachmentBytes = 20 * 1024 * 1024

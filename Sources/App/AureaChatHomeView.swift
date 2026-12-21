@@ -49,9 +49,13 @@ struct AureaChatHomeView: View {
         if engine.running { return engine.status }
         return phaseText
     }
-    private var canSend: Bool {
-        !engine.running && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    // Build 29: typed text always sends (busy reply while
+    // running); the stop button only shows with an empty draft.
+    private var composerAction: AureaChatReply.ComposerAction {
+        AureaChatReply.composerAction(running: engine.running,
+                                      draft: draft)
     }
+    private var canSend: Bool { composerAction == .send }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -416,17 +420,18 @@ struct AureaChatHomeView: View {
             .accessibilityLabel("音声で指示する")
 
             Button(action: send) {
-                Image(systemName: engine.running ? "stop.fill" : "arrow.up")
+                Image(systemName: composerAction == .stop
+                      ? "stop.fill" : "arrow.up")
                     .font(.body.weight(.heavy))
                     .frame(width: 38, height: 38)
-                    .background(engine.running ? Theme.stop
+                    .background(composerAction == .stop ? Theme.stop
                                 : canSend ? Aurea.gold : Theme.key, in: Circle())
-                    .foregroundStyle(engine.running ? .white
+                    .foregroundStyle(composerAction == .stop ? .white
                                      : canSend ? .black : Theme.ink2)
             }
-            .disabled(!engine.running && !canSend)
+            .disabled(composerAction == .disabled)
             .accessibilityIdentifier("chat-send")
-            .accessibilityLabel(engine.running ? "停止" : "送信")
+            .accessibilityLabel(composerAction == .stop ? "停止" : "送信")
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
@@ -437,7 +442,17 @@ struct AureaChatHomeView: View {
 
     private func handlePickedFile(
         _ result: Result<[URL], Error>) {
-        guard case .success(let urls) = result, !urls.isEmpty else {
+        // Build 29: cancelling the picker is silent, exactly
+        // like the photo picker; only real failures reply.
+        let urls: [URL]
+        switch result {
+        case .success(let picked):
+            if picked.isEmpty { return }
+            urls = picked
+        case .failure(let error):
+            let ns = error as NSError
+            if AureaChatReply.isPickerCancellation(
+                domain: ns.domain, code: ns.code) { return }
             engine.attachmentNotice(
                 "ファイルを受け取れませんでした。もう一度選んでください。")
             return
@@ -478,7 +493,9 @@ struct AureaChatHomeView: View {
     }
 
     private func send() {
-        if engine.running { engine.stopByUser(); return }
+        // Empty draft while running = stop; typed text while
+        // running = send and get the busy reply (build 29).
+        if composerAction == .stop { engine.stopByUser(); return }
         let goal = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !goal.isEmpty else { return }
         prefs.appendHistory(fromUser: true, text: goal)

@@ -27,6 +27,10 @@ final class AureaAgentEngine: ObservableObject {
 
     private let client = AureaServerClient()
     private var task: Task<Void, Never>?
+    /// Serial chain for attachment server replies (build 29),
+    /// independent of the operation task so attaching during a
+    /// run still gets an answer and files answer in order.
+    private var attachmentTask: Task<Void, Never>?
     private var approvalContinuation: CheckedContinuation<Bool, Never>?
     /// One UUID per run intent; pair retries reuse it (no double charge).
     private var lastIntentKey: String?
@@ -75,9 +79,12 @@ final class AureaAgentEngine: ObservableObject {
         }
     }
 
-    /// Attachment sent from the composer (+ button): shown in the
-    /// transcript and answered. Text files are previewed on
-    /// device; the file itself never leaves the phone here.
+    /// Attachment sent from the composer (+ button): shown in
+    /// the transcript and answered. Build 29: a text preview
+    /// (already secret-redacted) also goes to the server chat
+    /// and its reply is appended; the file itself never leaves
+    /// the phone. Images / non-text keep the honest local
+    /// reply (content reading is still 準備中).
     func attachment(name: String, isImage: Bool, textPreview: String?) {
         let reply = AureaChatReply.attachmentReply(
             name: name, isImage: isImage, textPreview: textPreview)
@@ -85,6 +92,23 @@ final class AureaAgentEngine: ObservableObject {
         AureaPhonePreferences.shared.appendHistory(
             fromUser: false, text: reply)
         if !running { status = "指示待ち" }
+        guard let preview = textPreview, !preview.isEmpty else { return }
+        let question = AureaChatReply.attachmentServerQuestion(
+            name: name, textPreview: preview)
+        let previous = attachmentTask
+        attachmentTask = Task {
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            let history = AureaPhonePreferences.shared.history
+            let context = history.suffix(4)
+                .map(\.text).joined(separator: "\n")
+            let answer = await client.chat(question, context: context)
+                ?? "サーバーへつながらないため「\(name)」の要点は答えられませんでした。上の先頭部分は端末で読めています。"
+            guard !Task.isCancelled else { return }
+            append(answer)
+            AureaPhonePreferences.shared.appendHistory(
+                fromUser: false, text: answer)
+        }
     }
 
     /// Attachment rejected on device (size/count): still a reply.
@@ -103,7 +127,10 @@ final class AureaAgentEngine: ObservableObject {
             return
         }
         guard !running else {
-            append(AureaChatReply.busyReply(status: status))
+            let reply = AureaChatReply.busyReply(status: status)
+            append(reply)
+            AureaPhonePreferences.shared.appendHistory(
+                fromUser: false, text: reply)
             return
         }
         // Conversation never enters the operation engine, so the
@@ -138,6 +165,7 @@ final class AureaAgentEngine: ObservableObject {
     func stopByUser() {
         AureaApprovalRegistry.shared.revokeAll()
         task?.cancel()
+        attachmentTask?.cancel()
         resolveApproval(false)
         finish("停止しました")
     }
