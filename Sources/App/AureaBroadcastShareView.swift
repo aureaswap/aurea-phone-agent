@@ -123,6 +123,12 @@ struct AureaBroadcastShareView: View {
                     .foregroundStyle(Aurea.gold)
                     .accessibilityIdentifier(
                         "broadcast-next-action")
+                Text(AureaBroadcastCopy.otherAppGuide)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                Text(AureaBroadcastCopy.returnGuide)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
                 Text(AureaBroadcastCopy.caution)
                     .font(.footnote)
                     .foregroundStyle(Aurea.warn)

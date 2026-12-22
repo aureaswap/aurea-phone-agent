@@ -425,7 +425,11 @@ expectEqual(AureaBroadcastCopy.extensionBundleId,
             "gg.neighbor.advpilot.broadcast")
 
 // Build 62 screen-share steps + phone-PC LAN pairing
-expectEqual(AureaBroadcastCopy.steps.count, 3)
+expectEqual(AureaBroadcastCopy.steps.count, 4)
+expect(AureaBroadcastCopy.otherAppGuide.contains("Safari"))
+expect(AureaBroadcastCopy.otherAppGuide.contains("共有は続きます"))
+expect(AureaBroadcastCopy.returnGuide.contains("開き直して"))
+expect(AureaBroadcastCopy.returnGuide.contains("直接付けることはできません"))
 expect(AureaBroadcastCopy.nextActionLabel(.notStarted)
     .contains("下のボタン"))
 expect(AureaBroadcastCopy.nextActionLabel(.sharing)

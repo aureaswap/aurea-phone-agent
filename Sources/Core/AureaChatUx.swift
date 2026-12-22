@@ -782,14 +782,28 @@ enum AureaBroadcastCopy {
     static let steps = [
         "秘密情報が映っていない画面にします",
         "下のボタンを押して、AUREA Diveを選んで開始します",
+        "開始できたらSafariなど他のアプリへ切り替えて大丈夫です。共有は続きます",
         "止めるときは画面上部の赤い表示から停止します",
     ]
+    // Build 62: ReplayKit broadcast keeps running after
+    // switching to Safari or another app; iOS has no
+    // overlay on other apps, so returning to AUREA Dive
+    // (app icon / widget / notification) is the way back.
+    static let otherAppGuide =
+        "共有を始めたら、Safariなど他のアプリを開いて"
+        + "操作しても共有は続きます。画面上部の赤い表示が"
+        + "共有中の印です。パスワードや認証コードの画面では"
+        + "いったん止めてください。"
+    static let returnGuide =
+        "AIに戻るときはAUREA Diveを開き直してください。"
+        + "iOSでは他のアプリの上にAIを表示できないため、"
+        + "ブラウザの上から直接付けることはできません。"
     static func nextActionLabel(_ phase: Phase) -> String {
         switch phase {
         case .notStarted:
             return "次にやること: 下のボタンから開始"
         case .sharing:
-            return "共有中です。止めるときは画面上部の赤い表示から"
+            return "共有中です。他のアプリへ切り替えても続きます。止めるときは画面上部の赤い表示から"
         case .paused:
             return "一時停止中です。再開はシステムの表示から"
         case .finished:
