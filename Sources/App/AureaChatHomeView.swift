@@ -64,6 +64,18 @@ struct AureaChatHomeView: View {
     @State private var showSearch = false
     @State private var searchQuery = ""
     @State private var showSummary = false
+    // Build 52: picked attachments wait here for the
+    // pre-send preview; cancel is silent.
+    struct PendingAttachment {
+        let name: String
+        let isImage: Bool
+        let size: Int
+        let textPreview: String?
+        let image: Image?
+    }
+    @State private var pendingAttachments: [PendingAttachment] = []
+    @State private var showAttachmentPreview = false
+    @State private var pendingExtraCount = 0
 
     private var active: Bool { session.phase != .idle && session.phase != .ready }
     private var workState: String {
@@ -88,6 +100,7 @@ struct AureaChatHomeView: View {
             emergencyRow
             if !engine.running { suggestionChips }
             if !engine.queuedGoals.isEmpty { queueBar }
+            if !engine.offlineQueued.isEmpty { offlineBar }
             if quoteText != nil { quoteBar }
             composer
             bottomNav
@@ -101,6 +114,10 @@ struct AureaChatHomeView: View {
         .sheet(isPresented: $showSharedSpace) { sharedSpaceSheet }
         .sheet(isPresented: $showPhonePcLink) { phonePcLinkSheet }
         .sheet(isPresented: $showSummary) { summarySheet }
+        .sheet(isPresented: $showAttachmentPreview,
+               onDismiss: { pendingAttachments = [] }) {
+            attachmentPreviewSheet
+        }
         .photosPicker(isPresented: $showPhotoPicker, selection: $pickedPhoto,
                       matching: .images)
         .fileImporter(isPresented: $showFilePicker,
@@ -112,14 +129,15 @@ struct AureaChatHomeView: View {
             guard let item else { return }
             Task {
                 let data = try? await item.loadTransferable(type: Data.self)
-                if let data, data.count > AureaChatReply.maxAttachmentBytes {
-                    prefs.appendHistory(fromUser: true, text: "📷 画像を送信しました")
-                    engine.attachmentNotice(
-                        AureaChatReply.attachmentTooLargeReply(name: "画像"))
-                } else if let data, let ui = UIImage(data: data) {
-                    attachedImage = Image(uiImage: ui)
-                    prefs.appendHistory(fromUser: true, text: "📷 画像を送信しました")
-                    engine.attachment(name: "画像", isImage: true, textPreview: nil)
+                if let data, let ui = UIImage(data: data) {
+                    // Build 52: preview first; nothing is
+                    // sent or recorded until 送る is tapped.
+                    pendingAttachments = [PendingAttachment(
+                        name: "画像", isImage: true,
+                        size: data.count, textPreview: nil,
+                        image: Image(uiImage: ui))]
+                    pendingExtraCount = 0
+                    showAttachmentPreview = true
                 } else {
                     engine.attachmentNotice(
                         "画像を受け取れませんでした。もう一度選んでください。")
@@ -426,7 +444,9 @@ struct AureaChatHomeView: View {
                     }
                     if !heard.isEmpty { bubble(heard, mine: true) }
                     if !reply.isEmpty { bubble(reply, mine: false) }
-                    ForEach(Array(engine.log.enumerated()), id: \.offset) { _, line in
+                    ForEach(Array(engine.log.compactMap(
+                        AureaHumanLine.display).enumerated()),
+                        id: \.offset) { _, line in
                         bubble(line, mine: false)
                     }
                     if engine.typing {
@@ -689,6 +709,43 @@ struct AureaChatHomeView: View {
         .accessibilityIdentifier("queue-bar")
     }
 
+    /// Build 51: offline display + manual resend queue.
+    private var offlineBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "wifi.slash")
+                .font(.caption).foregroundStyle(Aurea.warn)
+            Text(AureaOfflineQueue.label(
+                count: engine.offlineQueued.count))
+                .font(.footnote).foregroundStyle(Theme.ink2)
+                .lineLimit(2)
+            Spacer(minLength: 0)
+            Button(AureaOfflineQueue.resendLabel) {
+                engine.resendOffline()
+            }
+            .font(.footnote.weight(.bold))
+            .frame(minHeight: CGFloat(AureaA11y.minTapTarget))
+            .disabled(engine.running)
+            .accessibilityIdentifier("offline-resend")
+            Button(AureaOfflineQueue.discardLabel) {
+                engine.discardOffline()
+            }
+            .font(.footnote)
+            .frame(minHeight: CGFloat(AureaA11y.minTapTarget))
+            .foregroundStyle(Theme.ink2)
+            .accessibilityIdentifier("offline-discard")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 7)
+        .background(Theme.surface,
+                    in: RoundedRectangle(cornerRadius: 14,
+                                         style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14,
+                                  style: .continuous)
+            .strokeBorder(Aurea.warn.opacity(0.6),
+                          lineWidth: 0.75))
+        .padding(.horizontal, 12).padding(.top, 6)
+        .accessibilityIdentifier("offline-bar")
+    }
+
     // MARK: - Emergency stop (always on screen, unchanged safety spec)
 
     private var emergencyRow: some View {
@@ -839,29 +896,28 @@ struct AureaChatHomeView: View {
                 "ファイルを受け取れませんでした。もう一度選んでください。")
             return
         }
-        if urls.count > AureaChatReply.maxAttachmentCount {
-            engine.attachmentNotice(AureaChatReply.attachmentCountReply())
-        }
+        // Build 52: collect into the preview; history and
+        // sending happen only after 送る is tapped.
+        pendingExtraCount = max(
+            0, urls.count - AureaChatReply.maxAttachmentCount)
+        var items: [PendingAttachment] = []
         for url in urls.prefix(AureaChatReply.maxAttachmentCount) {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             let name = url.lastPathComponent
             let size = (try? url.resourceValues(
                 forKeys: [.fileSizeKey]))?.fileSize ?? 0
-            prefs.appendHistory(fromUser: true, text: "📎 \(name)")
-            if size > AureaChatReply.maxAttachmentBytes {
-                engine.attachmentNotice(
-                    AureaChatReply.attachmentTooLargeReply(name: name))
-                continue
-            }
             let ext = url.pathExtension.lowercased()
             let isImage = ["png", "jpg", "jpeg", "gif", "webp", "heic"]
                 .contains(ext)
             var preview: String?
-            if isImage, let data = try? Data(contentsOf: url),
+            var image: Image?
+            if isImage, size <= AureaChatReply.maxAttachmentBytes,
+               let data = try? Data(contentsOf: url),
                let ui = UIImage(data: data) {
-                attachedImage = Image(uiImage: ui)
+                image = Image(uiImage: ui)
             } else if ["txt", "md", "csv", "json", "log"].contains(ext),
+                      size <= AureaChatReply.maxAttachmentBytes,
                       let text = try? String(contentsOf: url,
                                               encoding: .utf8) {
                 // Secret-shaped text is masked before it is shown
@@ -869,8 +925,95 @@ struct AureaChatHomeView: View {
                 preview = AureaSecretRedactor.redact(
                     String(text.prefix(2000)))
             }
-            engine.attachment(name: name, isImage: isImage,
-                              textPreview: preview)
+            items.append(PendingAttachment(
+                name: name, isImage: isImage, size: size,
+                textPreview: preview, image: image))
+        }
+        pendingAttachments = items
+        showAttachmentPreview = !items.isEmpty
+    }
+
+    /// Build 52 pre-send preview sheet. やめる and
+    /// swipe-away are silent (no history, no notice).
+    private var attachmentPreviewSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(AureaAttachmentPreview.title)
+                    .font(.headline).foregroundStyle(Theme.ink)
+                ForEach(Array(pendingAttachments.enumerated()),
+                        id: \.offset) { _, item in
+                    if let image = item.image {
+                        image.resizable().scaledToFit()
+                            .frame(maxWidth: 240, maxHeight: 240)
+                            .clipShape(RoundedRectangle(
+                                cornerRadius: 16))
+                    }
+                    Text(AureaAttachmentPreview.line(
+                        name: item.name, isImage: item.isImage,
+                        bytes: item.size))
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink)
+                    if let preview = item.textPreview,
+                       !preview.isEmpty {
+                        Text("要点: \(AureaChatReply.attachmentSummary(textPreview: preview))")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.ink2)
+                    }
+                }
+                if pendingExtraCount > 0 {
+                    Text(AureaChatReply.attachmentCountReply())
+                        .font(.footnote)
+                        .foregroundStyle(Theme.ink2)
+                }
+                Button(AureaAttachmentPreview.sendLabel) {
+                    sendPendingAttachments()
+                }
+                .font(.subheadline.bold())
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .accessibilityIdentifier("attachment-send")
+                Button(AureaAttachmentPreview.cancelLabel) {
+                    pendingAttachments = []
+                    showAttachmentPreview = false
+                }
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(Theme.ink2)
+                .accessibilityIdentifier("attachment-cancel")
+            }
+            .padding(20)
+        }
+        .background(Theme.paper)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("attachment-preview")
+    }
+
+    private func sendPendingAttachments() {
+        let items = pendingAttachments
+        pendingAttachments = []
+        showAttachmentPreview = false
+        if pendingExtraCount > 0 {
+            engine.attachmentNotice(
+                AureaChatReply.attachmentCountReply())
+        }
+        pendingExtraCount = 0
+        for item in items {
+            if item.isImage, item.name == "画像" {
+                prefs.appendHistory(
+                    fromUser: true, text: "📷 画像を送信しました")
+            } else {
+                prefs.appendHistory(
+                    fromUser: true, text: "📎 \(item.name)")
+            }
+            if !AureaAttachmentPreview.canSend(bytes: item.size) {
+                engine.attachmentNotice(
+                    AureaChatReply.attachmentTooLargeReply(
+                        name: item.name))
+                continue
+            }
+            if let image = item.image { attachedImage = image }
+            engine.attachment(name: item.name,
+                              isImage: item.isImage,
+                              textPreview: item.textPreview)
         }
     }
 

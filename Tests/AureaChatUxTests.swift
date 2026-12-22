@@ -282,4 +282,129 @@ expectEqual(AureaA11y.pinLabel(isPinned: true),
             "ピン留めを外す")
 expect(AureaA11y.reactionLabel("👍").contains("👍"))
 
+// Build 51 offline resend queue (dedupe, cap, pop-then-send)
+expectEqual(AureaOfflineQueue.enqueue([], "やあ"), ["やあ"])
+expectEqual(AureaOfflineQueue.enqueue(["やあ"], "やあ"), ["やあ"])
+expectEqual(AureaOfflineQueue.enqueue(["やあ"], "  "), ["やあ"])
+expectEqual(AureaOfflineQueue.enqueue(
+    ["1", "2", "3", "4", "5"], "6").count, 5)
+expectEqual(AureaOfflineQueue.dequeue(["a", "b"]).next, "a")
+expectEqual(AureaOfflineQueue.dequeue(["a", "b"]).rest, ["b"])
+expect(AureaOfflineQueue.dequeue([]).next == nil)
+expect(AureaOfflineQueue.label(count: 2).contains("待ち2件"))
+
+// Build 52 attachment preview
+expectEqual(AureaAttachmentPreview.kindLabel(isImage: true), "画像")
+expectEqual(AureaAttachmentPreview.kindLabel(isImage: false), "ファイル")
+expectEqual(AureaAttachmentPreview.sizeLabel(bytes: 512), "512B")
+expectEqual(AureaAttachmentPreview.sizeLabel(bytes: 2048), "2KB")
+expectEqual(AureaAttachmentPreview.sizeLabel(bytes: 3*1024*1024), "3.0MB")
+expect(AureaAttachmentPreview.canSend(bytes: 1024))
+expect(!AureaAttachmentPreview.canSend(
+    bytes: AureaChatReply.maxAttachmentBytes + 1))
+expect(AureaAttachmentPreview.cancelIsSilent)
+expect(AureaAttachmentPreview.line(
+    name: "a.txt", isImage: false, bytes: 10).contains("a.txt"))
+
+// Build 53 typing/read transitions (exhaustive)
+expect(AureaTypingMachine.typing(current: false, event: .sent))
+expect(AureaTypingMachine.typing(current: true, event: .sent))
+expect(!AureaTypingMachine.typing(
+    current: true, event: .replyReceived))
+expect(!AureaTypingMachine.typing(
+    current: true, event: .cancelled))
+expect(!AureaTypingMachine.typing(
+    current: true, event: .stopped))
+expect(!AureaTypingMachine.typing(
+    current: false, event: .replyReceived))
+expect(AureaTypingMachine.readAfter(
+    events: [.sent, .replyReceived]))
+expect(!AureaTypingMachine.readAfter(events: [.sent, .sent]))
+expect(!AureaTypingMachine.readAfter(events: []))
+expectEqual(AureaChatRenderPlan.readStates(
+    fromUserFlags: [true, true, false, true]),
+    [.read, .read, nil, .sent])
+expectEqual(AureaChatUx.typingPhase(
+    sent: true, replyReceived: false, cancelled: false),
+    .waiting)
+expectEqual(AureaChatUx.typingPhase(
+    sent: true, replyReceived: true, cancelled: false), .idle)
+expectEqual(AureaChatUx.typingPhase(
+    sent: false, replyReceived: false, cancelled: false), .idle)
+
+// Build 54 settings copy (defaults stated, always-on stop)
+expect(AureaSettingsCopy.emergencyHeader.contains("常時有効"))
+expect(AureaSettingsCopy.approvalHeader.contains("無検閲OFF"))
+expect(AureaSettingsCopy.approvalFooter.contains("承認カード"))
+expectEqual(AureaSettingsCopy.approvalCategories.count, 4)
+expect(AureaSettingsCopy.stateLine(
+    emergencyStopped: false, uncensoredOn: false)
+    .contains("無検閲OFF"))
+expect(AureaSettingsCopy.stateLine(
+    emergencyStopped: true, uncensoredOn: false)
+    .contains("緊急停止中"))
+expect(AureaSettingsCopy.emergencyFooter.contains("会話はできます"))
+
+// Build 56 history copy (count/limit, confirm, mask note)
+expectEqual(AureaHistoryCopy.limit, 30)
+expect(AureaHistoryCopy.label(count: 3).contains("3/30件"))
+expect(AureaHistoryCopy.label(count: 0).contains("秘密は伏せて"))
+expect(!AureaHistoryCopy.canClear(count: 0))
+expect(AureaHistoryCopy.canClear(count: 1))
+expect(AureaHistoryCopy.clearMessage.contains("元に戻せません"))
+
+// Build 57 human error wording (no raw JSON / tech lines)
+expectEqual(AureaHumanLine.display("{\"error\":1}"),
+            AureaHumanLine.genericError)
+expectEqual(AureaHumanLine.display("[1,2]"),
+            AureaHumanLine.genericError)
+expect(AureaHumanLine.display(
+    "step 3: verdict=ok kind=tap") == nil)
+expect(AureaHumanLine.display(
+    "セッション開始 (charged=0.01)") == nil)
+expectEqual(AureaHumanLine.display("承認待ちです"), "承認待ちです")
+expect(AureaHumanLine.display("   ") == nil)
+expect(!AureaHumanLine.connectionError().contains("Error"))
+expect(AureaHumanLine.connectionError().contains("接続できません"))
+
+// Build 58 perf log (fixed labels, capped, no secrets)
+expectEqual(AureaPerfLog.line(label: .chatReply, durationMs: 123),
+            "chat_reply 123ms")
+expectEqual(AureaPerfLog.line(label: .chatReply, durationMs: -5),
+            "chat_reply 0ms")
+expectEqual(AureaPerfLog.append(
+    Array(repeating: "chat_reply 1ms", count: 50),
+    label: .attachmentReply, durationMs: 2).count, 50)
+expect(AureaPerfLog.summary([]).contains("まだありません"))
+expect(AureaPerfLog.summary(
+    ["chat_reply 100ms", "attachment_reply 300ms"])
+    .contains("平均200ms"))
+expect(AureaPerfLog.summary(["chat_reply 100ms"])
+    .contains("端末内のみ"))
+
+// Build 59 final regression: duplicate / emergency-stop
+// conversation / attachment / quote / emoji-only.
+let regUser = AureaChatHistory.Entry(fromUser: true, text: "やあ")
+let regReply = AureaChatHistory.Entry(
+    fromUser: false, text: "元気だよ")
+let regOnce = AureaChatHistory.append([regUser], regReply)
+expectEqual(AureaChatHistory.append(regOnce, regReply).count, 2)
+expectEqual(AureaChatReply.intent("こんにちは"), .conversation)
+expect(AureaChatReply.localReply("こんにちは") != nil)
+expect(AureaChatReply.localReply("緊急停止を解除して") != nil)
+expectEqual(AureaChatReply.pickerOutcome(
+    pickedCount: 0, errorDomain: nil, errorCode: nil), .silent)
+expect(AureaChatReply.attachmentSummary(
+    textPreview: "会議は金曜\n予算は3万").contains("会議は金曜"))
+expectEqual(AureaChatUx.intent(
+    newText: "ありがとう", quote: "削除して"), .conversation)
+expect(AureaChatUx.quoteHistoryText(
+    quote: "前の話", newText: "続き").contains("続き"))
+expectEqual(AureaChatUx.longPressMenuItems.count, 5)
+expect(AureaChatUx.longPressMenuItems.allSatisfy {
+    $0.unicodeScalars.allSatisfy { $0.properties.isEmoji }
+})
+expectEqual(AureaOfflineQueue.enqueue(["a"], "a"), ["a"])
+expect(AureaAttachmentPreview.cancelIsSilent)
+
 finish("AureaChatUxTests")

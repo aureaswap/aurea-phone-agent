@@ -21,6 +21,7 @@ struct AureaAgentView: View {
     @State private var signedIn = AureaKeychain.signedIn
     @State private var confirmCategory: AureaApprovalCategory?
     @State private var confirmUncensored = false
+    @State private var confirmClearHistory = false
     // Build 30: health link is a preparing toggle only; no
     // health data is read or sent.
     @State private var healthLinkOn = false
@@ -36,7 +37,13 @@ struct AureaAgentView: View {
                         .buttonStyle(.borderedProminent).tint(Theme.stop)
                 }
             } header: {
-                Text("緊急停止（常時有効）")
+                Text(AureaSettingsCopy.emergencyHeader)
+            } footer: {
+                Text(AureaSettingsCopy.emergencyFooter)
+                Text(AureaSettingsCopy.stateLine(
+                    emergencyStopped: safety.emergencyStopped,
+                    uncensoredOn: safety.uncensoredOn))
+                    .accessibilityIdentifier("settings-state")
             }
 
             Section {
@@ -59,24 +66,42 @@ struct AureaAgentView: View {
                         else { safety.setUncensored(false, userConfirmed: true) }
                     }))
             } header: {
-                Text("承認とモード（既定: 承認ON・無検閲OFF）")
+                Text(AureaSettingsCopy.approvalHeader)
             } footer: {
-                Text("パスワードの自動入力は、どの設定でも行いません。")
+                Text(AureaSettingsCopy.approvalFooter)
             }
 
             Section {
-                Button("声: \(prefs.voicePersona.label)（タップで切替）") {
-                    prefs.cycleVoicePersona()
+                Picker("声", selection: Binding(
+                    get: { prefs.voicePersona },
+                    set: { persona in
+                        prefs.setVoicePersona(persona)
+                        speaker.say(persona.selectedMessage)
+                    })) {
+                    ForEach(AureaVoicePersona.allCases,
+                            id: \.self) { persona in
+                        Text(persona.detail).tag(persona)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("voice-picker")
+                Button("声を試す（\(prefs.voicePersona.label)）") {
                     speaker.say(prefs.voicePersona.selectedMessage)
                 }
+                .accessibilityIdentifier("voice-preview")
                 Toggle("連続で聞く（会話モード・準備中）", isOn: Binding(
                     get: { prefs.conversationMode },
                     set: { prefs.setConversationMode($0) }))
-                Button("会話履歴を消す（\(prefs.history.count)件）",
+                Text(AureaHistoryCopy.label(
+                    count: prefs.history.count))
+                    .accessibilityIdentifier("history-count")
+                Button(AureaHistoryCopy.clearLabel,
                        role: .destructive) {
-                    prefs.clearHistory()
+                    confirmClearHistory = true
                 }
-                .disabled(prefs.history.isEmpty)
+                .disabled(!AureaHistoryCopy.canClear(
+                    count: prefs.history.count))
+                .accessibilityIdentifier("history-clear")
             } header: {
                 Text("声と会話（既定: yamato・連続OFF）")
             } footer: {
@@ -121,12 +146,17 @@ struct AureaAgentView: View {
                 if engine.log.isEmpty {
                     Text("まだ実行していません").foregroundStyle(Theme.ink2)
                 } else {
-                    ForEach(Array(engine.log.enumerated()), id: \.offset) { _, line in
+                    ForEach(Array(engine.log.compactMap(
+                        AureaHumanLine.display).enumerated()),
+                        id: \.offset) { _, line in
                         Text(line).font(Theme.mono)
                     }
                 }
             } header: {
                 Text("実行ログ")
+            } footer: {
+                Text(AureaPerfLog.summary(engine.perfLog))
+                    .accessibilityIdentifier("perf-log-summary")
             }
         }
         .navigationTitle("承認と安全・ログイン（準備中）")
@@ -145,6 +175,19 @@ struct AureaAgentView: View {
             Button("キャンセル", role: .cancel) { confirmCategory = nil }
         } message: {
             Text("\(confirmCategory?.japaneseLabel ?? "")の操作が、確認なしで実行されるようになります。")
+        }
+        .confirmationDialog(
+            AureaHistoryCopy.clearTitle,
+            isPresented: $confirmClearHistory,
+            titleVisibility: .visible
+        ) {
+            Button("消す", role: .destructive) {
+                prefs.clearHistory()
+                prefs.setPinnedText(nil)
+            }
+            Button("キャンセル", role: .cancel) {}
+        } message: {
+            Text(AureaHistoryCopy.clearMessage)
         }
         .confirmationDialog(
             "無検閲モードをONにしますか？",

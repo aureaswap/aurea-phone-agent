@@ -39,8 +39,18 @@ enum AureaVoicePersona: String, CaseIterable {
     var pitchMultiplier: Float { self == .mio ? 1.12 : 0.94 }
     var rateMultiplier: Float { self == .mio ? 1.02 : 0.98 }
 
+    /// Build 55: yamato is the default; the spoken brand
+    /// reading is always オーリア for both voices.
+    static let defaultPersona = AureaVoicePersona.yamato
+    static let spokenName = "オーリア"
+    var isDefault: Bool { self == Self.defaultPersona }
+    var detail: String {
+        self == .yamato
+            ? "yamato（既定・落ち着いた声）"
+            : "mio（明るい声）"
+    }
     var selectedMessage: String {
-        "声を\(label)にしました。オーリアです。"
+        "声を\(label)にしました。\(Self.spokenName)です。"
     }
 }
 

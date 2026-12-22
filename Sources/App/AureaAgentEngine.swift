@@ -24,8 +24,22 @@ final class AureaAgentEngine: ObservableObject {
     /// Build 32: true from a chat/attachment send until its
     /// reply is appended; the transcript shows 入力中 only then.
     @Published private(set) var typing = false
+    // Build 53: chat and attachment typing are tracked
+    // separately; either finishing must not hide the
+    // other, and a cancelled attachment must not leave
+    // 入力中 stuck on.
+    private var chatTyping = false
+    private var attachmentTyping = false
+    private func refreshTyping() {
+        typing = chatTyping || attachmentTyping
+    }
     /// Build 37: sends made while running wait here.
     @Published private(set) var queuedGoals: [String] = []
+    /// Build 51: chats the server could not answer, waiting
+    /// for a manual resend (deduped, never auto-resent).
+    @Published private(set) var offlineQueued: [String] = []
+    /// Build 58: on-device perf log (labels + ms only).
+    @Published private(set) var perfLog: [String] = []
     private var lastSession: PilotSession?
     @Published private(set) var log: [String] = []
     @Published private(set) var status = "指示待ち"
@@ -67,10 +81,11 @@ final class AureaAgentEngine: ObservableObject {
             return
         }
         running = true
-        typing = true
+        chatTyping = true; refreshTyping()
         status = "考え中"
         replyGeneration += 1
         let generation = replyGeneration
+        let startedAt = Date()
         task = Task {
             let reply: String
             if let local = AureaChatReply.localReply(trimmed) {
@@ -79,8 +94,15 @@ final class AureaAgentEngine: ObservableObject {
                 let history = AureaPhonePreferences.shared.history
                 let context = history.suffix(4)
                     .map(\.text).joined(separator: "\n")
-                reply = await client.chat(trimmed, context: context)
-                    ?? AureaChatReply.offlineReply(trimmed)
+                if let answer = await client.chat(
+                    trimmed, context: context) {
+                    reply = answer
+                } else {
+                    // Build 51: queue for manual resend.
+                    offlineQueued = AureaOfflineQueue.enqueue(
+                        offlineQueued, trimmed)
+                    reply = AureaChatReply.offlineReply(trimmed)
+                }
             }
             if AureaReplyGate.shouldAppend(
                 generation: generation,
@@ -88,12 +110,16 @@ final class AureaAgentEngine: ObservableObject {
                 cancelled: Task.isCancelled) {
                 AureaPhonePreferences.shared.appendHistory(
                     fromUser: false, text: reply)
-                typing = false
+                perfLog = AureaPerfLog.append(
+                    perfLog, label: .chatReply,
+                    durationMs: Int(Date()
+                        .timeIntervalSince(startedAt) * 1000))
+                chatTyping = false; refreshTyping()
                 running = false
                 status = "指示待ち"
                 runNextQueued()
             } else {
-                typing = false
+                chatTyping = false; refreshTyping()
             }
         }
     }
@@ -113,20 +139,32 @@ final class AureaAgentEngine: ObservableObject {
         guard let preview = textPreview, !preview.isEmpty else { return }
         let question = AureaChatReply.attachmentServerQuestion(
             name: name, textPreview: preview)
-        typing = true
+        attachmentTyping = true; refreshTyping()
+        let attachmentStartedAt = Date()
         let previous = attachmentTask
         attachmentTask = Task {
             await previous?.value
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else {
+                attachmentTyping = false; refreshTyping()
+                return
+            }
             let history = AureaPhonePreferences.shared.history
             let context = history.suffix(4)
                 .map(\.text).joined(separator: "\n")
             let answer = await client.chat(question, context: context)
                 ?? "サーバーへつながらないため「\(name)」の要点は答えられませんでした。上の先頭部分は端末で読めています。"
-            guard !Task.isCancelled else { typing = false; return }
+            guard !Task.isCancelled else {
+                attachmentTyping = false; refreshTyping()
+                return
+            }
             AureaPhonePreferences.shared.appendHistory(
                 fromUser: false, text: answer)
-            typing = false
+            perfLog = AureaPerfLog.append(
+                perfLog, label: .attachmentReply,
+                durationMs: Int(Date()
+                    .timeIntervalSince(attachmentStartedAt)
+                    * 1000))
+            attachmentTyping = false; refreshTyping()
         }
     }
 
@@ -177,6 +215,19 @@ final class AureaAgentEngine: ObservableObject {
         task = Task { await run(session: session, goal: trimmed, idempotencyKey: key) }
     }
 
+    /// Build 51: pop-then-send, so a double tap (or a tap
+    /// while running) can never send the same item twice.
+    func resendOffline() {
+        guard !running else { return }
+        let (next, rest) = AureaOfflineQueue.dequeue(
+            offlineQueued)
+        offlineQueued = rest
+        guard let next else { return }
+        chat(next)
+    }
+
+    func discardOffline() { offlineQueued = [] }
+
     func cancelQueued(at index: Int) {
         guard queuedGoals.indices.contains(index) else { return }
         queuedGoals.remove(at: index)
@@ -196,7 +247,8 @@ final class AureaAgentEngine: ObservableObject {
 
     func stopByUser() {
         replyGeneration += 1
-        typing = false
+        chatTyping = false; attachmentTyping = false
+        refreshTyping()
         queuedGoals = []
         AureaApprovalRegistry.shared.revokeAll()
         task?.cancel()
@@ -207,7 +259,8 @@ final class AureaAgentEngine: ObservableObject {
 
     func emergencyStop() {
         replyGeneration += 1
-        typing = false
+        chatTyping = false; attachmentTyping = false
+        refreshTyping()
         queuedGoals = []
         AureaApprovalRegistry.shared.revokeAll()
         AureaSafety.shared.emergencyStop()
@@ -304,8 +357,7 @@ final class AureaAgentEngine: ObservableObject {
         AureaApprovalRegistry.shared.revokeAll()
         let pair = await client.pair(idempotencyKey: idempotencyKey)
         guard let sessionId = pair["session_id"] as? String, !sessionId.isEmpty else {
-            let error = pair["error"] as? String ?? "unknown"
-            append("接続できませんでした (\(error))。ログイン情報が古い場合は入れ直してください。")
+            append(AureaHumanLine.connectionError())
             finish("接続失敗")
             return
         }

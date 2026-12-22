@@ -406,6 +406,197 @@ enum AureaChatStyle {
 /// (secret-redacted, capped), tap targets are at least
 /// 44pt, and text follows Dynamic Type (semantic fonts,
 /// allowed up to accessibility sizes in the view).
+/// Build 51 offline resend queue: a chat the server could
+/// not answer waits here (deduped, capped) and is resent
+/// only when the user taps 再送する. Resend pops the item
+/// before sending, so a double tap cannot send it twice;
+/// a failed resend re-queues it once (same dedupe).
+enum AureaOfflineQueue {
+    static let maxQueued = 5
+    static let resendLabel = "再送する"
+    static let discardLabel = "破棄"
+    static func label(count: Int) -> String {
+        "オフラインです。つながったら再送できます（待ち\(count)件）"
+    }
+    static func enqueue(_ queue: [String],
+                        _ item: String) -> [String] {
+        let trimmed = item.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, queue.count < maxQueued,
+              !queue.contains(trimmed) else { return queue }
+        return queue + [trimmed]
+    }
+    static func dequeue(_ queue: [String])
+        -> (next: String?, rest: [String]) {
+        guard let first = queue.first else { return (nil, []) }
+        return (first, Array(queue.dropFirst()))
+    }
+}
+
+/// Build 52 attachment preview: picked photos/files are
+/// shown (name, kind, size, text head) before anything is
+/// sent or written to history. やめる / swipe-away is
+/// silent -- no history entry, no error bubble.
+enum AureaAttachmentPreview {
+    static let title = "送信前の確認"
+    static let sendLabel = "この内容で送る"
+    static let cancelLabel = "やめる"
+    static let cancelIsSilent = true
+    static func kindLabel(isImage: Bool) -> String {
+        isImage ? "画像" : "ファイル"
+    }
+    static func sizeLabel(bytes: Int) -> String {
+        if bytes < 1024 { return "\(bytes)B" }
+        if bytes < 1024 * 1024 {
+            return "\(bytes / 1024)KB"
+        }
+        let mb = Double(bytes) / (1024 * 1024)
+        return String(format: "%.1fMB", mb)
+    }
+    static func canSend(bytes: Int) -> Bool {
+        bytes <= AureaChatReply.maxAttachmentBytes
+    }
+    static func line(name: String, isImage: Bool,
+                     bytes: Int) -> String {
+        "\(kindLabel(isImage: isImage))「\(name)」"
+            + "（\(sizeLabel(bytes: bytes))）"
+            + (canSend(bytes: bytes)
+               ? "" : "・大きすぎるため送れません")
+    }
+}
+
+/// Build 53 typing/read state machine, pinned by tests:
+/// typing turns on at send and off at reply / cancel /
+/// stop -- never stuck on, never on before a send.
+enum AureaTypingMachine {
+    enum Event: Equatable {
+        case sent, replyReceived, cancelled, stopped
+    }
+    static func typing(current: Bool, event: Event) -> Bool {
+        switch event {
+        case .sent: return true
+        case .replyReceived, .cancelled, .stopped:
+            return false
+        }
+    }
+    /// Read flips only when a reply exists after the
+    /// user's message; a later user message alone is 送信済み.
+    static func readAfter(events: [Event]) -> Bool {
+        events.contains(.replyReceived)
+    }
+}
+
+/// Build 54 settings wording: defaults and the always-on
+/// emergency stop are stated in one place so the settings
+/// screen cannot drift from the safety spec (approval ON
+/// per category, uncensored OFF, emergency stop always
+/// available, conversation continues while stopped).
+enum AureaSettingsCopy {
+    static let emergencyHeader = "緊急停止（常時有効）"
+    static let emergencyFooter =
+        "いつでも押せます。停止中でも会話はできます。"
+        + "解除しても自動では再開しません。"
+    static let approvalHeader =
+        "承認とモード（既定: 承認ON・無検閲OFF）"
+    static let approvalFooter =
+        "送信・購入・支払い・削除・署名の前には必ず"
+        + "承認カードが出ます（既定ON）。"
+        + "無検閲モードは既定OFFです。"
+        + "パスワードの自動入力は、どの設定でも行いません。"
+    static let approvalCategories = [
+        "送信", "購入・支払い", "削除", "署名",
+    ]
+    static func stateLine(emergencyStopped: Bool,
+                          uncensoredOn: Bool) -> String {
+        "現在: 緊急停止\(emergencyStopped ? "中" : "なし")"
+            + "・無検閲\(uncensoredOn ? "ON" : "OFF")"
+            + "・緊急停止はいつでも有効"
+    }
+}
+
+/// Build 56 history management: count against the cap is
+/// always visible, clearing asks first, and the secret
+/// mask note stays attached to the control.
+enum AureaHistoryCopy {
+    static let limit = AureaChatHistory.maxEntries
+    static func label(count: Int) -> String {
+        "会話履歴 \(count)/\(limit)件"
+            + "（このiPhoneの中だけ・秘密は伏せて保存）"
+    }
+    static let clearLabel = "会話履歴を消す"
+    static let clearTitle = "会話履歴を消しますか？"
+    static let clearMessage =
+        "このiPhoneの中の会話履歴とピン留めを消します。"
+        + "元に戻せません。"
+    static func canClear(count: Int) -> Bool { count > 0 }
+}
+
+/// Build 57 human error wording: raw JSON / technical log
+/// lines never reach the chat or settings log. Technical
+/// progress lines are hidden; anything JSON-shaped becomes
+/// one plain sentence.
+enum AureaHumanLine {
+    static let genericError =
+        "うまくいきませんでした。少し待って、もう一度試してください。"
+    private static let technicalMarkers = [
+        "verdict=", "screen=", "charged=", "billing=",
+        "balance=", "evidence", "action=", "step ",
+        "NSURLError", "NSCocoaError", "Error Domain",
+        "localizedDescription",
+    ]
+    static func display(_ line: String) -> String? {
+        let trimmed = line.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.hasPrefix("{") || trimmed.hasPrefix("[") {
+            return genericError
+        }
+        if technicalMarkers.contains(
+            where: { trimmed.contains($0) }) {
+            return nil
+        }
+        return AureaSecretRedactor.redact(trimmed)
+    }
+    static func connectionError() -> String {
+        "接続できませんでした。通信を確認して、もう一度試してください。"
+        + "ログイン情報が古い場合は入れ直してください。"
+    }
+}
+
+/// Build 58 on-device performance log: fixed labels and
+/// durations only -- no message text, no secrets, nothing
+/// leaves the phone. Capped, oldest dropped.
+enum AureaPerfLog {
+    enum Label: String, CaseIterable {
+        case chatReply = "chat_reply"
+        case attachmentReply = "attachment_reply"
+    }
+    static let maxLines = 50
+    static func line(label: Label, durationMs: Int) -> String {
+        "\(label.rawValue) \(max(0, durationMs))ms"
+    }
+    static func append(_ lines: [String],
+                       label: Label,
+                       durationMs: Int) -> [String] {
+        Array((lines + [line(label: label,
+                              durationMs: durationMs)])
+            .suffix(maxLines))
+    }
+    static func summary(_ lines: [String]) -> String {
+        let values = lines.compactMap { line -> Int? in
+            guard let last = line.split(separator: " ").last,
+                  last.hasSuffix("ms") else { return nil }
+            return Int(last.dropLast(2))
+        }
+        guard !values.isEmpty else {
+            return "計測ログ: まだありません（端末内のみ）"
+        }
+        let avg = values.reduce(0, +) / values.count
+        return "計測ログ: \(values.count)件・平均\(avg)ms"
+            + "・最大\(values.max() ?? 0)ms（端末内のみ）"
+    }
+}
+
 enum AureaA11y {
     static let minTapTarget = 44.0
     static func bubbleLabel(mine: Bool, text: String)
