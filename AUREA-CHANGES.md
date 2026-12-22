@@ -118,6 +118,6 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   are kept), with cases in AureaPhonePlusTests.
 - Emergency stop / release buttons get a 44pt minimum tap height
   and a full capsule hit shape (the ~30pt target missed taps).
-- Version 31 (app, keyboard, widget). Run 59 failed before
-  starting (hosted runner not acquired in 15m); this entry
-  retriggers the build. Real-device check still required.
+- Version 31 (app, keyboard, widget). Runs 59 and 60 failed before
+  starting (hosted xcode-27 runner not acquired in 15m each);
+  this entry retriggers the build again. Real-device check still required.
