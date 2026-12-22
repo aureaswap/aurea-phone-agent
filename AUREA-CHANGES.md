@@ -107,3 +107,17 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   toolchain, no GitHub auth here) — IPA build via GitHub Actions
   (xcode-27 workflow in .github/workflows/build-unsigned-ipa.yml)
   and real-device check still required. Preparing state kept.
+
+## Build 31 (2026-12-22, preparing)
+- Fix duplicated reply bubbles seen on device in build 30: chat
+  replies were appended to both persisted history and the
+  operation log, and the transcript renders both. Replies now go
+  to history only; the terminal reason goes to history XOR log.
+- AureaChatHistory.append drops a consecutive identical assistant
+  reply (repeat after a user message and repeated user messages
+  are kept), with cases in AureaPhonePlusTests.
+- Emergency stop / release buttons get a 44pt minimum tap height
+  and a full capsule hit shape (the ~30pt target missed taps).
+- Version 31 (app, keyboard, widget). Run 59 failed before
+  starting (hosted runner not acquired in 15m); this entry
+  retriggers the build. Real-device check still required.
