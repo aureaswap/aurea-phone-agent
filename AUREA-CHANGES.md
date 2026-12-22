@@ -121,3 +121,9 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
 - Version 31 (app, keyboard, widget). Runs 59 and 60 failed before
   starting (hosted xcode-27 runner not acquired in 15m each);
   this entry retriggers the build again. Real-device check still required.
+- Builds 51-61: offline resend queue, attachment preview,
+  typing state machine, settings copy, voice picker, history
+  confirm, human error lines, on-device perf log, regression
+  tests, and a ReplayKit broadcast upload extension with an
+  in-app share sheet (preparing). Run 66 queued over 15m
+  without a runner; this entry retriggers the build.
