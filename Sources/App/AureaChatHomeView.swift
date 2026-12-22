@@ -76,6 +76,7 @@ struct AureaChatHomeView: View {
     @State private var pendingAttachments: [PendingAttachment] = []
     @State private var showAttachmentPreview = false
     @State private var pendingExtraCount = 0
+    @State private var showBroadcast = false
 
     private var active: Bool { session.phase != .idle && session.phase != .ready }
     private var workState: String {
@@ -114,6 +115,9 @@ struct AureaChatHomeView: View {
         .sheet(isPresented: $showSharedSpace) { sharedSpaceSheet }
         .sheet(isPresented: $showPhonePcLink) { phonePcLinkSheet }
         .sheet(isPresented: $showSummary) { summarySheet }
+        .sheet(isPresented: $showBroadcast) {
+            AureaBroadcastShareView { showBroadcast = false }
+        }
         .sheet(isPresented: $showAttachmentPreview,
                onDismiss: { pendingAttachments = [] }) {
             attachmentPreviewSheet
@@ -821,6 +825,10 @@ struct AureaChatHomeView: View {
                 Button("スマホPC連動（準備中）",
                        systemImage: "laptopcomputer.and.iphone") {
                     showPhonePcLink = true
+                }
+                Button(AureaBroadcastCopy.title,
+                       systemImage: "rectangle.on.rectangle") {
+                    showBroadcast = true
                 }
                 Button("セットアップ", systemImage: "wrench.and.screwdriver", action: openSetup)
                 Button("詳細・履歴", systemImage: "clock.arrow.circlepath", action: openDetails)

@@ -407,4 +407,21 @@ expect(AureaChatUx.longPressMenuItems.allSatisfy {
 expectEqual(AureaOfflineQueue.enqueue(["a"], "a"), ["a"])
 expect(AureaAttachmentPreview.cancelIsSilent)
 
+// Build 61 ReplayKit broadcast state/copy
+expectEqual(AureaBroadcastCopy.phase(
+    stateText: nil, frameAgeSeconds: nil), .notStarted)
+expectEqual(AureaBroadcastCopy.phase(
+    stateText: "started 100", frameAgeSeconds: 2), .sharing)
+expectEqual(AureaBroadcastCopy.phase(
+    stateText: "started 100", frameAgeSeconds: 99), .finished)
+expectEqual(AureaBroadcastCopy.phase(
+    stateText: "paused 100", frameAgeSeconds: 2), .paused)
+expectEqual(AureaBroadcastCopy.phase(
+    stateText: "finished 100", frameAgeSeconds: 2), .finished)
+expectEqual(AureaBroadcastCopy.statusLabel(.sharing), "共有中です")
+expect(AureaBroadcastCopy.caution.contains("外部へ送信しません"))
+expect(AureaBroadcastCopy.guide.contains("毎回あなたが開始"))
+expectEqual(AureaBroadcastCopy.extensionBundleId,
+            "gg.neighbor.advpilot.broadcast")
+
 finish("AureaChatUxTests")

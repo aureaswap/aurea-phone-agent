@@ -23,7 +23,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>0.1</string>
 	<key>CFBundleVersion</key>
-	<string>60</string>
+	<string>61</string>
 	<key>INAlternativeAppNames</key>
 	<array><dict><key>INAlternativeAppName</key><string>オーリア</string></dict></array>
 	<key>LSRequiresIPhoneOS</key>

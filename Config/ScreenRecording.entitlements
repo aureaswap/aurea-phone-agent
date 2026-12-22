@@ -4,5 +4,9 @@
 <dict>
 	<key>com.apple.developer.screen-recording</key>
 	<true/>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.gg.neighbor.advpilot</string>
+	</array>
 </dict>
 </plist>

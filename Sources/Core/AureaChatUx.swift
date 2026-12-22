@@ -597,6 +597,54 @@ enum AureaPerfLog {
     }
 }
 
+/// Build 61 ReplayKit screen sharing copy + state. The
+/// user starts/stops from the system picker every time;
+/// frames stay on-device (App Group) in this build and
+/// are never sent externally by the extension.
+enum AureaBroadcastCopy {
+    static let appGroup = "group.gg.neighbor.advpilot"
+    static let extensionBundleId =
+        "gg.neighbor.advpilot.broadcast"
+    static let title = "画面共有（準備中）"
+    static let guide =
+        "下のボタンから毎回あなたが開始します。"
+        + "許可なしに常時共有することはありません。"
+    static let caution =
+        "パスワードや秘密情報が映る画面では開始しないでください。"
+        + "フレームはこのiPhoneの中だけに残り、外部へ送信しません。"
+    static let stopGuide =
+        "停止は画面上部の赤い表示、またはコントロールセンターの"
+        + "画面収録ボタンから行えます。"
+    enum Phase: Equatable {
+        case notStarted, sharing, paused, finished
+    }
+    static func phase(stateText: String?,
+                      frameAgeSeconds: Double?) -> Phase {
+        let state = stateText?
+            .split(separator: " ").first.map(String.init)
+        switch state {
+        case "started":
+            // A stale frame means the extension died
+            // without writing finished; do not claim 共有中.
+            if let age = frameAgeSeconds, age > 15 {
+                return .finished
+            }
+            return .sharing
+        case "paused": return .paused
+        case "finished": return .finished
+        default: return .notStarted
+        }
+    }
+    static func statusLabel(_ phase: Phase) -> String {
+        switch phase {
+        case .notStarted: return "未開始です"
+        case .sharing: return "共有中です"
+        case .paused: return "一時停止中です"
+        case .finished: return "停止しています"
+        }
+    }
+}
+
 enum AureaA11y {
     static let minTapTarget = 44.0
     static func bubbleLabel(mine: Bool, text: String)
