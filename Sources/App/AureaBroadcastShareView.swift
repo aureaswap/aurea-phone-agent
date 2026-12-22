@@ -5,6 +5,7 @@
 // ScreenCaptureKit path (ScreenFeed) is unchanged.
 #if !LAB_PAD
 import SwiftUI
+import UIKit
 import ReplayKit
 
 struct AureaBroadcastPicker: UIViewRepresentable {

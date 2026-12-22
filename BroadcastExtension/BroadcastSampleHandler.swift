@@ -5,6 +5,8 @@
 // Group container so the app can show 共有中 and a preview.
 // Nothing is sent externally by this extension; the
 // existing ScreenCaptureKit path is untouched.
+import Foundation
+import CoreMedia
 import ReplayKit
 import VideoToolbox
 import ImageIO
