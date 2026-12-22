@@ -60,6 +60,9 @@ struct AureaChatHomeView: View {
     @State private var sharedNotice = ""
     @State private var pcApproved: Set<String> = []
     @State private var pcNotice = ""
+    @State private var pcAddress = ""
+    @State private var pcPairCode = ""
+    @State private var pcPairing = false
     // Build 41: in-conversation history search (on-device).
     @State private var showSearch = false
     @State private var searchQuery = ""
@@ -1341,8 +1344,52 @@ struct AureaChatHomeView: View {
                                     in: Capsule())
                         .foregroundStyle(Aurea.warn)
                 }
-                Text(AureaPhonePcLink.preparingNotice)
+                Text(AureaPhonePcLink.headerText)
                     .font(.subheadline).foregroundStyle(Theme.ink2)
+                Text(AureaPhonePcLink.preparingNotice)
+                    .font(.footnote).foregroundStyle(Theme.ink2)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("PCとつなぐ（同じWi-Fi）")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(Theme.ink)
+                    TextField("PCのアドレス（例: 192.168.1.10）",
+                              text: $pcAddress)
+                        .textFieldStyle(.roundedBorder)
+                        .keyboardType(.numbersAndPunctuation)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("pc-address")
+                    TextField("6桁コード（PC画面に表示）",
+                              text: $pcPairCode)
+                        .textFieldStyle(.roundedBorder)
+                        .keyboardType(.numberPad)
+                        .accessibilityIdentifier("pc-pair-code")
+                    Button(pcPairing ? "つないでいます…" : "PCとつなぐ") {
+                        pairWithPc()
+                    }
+                    .disabled(pcPairing
+                        || AureaPhonePcLink.normalizeAddress(
+                            pcAddress) == nil
+                        || !AureaPhonePcLink.isValidPairCode(
+                            pcPairCode))
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .accessibilityIdentifier("pc-pair-button")
+                    if !pcAddress.isEmpty
+                        && AureaPhonePcLink.normalizeAddress(
+                            pcAddress) == nil {
+                        Text(AureaPhonePcLink.addressError(
+                            pcAddress))
+                            .font(.footnote)
+                            .foregroundStyle(Aurea.warn)
+                    }
+                    if !pcPairCode.isEmpty
+                        && !AureaPhonePcLink.isValidPairCode(
+                            pcPairCode) {
+                        Text(AureaPhonePcLink.pairError(
+                            pcPairCode))
+                            .font(.footnote)
+                            .foregroundStyle(Aurea.warn)
+                    }
+                }
                 Text("通知は「\(AureaPhonePcLink.noticeKinds.joined(separator: "」と「"))」だけです。")
                     .font(.footnote).foregroundStyle(Theme.ink2)
                 if safety.emergencyStopped {
@@ -1437,6 +1484,55 @@ struct AureaChatHomeView: View {
         .background(Theme.paper)
         .presentationDetents([.height(520)])
         .presentationDragIndicator(.visible)
+    }
+
+    /// Build 62: real same-LAN pairing attempt. Only a
+    /// private-LAN address is ever contacted (normalizeAddress
+    /// gate), the 6-digit code is one-use on the PC, and the
+    /// returned token goes to the Keychain, never on screen.
+    /// Emergency stop on this phone blocks pairing too.
+    private func pairWithPc() {
+        guard !safety.emergencyStopped else {
+            pcNotice = "緊急停止中はPCとつなげません。解除してから試してください。"
+            return
+        }
+        guard let base = AureaPhonePcLink.normalizeAddress(
+            pcAddress),
+              let url = URL(string: base + "/pair") else {
+            pcNotice = AureaPhonePcLink.addressError(pcAddress)
+            return
+        }
+        pcPairing = true
+        pcNotice = ""
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 5
+        request.setValue("application/json",
+                         forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data(AureaPhonePcLink.pairBody(
+            code: pcPairCode).utf8)
+        Task { @MainActor in
+            defer { pcPairing = false }
+            do {
+                let (data, response) = try await URLSession
+                    .shared.data(for: request)
+                let status = (response as? HTTPURLResponse)?
+                    .statusCode ?? 0
+                let object = (try? JSONSerialization
+                    .jsonObject(with: data)) as? [String: Any]
+                if status == 200, object?["ok"] as? Bool == true,
+                   let token = object?["token"] as? String,
+                   !token.isEmpty {
+                    AureaKeychain.pcLinkToken = token
+                    pcPairCode = ""
+                    pcNotice = "PCとつながりました。承認待ちと終わったときだけ通知します（準備中）。"
+                } else {
+                    pcNotice = "つながりませんでした。PC画面の新しい6桁コードで試してください。"
+                }
+            } catch {
+                pcNotice = "PCに届きませんでした。同じWi-Fiか、PC側で連動が起動しているか確認してください。"
+            }
+        }
     }
 
     /// Approval sheet card: what will happen, the details, then decide.

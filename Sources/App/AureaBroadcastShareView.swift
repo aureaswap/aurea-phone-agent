@@ -103,6 +103,26 @@ struct AureaBroadcastShareView: View {
                 Text(AureaBroadcastCopy.guide)
                     .font(.subheadline)
                     .foregroundStyle(Theme.ink2)
+                ForEach(Array(AureaBroadcastCopy.steps
+                    .enumerated()), id: \.offset) { index, step in
+                    HStack(alignment: .top, spacing: 8) {
+                        Text("\(index + 1)")
+                            .font(.caption.weight(.bold))
+                            .frame(width: 20, height: 20)
+                            .background(Aurea.gold.opacity(0.2),
+                                        in: Circle())
+                            .foregroundStyle(Theme.ink)
+                        Text(step)
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.ink2)
+                    }
+                }
+                Text(AureaBroadcastCopy.nextActionLabel(
+                    state.phase))
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Aurea.gold)
+                    .accessibilityIdentifier(
+                        "broadcast-next-action")
                 Text(AureaBroadcastCopy.caution)
                     .font(.footnote)
                     .foregroundStyle(Aurea.warn)
@@ -118,7 +138,11 @@ struct AureaBroadcastShareView: View {
                         .accessibilityIdentifier(
                             "broadcast-frame")
                     if let updated = state.frameUpdatedAt {
-                        Text("最新フレーム: \(updated.formatted(date: .omitted, time: .standard))（端末内のみ）")
+                        Text(AureaBroadcastCopy
+                            .frameFreshnessLabel(
+                                ageSeconds: Date()
+                                    .timeIntervalSince(updated))
+                            + ": \(updated.formatted(date: .omitted, time: .standard))")
                             .font(.caption)
                             .foregroundStyle(Theme.ink2)
                     }

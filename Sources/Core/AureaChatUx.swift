@@ -222,6 +222,139 @@ enum AureaPhonePcLink {
         "スマホとPCの実接続は準備中です。承認してもPCへ送信されません。"
     // Notices only when approval is waiting and when work ends.
     static let noticeKinds = ["承認待ち", "終わったとき"]
+
+    // Build 62: same-LAN pairing, mirroring Android
+    // PhonePcLink. The PC hosts the queue on the same Wi-Fi;
+    // the phone pairs with a one-use 6-digit code shown on
+    // the PC. No port forwarding, no external relay, and
+    // plain http is accepted only to private LAN addresses.
+    static let defaultPort = 8791
+    static let headerText =
+        "スマホで話して、PCで作業。計画と危険な手順は、"
+        + "ここで承認した時だけPCが実行します。"
+        + "緊急停止もここから。いまは同じWi-Fiの中だけ"
+        + "つながります（外出先は準備中）。"
+        + "通知は承認待ちと終わったときだけです。"
+        + "パスワードは送りませんし、自動入力もしません。"
+    static func isPrivateIpv4(_ host: String) -> Bool {
+        let parts = host.split(separator: ".")
+        guard parts.count == 4 else { return false }
+        var nums: [Int] = []
+        for part in parts {
+            guard let n = Int(part), (0...255).contains(n)
+            else { return false }
+            nums.append(n)
+        }
+        return nums[0] == 10 || nums[0] == 127
+            || (nums[0] == 172 && (16...31).contains(nums[1]))
+            || (nums[0] == 192 && nums[1] == 168)
+    }
+    /// "192.168.1.10" / "192.168.1.10:8791" -> base URL.
+    /// Plain http only for private LAN / localhost; any
+    /// other host must be https.
+    static func normalizeAddress(_ input: String) -> String? {
+        var rest = input.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        while rest.hasSuffix("/") { rest.removeLast() }
+        guard !rest.isEmpty else { return nil }
+        var scheme = "http"
+        if rest.hasPrefix("https://") {
+            scheme = "https"; rest = String(rest.dropFirst(8))
+        } else if rest.hasPrefix("http://") {
+            rest = String(rest.dropFirst(7))
+        }
+        let hostPort = rest.split(separator: "/").first
+            .map(String.init) ?? ""
+        let host = hostPort.split(separator: ":").first
+            .map(String.init) ?? ""
+        let portText = hostPort.contains(":")
+            ? String(hostPort.split(separator: ":").last ?? "")
+            : ""
+        guard !host.isEmpty else { return nil }
+        if !portText.isEmpty {
+            guard let port = Int(portText),
+                  (1...65535).contains(port) else { return nil }
+        }
+        if scheme == "http" && host != "localhost"
+            && !isPrivateIpv4(host) { return nil }
+        let port = portText.isEmpty
+            ? ":\(defaultPort)" : ":\(portText)"
+        return "\(scheme)://\(host)\(port)"
+    }
+    static func addressError(_ input: String) -> String {
+        normalizeAddress(input) != nil ? "" :
+            "PCのアドレスは同じWi-Fiの番号で入れてください"
+            + "（例: 192.168.1.10）。PC画面に表示されます。"
+    }
+    static func isValidPairCode(_ code: String) -> Bool {
+        let trimmed = code.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        return trimmed.count == 6
+            && trimmed.allSatisfy { $0.isNumber && $0.isASCII }
+    }
+    static func pairError(_ code: String) -> String {
+        isValidPairCode(code) ? "" :
+            "6桁の数字を入れてください。コードはPC画面に"
+            + "表示され、1回だけ使えます。"
+    }
+    static func jsonEscape(_ text: String) -> String {
+        var out = ""
+        for ch in text {
+            switch ch {
+            case "\"": out += "\\\""
+            case "\\": out += "\\\\"
+            case "\n": out += "\\n"
+            case "\r": out += "\\r"
+            case "\t": out += "\\t"
+            default: out.append(ch)
+            }
+        }
+        return out
+    }
+    static func pairBody(code: String) -> String {
+        "{\"code\":\""
+            + jsonEscape(code.trimmingCharacters(
+                in: .whitespacesAndNewlines)) + "\"}"
+    }
+    static func submitBody(instruction: String,
+                           idempotencyKey: String) -> String {
+        "{\"instruction\":\"" + jsonEscape(instruction)
+            + "\",\"idempotency_key\":\""
+            + jsonEscape(idempotencyKey) + "\"}"
+    }
+    static func decideBody(taskId: String, approve: Bool,
+                           fingerprint: String) -> String {
+        "{\"task_id\":\"" + jsonEscape(taskId)
+            + "\",\"decision\":\""
+            + (approve ? "approve" : "reject")
+            + "\",\"fingerprint\":\""
+            + jsonEscape(fingerprint) + "\"}"
+    }
+    /// Diff preview: secret-redacted, at most 20 lines, so
+    /// the phone shows what will change before approval
+    /// without ever surfacing a secret-shaped string.
+    static let diffMaxLines = 20
+    static func diffPreview(_ diff: String) -> String {
+        let lines = AureaSecretRedactor.redact(diff)
+            .split(separator: "\n", omittingEmptySubsequences: false)
+        let shown = lines.prefix(diffMaxLines)
+            .joined(separator: "\n")
+        return lines.count > diffMaxLines
+            ? shown + "\n…（続きはPCで確認）" : shown
+    }
+    /// Only approval-waiting and done notices may notify;
+    /// the first load never notifies about old notices.
+    static func shouldNotify(kind: String,
+                             isFirstLoad: Bool) -> Bool {
+        !isFirstLoad && (kind == "approval" || kind == "done")
+    }
+    static func countsText(waiting: Int, running: Int,
+                           done: Int,
+                           emergencyStopped: Bool) -> String {
+        "あなた待ち \(waiting) 件 ／ 進行中 \(running) 件"
+            + " ／ 終わった \(done) 件"
+            + (emergencyStopped ? " ／ 緊急停止中" : "")
+    }
 }
 
 /// Build 41 in-conversation search: searches the on-device
@@ -642,6 +775,35 @@ enum AureaBroadcastCopy {
         case .paused: return "一時停止中です"
         case .finished: return "停止しています"
         }
+    }
+    // Build 62: numbered start steps and a per-phase next
+    // action, so the one user tap (system picker) is never
+    // ambiguous. Start/stop stay the user's own tap.
+    static let steps = [
+        "秘密情報が映っていない画面にします",
+        "下のボタンを押して、AUREA Diveを選んで開始します",
+        "止めるときは画面上部の赤い表示から停止します",
+    ]
+    static func nextActionLabel(_ phase: Phase) -> String {
+        switch phase {
+        case .notStarted:
+            return "次にやること: 下のボタンから開始"
+        case .sharing:
+            return "共有中です。止めるときは画面上部の赤い表示から"
+        case .paused:
+            return "一時停止中です。再開はシステムの表示から"
+        case .finished:
+            return "停止しています。もう一度始めるには下のボタンから"
+        }
+    }
+    static func frameFreshnessLabel(ageSeconds: Double?)
+        -> String {
+        guard let age = ageSeconds else {
+            return "フレームはまだありません"
+        }
+        if age <= 5 { return "最新フレーム（端末内のみ）" }
+        if age <= 15 { return "フレームは少し前のものです" }
+        return "フレームが古いため共有中とは表示しません"
     }
 }
 

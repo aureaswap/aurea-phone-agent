@@ -41,6 +41,16 @@
           }
         }
       }
+    },
+    "NSLocalNetworkUsageDescription": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同じWi-FiのPCとつながり、PCの作業をこのスマホで承認・停止するために使います。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -424,4 +424,65 @@ expect(AureaBroadcastCopy.guide.contains("毎回あなたが開始"))
 expectEqual(AureaBroadcastCopy.extensionBundleId,
             "gg.neighbor.advpilot.broadcast")
 
+// Build 62 screen-share steps + phone-PC LAN pairing
+expectEqual(AureaBroadcastCopy.steps.count, 3)
+expect(AureaBroadcastCopy.nextActionLabel(.notStarted)
+    .contains("下のボタン"))
+expect(AureaBroadcastCopy.nextActionLabel(.sharing)
+    .contains("赤い表示"))
+expect(AureaBroadcastCopy.frameFreshnessLabel(
+    ageSeconds: nil).contains("まだありません"))
+expect(AureaBroadcastCopy.frameFreshnessLabel(
+    ageSeconds: 2).contains("最新"))
+expect(AureaBroadcastCopy.frameFreshnessLabel(
+    ageSeconds: 99).contains("古い"))
+expectEqual(AureaPhonePcLink.normalizeAddress(
+    "192.168.1.10"), "http://192.168.1.10:8791")
+expectEqual(AureaPhonePcLink.normalizeAddress(
+    "10.0.0.5:9000"), "http://10.0.0.5:9000")
+expectEqual(AureaPhonePcLink.normalizeAddress(
+    "172.16.0.2"), "http://172.16.0.2:8791")
+expect(AureaPhonePcLink.normalizeAddress(
+    "8.8.8.8") == nil)
+expect(AureaPhonePcLink.normalizeAddress(
+    "http://example.com") == nil)
+expectEqual(AureaPhonePcLink.normalizeAddress(
+    "https://example.com"), "https://example.com:8791")
+expect(AureaPhonePcLink.normalizeAddress(
+    "192.168.1.10:99999") == nil)
+expect(AureaPhonePcLink.isValidPairCode("123456"))
+expect(!AureaPhonePcLink.isValidPairCode("12345"))
+expect(!AureaPhonePcLink.isValidPairCode("12345a"))
+expectEqual(AureaPhonePcLink.pairBody(code: " 123456 "),
+            "{\"code\":\"123456\"}")
+expect(AureaPhonePcLink.submitBody(
+    instruction: "a\"b", idempotencyKey: "k1")
+    .contains("a\\\"b"))
+expect(AureaPhonePcLink.decideBody(
+    taskId: "t1", approve: true, fingerprint: "f1")
+    .contains("\"approve\""))
+expect(AureaPhonePcLink.decideBody(
+    taskId: "t1", approve: false, fingerprint: "f1")
+    .contains("\"reject\""))
+expect(!AureaPhonePcLink.shouldNotify(
+    kind: "approval", isFirstLoad: true))
+expect(AureaPhonePcLink.shouldNotify(
+    kind: "approval", isFirstLoad: false))
+expect(AureaPhonePcLink.shouldNotify(
+    kind: "done", isFirstLoad: false))
+expect(!AureaPhonePcLink.shouldNotify(
+    kind: "running", isFirstLoad: false))
+let longDiff = (1...25).map { "line\($0)" }
+    .joined(separator: "\n")
+expect(AureaPhonePcLink.diffPreview(longDiff)
+    .contains("続きはPCで確認"))
+expect(!AureaPhonePcLink.diffPreview(longDiff)
+    .contains("line25"))
+expect(AureaPhonePcLink.countsText(
+    waiting: 1, running: 2, done: 3,
+    emergencyStopped: true).contains("緊急停止中"))
+expect(AureaPhonePcLink.headerText.contains("同じWi-Fi"))
+expect(AureaPhonePcLink.headerText
+    .contains("パスワードは送りません"))
+
 finish("AureaChatUxTests")

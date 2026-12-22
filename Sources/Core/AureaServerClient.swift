@@ -59,6 +59,39 @@ enum AureaKeychain {
         }
     }
 
+    /// Build 62 phone-PC link token (same Wi-Fi pairing).
+    /// Stored like the JWT, never logged or shown.
+    static var pcLinkToken: String {
+        get {
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: "pc-link-token",
+                kSecReturnData as String: true,
+                kSecMatchLimit as String: kSecMatchLimitOne,
+            ]
+            var item: CFTypeRef?
+            guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+                  let data = item as? Data,
+                  let value = String(data: data, encoding: .utf8) else { return "" }
+            return value
+        }
+        set {
+            let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: "pc-link-token",
+            ]
+            SecItemDelete(query as CFDictionary)
+            guard !trimmed.isEmpty, let data = trimmed.data(using: .utf8) else { return }
+            var add = query
+            add[kSecValueData as String] = data
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            SecItemAdd(add as CFDictionary, nil)
+        }
+    }
+
     /// Whether a credential is stored, without reading its value.
     static var signedIn: Bool {
         let query: [String: Any] = [
