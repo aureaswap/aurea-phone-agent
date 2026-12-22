@@ -103,6 +103,16 @@ enum AureaChatPin {
             .replacingOccurrences(of: "\n", with: " ")
             .prefix(120))
     }
+    /// Build 46: history/log text is already secret-redacted,
+    /// so matching the pin needs no second redaction pass
+    /// per bubble per render.
+    static func matches(entryText: String,
+                        pinned: String?) -> Bool {
+        guard let pinned else { return false }
+        let flat = entryText
+            .replacingOccurrences(of: "\n", with: " ")
+        return String(flat.prefix(120)) == pinned
+    }
     static func toggled(current: String?,
                         tapped: String) -> String? {
         let next = pinnedText(tapped)
@@ -212,4 +222,201 @@ enum AureaPhonePcLink {
         "スマホとPCの実接続は準備中です。承認してもPCへ送信されません。"
     // Notices only when approval is waiting and when work ends.
     static let noticeKinds = ["承認待ち", "終わったとき"]
+}
+
+/// Build 41 in-conversation search: searches the on-device
+/// history only. Both the query and every preview pass the
+/// secret redactor, so a secret-shaped string can neither be
+/// searched for nor shown back in a result.
+enum AureaChatSearch {
+    static let label = "会話内検索"
+    static let placeholder = "履歴を検索"
+    struct Hit: Equatable {
+        let index: Int
+        let fromUser: Bool
+        let preview: String
+    }
+    static func normalized(_ text: String) -> String {
+        AureaSecretRedactor.redact(text).lowercased()
+            .split(whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ")
+    }
+    static func hits(entries: [AureaChatHistory.Entry],
+                     query: String) -> [Hit] {
+        let needle = normalized(query)
+        guard !needle.isEmpty else { return [] }
+        return entries.enumerated().compactMap { index, entry in
+            guard normalized(entry.text).contains(needle)
+            else { return nil }
+            return Hit(index: index, fromUser: entry.fromUser,
+                       preview: AureaChatUx.quotePreview(entry.text))
+        }
+    }
+    static func countLabel(query: String, count: Int) -> String {
+        normalized(query).isEmpty ? "" : "\(count)件見つかりました"
+    }
+}
+
+/// Build 42 conversation summary: extractive, on this phone
+/// only. Nothing is sent anywhere to make it; every line is
+/// secret-redacted and capped, newest topics last.
+enum AureaChatSummary {
+    static let label = "会話を要約"
+    static let maxLines = 6
+    static let emptyMessage =
+        "まだ要約できる会話がありません。"
+    static let onDeviceNotice =
+        "このiPhoneの中だけで作った要約です。外部へ送信していません。"
+    static func lines(entries: [AureaChatHistory.Entry])
+        -> [String] {
+        let usable = entries.filter {
+            AureaChatUx.canQuote($0.text)
+        }
+        guard !usable.isEmpty else { return [emptyMessage] }
+        let mine = usable.filter(\.fromUser).count
+        var out = ["これまで\(usable.count)件"
+            + "（あなた\(mine)件・ヴェルト\(usable.count - mine)件）"]
+        for entry in usable.suffix(maxLines) {
+            let who = entry.fromUser ? "あなた" : "ヴェルト"
+            out.append("\(who): "
+                + AureaChatUx.quotePreview(entry.text))
+        }
+        return out
+    }
+    static func text(entries: [AureaChatHistory.Entry])
+        -> String {
+        lines(entries: entries).joined(separator: "\n")
+    }
+}
+
+/// Build 43 phone-PC approval cards: one card per risky
+/// category (send / purchase-payment / delete / sign). A card
+/// only ever shows its state; execution stays impossible
+/// while the emergency stop is on, approved or not, and the
+/// real PC connection is still 準備中.
+enum AureaPhonePcApprovalCard {
+    struct Card: Equatable {
+        let category: String
+        let detail: String
+        let systemImage: String
+    }
+    static let cards = [
+        Card(category: "送信",
+             detail: "メッセージや投稿を送る前に確認します",
+             systemImage: "paperplane.fill"),
+        Card(category: "購入・支払い",
+             detail: "買う・払う前に金額と相手を確認します",
+             systemImage: "creditcard.fill"),
+        Card(category: "削除",
+             detail: "消す前に何を消すか確認します",
+             systemImage: "trash.fill"),
+        Card(category: "署名",
+             detail: "署名する前に内容を確認します",
+             systemImage: "signature"),
+    ]
+    static func statusLabel(approved: Bool,
+                            emergencyStopped: Bool) -> String {
+        if emergencyStopped { return "緊急停止中は実行できません" }
+        return approved ? "承認済み（準備中）" : "承認待ち"
+    }
+    static func canExecute(card: Card, approved: Bool,
+                           emergencyStopped: Bool) -> Bool {
+        !emergencyStopped && approved
+    }
+}
+
+/// Build 44 emergency-stop release target: a full-width,
+/// leading-anchored bar at least 56pt tall, so the tap area
+/// stays clear of the floating AssistiveTouch button that
+/// usually sits over the right edge / composer corner.
+/// Releasing never auto-resumes work (unchanged safety rule).
+enum AureaEmergencyClearLayout {
+    static let minHeight = 56.0
+    static let label = "緊急停止を解除する"
+    static let hint =
+        "解除しても作業は自動で再開しません"
+    static func isLargeEnough(height: Double,
+                              widthFraction: Double) -> Bool {
+        height >= minHeight && widthFraction >= 0.9
+    }
+}
+
+/// Build 45 brand mark: launch screen, app icon and the
+/// top-bar face are the same crown-dragon (Vert) artwork.
+/// Names are pinned here so a rename cannot silently split
+/// the three surfaces; visual proof is screens/
+/// build45-logo-check.png in the build record.
+enum AureaBrandMark {
+    static let launchImageName = "LaunchLogo"
+    static let launchBackgroundName = "LaunchBackground"
+    static let faceImageName = "VertFace"
+    static let appIconName = "AppIcon"
+    static let allSurfaces = [launchImageName, faceImageName,
+                              appIconName]
+}
+
+/// Build 46 render plan: read states for the whole history
+/// in one reverse pass. The old per-bubble scan was O(n^2)
+/// (dropFirst+contains for every user bubble, every render).
+enum AureaChatRenderPlan {
+    static func readStates(fromUserFlags: [Bool])
+        -> [AureaChatUx.ReadState?] {
+        var seenReply = false
+        var out: [AureaChatUx.ReadState?] =
+            Array(repeating: nil, count: fromUserFlags.count)
+        for index in fromUserFlags.indices.reversed() {
+            if fromUserFlags[index] {
+                out[index] = AureaChatUx.readState(
+                    replyReceived: seenReply)
+            } else {
+                seenReply = true
+            }
+        }
+        return out
+    }
+}
+
+/// Build 47 stale-reply gate: each send bumps a generation;
+/// only the newest generation may append its reply. A retry
+/// or a cancelled-then-resent turn can never append the old
+/// reply a second time (build 31 duplicate, second layer).
+enum AureaReplyGate {
+    static func shouldAppend(generation: Int,
+                             currentGeneration: Int,
+                             cancelled: Bool) -> Bool {
+        !cancelled && generation == currentGeneration
+    }
+}
+
+/// Build 48 bubble style: roomier padding, softer radius,
+/// readable line spacing. Contrast (WCAG ratio, measured):
+/// ink on surface 14.39 dark / 16.97 light, black on gold
+/// 14.97, black on violetSoft 7.72, secondary ink on paper
+/// 8.48 dark / 6.99 light -- all above 4.5.
+enum AureaChatStyle {
+    static let bubbleRadius = 20.0
+    static let bubblePaddingH = 16.0
+    static let bubblePaddingV = 12.0
+    static let bubbleLineSpacing = 3.0
+    static let transcriptSpacing = 14.0
+    static let minContrast = 4.5
+}
+
+/// Build 49 accessibility: VoiceOver labels say who spoke
+/// (secret-redacted, capped), tap targets are at least
+/// 44pt, and text follows Dynamic Type (semantic fonts,
+/// allowed up to accessibility sizes in the view).
+enum AureaA11y {
+    static let minTapTarget = 44.0
+    static func bubbleLabel(mine: Bool, text: String)
+        -> String {
+        (mine ? "あなた: " : "ヴェルト: ")
+            + AureaChatUx.quotePreview(text)
+    }
+    static func pinLabel(isPinned: Bool) -> String {
+        isPinned ? "ピン留めを外す" : "ピン留めする"
+    }
+    static func reactionLabel(_ reaction: String) -> String {
+        "絵文字 \(reaction) を付ける"
+    }
 }

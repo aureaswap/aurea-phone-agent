@@ -119,11 +119,30 @@ enum AureaChatHistory {
         // bubble, not two. A repeated reply after a new user
         // message, and repeated user messages, are kept.
         let current = sanitize(entries)
+        // Build 47: a retry may re-append the same reply
+        // with different spacing / trailing punctuation;
+        // that is still one bubble. A repeat after a user
+        // entry, and repeated user entries, stay kept
+        // (build 31 regression rule).
         if let next = sanitize([entry]).first,
-           !next.fromUser, current.last == next {
+           !next.fromUser, let last = current.last,
+           !last.fromUser,
+           normalizedForDedupe(last.text)
+               == normalizedForDedupe(next.text) {
             return current
         }
         return sanitize(entries + [entry])
+    }
+
+    static func normalizedForDedupe(_ text: String) -> String {
+        var flat = text.split(
+            whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ")
+        while let last = flat.last,
+              "。．.!！?？".contains(last) {
+            flat.removeLast()
+        }
+        return flat.trimmingCharacters(in: .whitespaces)
     }
 
     private static func escape(_ s: String) -> String {

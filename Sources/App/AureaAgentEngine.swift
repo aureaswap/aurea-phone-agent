@@ -37,6 +37,8 @@ final class AureaAgentEngine: ObservableObject {
     /// independent of the operation task so attaching during a
     /// run still gets an answer and files answer in order.
     private var attachmentTask: Task<Void, Never>?
+    /// Build 47: newest send generation (stale-reply gate).
+    private var replyGeneration = 0
     private var approvalContinuation: CheckedContinuation<Bool, Never>?
     /// One UUID per run intent; pair retries reuse it (no double charge).
     private var lastIntentKey: String?
@@ -67,6 +69,8 @@ final class AureaAgentEngine: ObservableObject {
         running = true
         typing = true
         status = "考え中"
+        replyGeneration += 1
+        let generation = replyGeneration
         task = Task {
             let reply: String
             if let local = AureaChatReply.localReply(trimmed) {
@@ -78,7 +82,10 @@ final class AureaAgentEngine: ObservableObject {
                 reply = await client.chat(trimmed, context: context)
                     ?? AureaChatReply.offlineReply(trimmed)
             }
-            if !Task.isCancelled {
+            if AureaReplyGate.shouldAppend(
+                generation: generation,
+                currentGeneration: replyGeneration,
+                cancelled: Task.isCancelled) {
                 AureaPhonePreferences.shared.appendHistory(
                     fromUser: false, text: reply)
                 typing = false
@@ -188,6 +195,7 @@ final class AureaAgentEngine: ObservableObject {
     }
 
     func stopByUser() {
+        replyGeneration += 1
         typing = false
         queuedGoals = []
         AureaApprovalRegistry.shared.revokeAll()
@@ -198,6 +206,7 @@ final class AureaAgentEngine: ObservableObject {
     }
 
     func emergencyStop() {
+        replyGeneration += 1
         typing = false
         queuedGoals = []
         AureaApprovalRegistry.shared.revokeAll()

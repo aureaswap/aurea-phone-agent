@@ -167,4 +167,119 @@ expectEqual(AureaChatPin.toggled(current: "大事", tapped: "  "),
             "大事")
 expectEqual(AureaChatPin.label, "ピン留め")
 
+// Build 41 search: match, case, blank, secret mask, count
+let searchEntries = [
+    AureaChatHistory.Entry(fromUser: true, text: "明日の天気は？"),
+    AureaChatHistory.Entry(fromUser: false, text: "晴れの予報です"),
+    AureaChatHistory.Entry(fromUser: false,
+                           text: "api_key=abcd1234secret です"),
+]
+expectEqual(AureaChatSearch.hits(entries: searchEntries,
+                                 query: "天気").count, 1)
+expectEqual(AureaChatSearch.hits(entries: searchEntries,
+                                 query: "天気").first?.index, 0)
+expectEqual(AureaChatSearch.hits(entries: searchEntries,
+                                 query: "  ").count, 0)
+expectEqual(AureaChatSearch.hits(entries: searchEntries,
+                                 query: "ない言葉").count, 0)
+expect(!AureaChatSearch.hits(entries: searchEntries,
+                             query: "api_key")
+    .first!.preview.contains("abcd1234secret"))
+expectEqual(AureaChatSearch.countLabel(query: "天気", count: 1),
+            "1件見つかりました")
+expectEqual(AureaChatSearch.countLabel(query: "", count: 0), "")
+
+// Build 42 summary: counts, order, cap, secret mask, empty
+let summaryLines = AureaChatSummary.lines(entries: searchEntries)
+expect(summaryLines.first!.contains("3件"))
+expect(summaryLines.contains { $0.hasPrefix("あなた: 明日") })
+expect(!summaryLines.joined().contains("abcd1234secret"))
+expectEqual(AureaChatSummary.lines(entries: []),
+            [AureaChatSummary.emptyMessage])
+let many = (1...10).map {
+    AureaChatHistory.Entry(fromUser: $0 % 2 == 0,
+                           text: "話\($0)")
+}
+expectEqual(AureaChatSummary.lines(entries: many).count,
+            AureaChatSummary.maxLines + 1)
+expect(AureaChatSummary.onDeviceNotice.contains("外部へ送信していません"))
+
+// Build 43 approval cards: 4 categories, states, stop blocks
+expectEqual(AureaPhonePcApprovalCard.cards.map(\.category),
+            ["送信", "購入・支払い", "削除", "署名"])
+expectEqual(AureaPhonePcApprovalCard.statusLabel(
+    approved: false, emergencyStopped: false), "承認待ち")
+expect(AureaPhonePcApprovalCard.statusLabel(
+    approved: true, emergencyStopped: false).contains("承認済み"))
+expectEqual(AureaPhonePcApprovalCard.statusLabel(
+    approved: true, emergencyStopped: true),
+    "緊急停止中は実行できません")
+for card in AureaPhonePcApprovalCard.cards {
+    expect(!AureaPhonePcApprovalCard.canExecute(
+        card: card, approved: true, emergencyStopped: true),
+        card.category)
+    expect(!AureaPhonePcApprovalCard.canExecute(
+        card: card, approved: false, emergencyStopped: false),
+        card.category)
+    expect(AureaPhonePcApprovalCard.canExecute(
+        card: card, approved: true, emergencyStopped: false),
+        card.category)
+}
+
+// Build 44 emergency clear target size
+expectEqual(AureaEmergencyClearLayout.minHeight, 56.0)
+expect(AureaEmergencyClearLayout.isLargeEnough(
+    height: 56, widthFraction: 1.0))
+expect(!AureaEmergencyClearLayout.isLargeEnough(
+    height: 44, widthFraction: 1.0))
+expect(!AureaEmergencyClearLayout.isLargeEnough(
+    height: 56, widthFraction: 0.4))
+expect(AureaEmergencyClearLayout.hint.contains("自動で再開しません"))
+
+// Build 45 brand mark surfaces pinned
+expectEqual(AureaBrandMark.launchImageName, "LaunchLogo")
+expectEqual(AureaBrandMark.faceImageName, "VertFace")
+expectEqual(AureaBrandMark.allSurfaces.count, 3)
+expectEqual(Set(AureaBrandMark.allSurfaces).count, 3)
+
+// Build 46 render plan + pin fast match
+expectEqual(AureaChatRenderPlan.readStates(
+    fromUserFlags: [true, false, true]),
+    [.read, nil, .sent])
+expectEqual(AureaChatRenderPlan.readStates(
+    fromUserFlags: []), [])
+expectEqual(AureaChatRenderPlan.readStates(
+    fromUserFlags: [false, false]), [nil, nil])
+expect(AureaChatPin.matches(entryText: "大事\nな話",
+                            pinned: "大事 な話"))
+expect(!AureaChatPin.matches(entryText: "別", pinned: "大事"))
+expect(!AureaChatPin.matches(entryText: "大事", pinned: nil))
+
+// Build 47 stale-reply gate
+expect(AureaReplyGate.shouldAppend(
+    generation: 3, currentGeneration: 3, cancelled: false))
+expect(!AureaReplyGate.shouldAppend(
+    generation: 2, currentGeneration: 3, cancelled: false))
+expect(!AureaReplyGate.shouldAppend(
+    generation: 3, currentGeneration: 3, cancelled: true))
+
+// Build 48 style constants stay roomy/readable
+expect(AureaChatStyle.bubbleRadius >= 18)
+expect(AureaChatStyle.bubblePaddingH >= 14)
+expect(AureaChatStyle.bubbleLineSpacing >= 2)
+expectEqual(AureaChatStyle.minContrast, 4.5)
+
+// Build 49 accessibility labels + tap target
+expectEqual(AureaA11y.minTapTarget, 44.0)
+expect(AureaA11y.bubbleLabel(mine: true, text: "やあ")
+    .hasPrefix("あなた: "))
+expect(AureaA11y.bubbleLabel(mine: false, text: "やあ")
+    .hasPrefix("ヴェルト: "))
+expect(!AureaA11y.bubbleLabel(
+    mine: false, text: "api_key=abcd1234secret")
+    .contains("abcd1234secret"))
+expectEqual(AureaA11y.pinLabel(isPinned: true),
+            "ピン留めを外す")
+expect(AureaA11y.reactionLabel("👍").contains("👍"))
+
 finish("AureaChatUxTests")

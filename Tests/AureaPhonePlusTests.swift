@@ -143,4 +143,16 @@ expectEqual(userTwice.count, 2)
 let otherReply = History.append(once, History.Entry(fromUser: false, text: "別の返信"))
 expectEqual(otherReply.count, 2)
 
+// Build 47: retry re-append with spacing/punctuation
+// differences is still one bubble; build 31 rules hold.
+let spaced = History.append(once, History.Entry(
+    fromUser: false, text: "元気だよ。"))
+expectEqual(spaced, once)
+let spaced2 = History.append(once, History.Entry(
+    fromUser: false, text: " 元気だよ "))
+expectEqual(spaced2, once)
+expectEqual(History.normalizedForDedupe("やあ 。"), "やあ")
+expectEqual(History.append(asked, replyEntry).count, 3)
+expectEqual(userTwice.count, 2)
+
 finish("AureaPhonePlusTests")

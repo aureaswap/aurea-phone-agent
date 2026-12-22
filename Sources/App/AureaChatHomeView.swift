@@ -60,6 +60,10 @@ struct AureaChatHomeView: View {
     @State private var sharedNotice = ""
     @State private var pcApproved: Set<String> = []
     @State private var pcNotice = ""
+    // Build 41: in-conversation history search (on-device).
+    @State private var showSearch = false
+    @State private var searchQuery = ""
+    @State private var showSummary = false
 
     private var active: Bool { session.phase != .idle && session.phase != .ready }
     private var workState: String {
@@ -79,6 +83,7 @@ struct AureaChatHomeView: View {
         VStack(spacing: 0) {
             topBar
             Divider().overlay(Theme.hairline)
+            if showSearch { searchBar }
             transcript
             emergencyRow
             if !engine.running { suggestionChips }
@@ -88,12 +93,14 @@ struct AureaChatHomeView: View {
             bottomNav
         }
         .background(Theme.paper.ignoresSafeArea())
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showMenu) { menuSheet }
         .sheet(isPresented: $showGift) { giftSheet }
         .sheet(isPresented: $showVoiceMemo) { voiceMemoSheet }
         .sheet(isPresented: $showSharedSpace) { sharedSpaceSheet }
         .sheet(isPresented: $showPhonePcLink) { phonePcLinkSheet }
+        .sheet(isPresented: $showSummary) { summarySheet }
         .photosPicker(isPresented: $showPhotoPicker, selection: $pickedPhoto,
                       matching: .images)
         .fileImporter(isPresented: $showFilePicker,
@@ -191,7 +198,7 @@ struct AureaChatHomeView: View {
             Spacer(minLength: 0)
 
             HStack(spacing: 10) {
-                Image("VertFace")
+                Image(AureaBrandMark.faceImageName)
                     .resizable().scaledToFill()
                     .frame(width: 46, height: 46)
                     .clipShape(Circle())
@@ -200,6 +207,7 @@ struct AureaChatHomeView: View {
                                        startPoint: .topLeading, endPoint: .bottomTrailing),
                         lineWidth: 2))
                     .shadow(color: Aurea.violet.opacity(0.45), radius: 8)
+                    .accessibilityIdentifier("crown-logo")
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
@@ -239,6 +247,19 @@ struct AureaChatHomeView: View {
             .accessibilityIdentifier("voice-call")
             .accessibilityLabel("音声で話す")
 
+            Button {
+                showSearch.toggle()
+                if !showSearch { searchQuery = "" }
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .background(Theme.surface, in: Circle())
+                    .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 0.5))
+            }
+            .accessibilityIdentifier("chat-search-toggle")
+            .accessibilityLabel(AureaChatSearch.label)
+
             Button { showGift = true } label: {
                 Image(systemName: "gift.fill")
                     .font(.body.weight(.semibold))
@@ -254,13 +275,101 @@ struct AureaChatHomeView: View {
         .padding(.horizontal, 14).padding(.vertical, 8)
     }
 
+    // MARK: - Build 42 summary (on-device only)
+
+    private var summarySheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    Image(systemName: "list.bullet.rectangle")
+                        .foregroundStyle(Aurea.gold)
+                    Text(AureaChatSummary.label).font(.headline)
+                        .foregroundStyle(Theme.ink)
+                }
+                ForEach(AureaChatSummary.lines(
+                    entries: prefs.history), id: \.self) { line in
+                    Text(line).font(.subheadline)
+                        .foregroundStyle(Theme.ink)
+                        .frame(maxWidth: .infinity,
+                               alignment: .leading)
+                }
+                Text(AureaChatSummary.onDeviceNotice)
+                    .font(.footnote).foregroundStyle(Theme.ink2)
+                Button("閉じる") { showSummary = false }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(Theme.ink2)
+            }
+            .padding(20)
+        }
+        .background(Theme.paper)
+        .presentationDetents([.height(420)])
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("summary-sheet")
+    }
+
+    // MARK: - Build 41 search
+
+    private var searchHits: [AureaChatSearch.Hit] {
+        AureaChatSearch.hits(entries: prefs.history,
+                             query: searchQuery)
+    }
+    private var searching: Bool {
+        !AureaChatSearch.normalized(searchQuery).isEmpty
+    }
+    private var visibleHistory:
+        [(offset: Int, element: AureaChatHistory.Entry)] {
+        let all = Array(prefs.history.enumerated())
+        guard searching else { return all }
+        let hitIndices = Set(searchHits.map(\.index))
+        return all.filter { hitIndices.contains($0.offset) }
+    }
+    private var searchBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Theme.ink2)
+            TextField(AureaChatSearch.placeholder,
+                      text: $searchQuery)
+                .textFieldStyle(.plain)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("chat-search-input")
+            if searching {
+                Text(AureaChatSearch.countLabel(
+                    query: searchQuery, count: searchHits.count))
+                    .font(.caption).foregroundStyle(Theme.ink2)
+                    .accessibilityIdentifier("chat-search-count")
+                Button {
+                    searchQuery = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Theme.ink2)
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("検索を消す")
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 4)
+        .background(Theme.surface,
+                    in: RoundedRectangle(cornerRadius: 14,
+                                         style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14,
+                                  style: .continuous)
+            .strokeBorder(Theme.hairline, lineWidth: 0.5))
+        .padding(.horizontal, 12).padding(.top, 8)
+        .accessibilityIdentifier("chat-search-bar")
+    }
+
     // MARK: - Transcript
 
+    /// Build 46: one O(n) pass per render, not per bubble.
+    private var readStates: [AureaChatUx.ReadState?] {
+        AureaChatRenderPlan.readStates(
+            fromUserFlags: prefs.history.map(\.fromUser))
+    }
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    welcomeCard
+                LazyVStack(alignment: .leading, spacing: CGFloat(AureaChatStyle.transcriptSpacing)) {
+                    if !searching { welcomeCard }
                     if let pinned = prefs.pinnedText {
                         HStack(spacing: 8) {
                             Image(systemName: "pin.fill")
@@ -290,14 +399,12 @@ struct AureaChatHomeView: View {
                                           lineWidth: 1))
                         .accessibilityIdentifier("pinned-bar")
                     }
-                    ForEach(Array(prefs.history.enumerated()), id: \.offset) { index, entry in
+                    ForEach(visibleHistory, id: \.offset) {
+                        index, entry in
                         bubble(entry.text, mine: entry.fromUser,
-                               readState: entry.fromUser
-                                   ? AureaChatUx.readState(
-                                       replyReceived: prefs.history
-                                           .dropFirst(index + 1)
-                                           .contains { !$0.fromUser })
-                                   : nil)
+                               readState: readStates.indices
+                                   .contains(index)
+                                   ? readStates[index] : nil)
                     }
                     if !shareNotice.isEmpty {
                         bubble(shareNotice, mine: false)
@@ -414,15 +521,27 @@ struct AureaChatHomeView: View {
                    spacing: 3) {
                 Text(text)
                     .font(.subheadline)
+                    .lineSpacing(CGFloat(
+                        AureaChatStyle.bubbleLineSpacing))
                     .foregroundStyle(mine ? Color.black : Theme.ink)
-                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .padding(.horizontal, CGFloat(
+                        AureaChatStyle.bubblePaddingH))
+                    .padding(.vertical, CGFloat(
+                        AureaChatStyle.bubblePaddingV))
                     .background(mine ? AnyShapeStyle(LinearGradient(
                                     colors: [Aurea.gold, Aurea.violetSoft],
                                     startPoint: .topLeading, endPoint: .bottomTrailing))
                                      : AnyShapeStyle(Theme.surface),
-                                in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(mine ? Color.clear : Theme.hairline, lineWidth: 0.5))
+                                in: RoundedRectangle(cornerRadius: CGFloat(AureaChatStyle.bubbleRadius), style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: CGFloat(AureaChatStyle.bubbleRadius), style: .continuous)
+                        .strokeBorder(mine ? Color.clear
+                                      : Aurea.gold.opacity(0.35),
+                                      lineWidth: 0.75))
+                    .shadow(color: Aurea.violet.opacity(
+                                mine ? 0.18 : 0.10),
+                            radius: 6, y: 2)
+                    .accessibilityLabel(AureaA11y.bubbleLabel(
+                        mine: mine, text: text))
                 HStack(spacing: 6) {
                     if let reaction = reactions[text] {
                         Text(reaction).font(.caption)
@@ -440,9 +559,17 @@ struct AureaChatHomeView: View {
                                     tapped: text))
                         }
                         .font(.caption2)
+                        .frame(minHeight: CGFloat(
+                            AureaA11y.minTapTarget))
+                        .contentShape(Rectangle())
+                        .accessibilityLabel(AureaA11y.pinLabel(
+                            isPinned: AureaChatPin.matches(
+                                entryText: text,
+                                pinned: prefs.pinnedText)))
                         .foregroundStyle(
-                            prefs.pinnedText
-                                == AureaChatPin.pinnedText(text)
+                            AureaChatPin.matches(
+                                entryText: text,
+                                pinned: prefs.pinnedText)
                                 ? Aurea.goldDeep : Theme.ink2)
                         Button(AureaChatUx.quoteLabel) {
                             quoteText =
@@ -450,6 +577,9 @@ struct AureaChatHomeView: View {
                             composerFocused = true
                         }
                         .font(.caption2)
+                        .frame(minHeight: CGFloat(
+                            AureaA11y.minTapTarget))
+                        .contentShape(Rectangle())
                         .foregroundStyle(Theme.ink2)
                         .accessibilityLabel("引用して返信")
                     }
@@ -511,7 +641,8 @@ struct AureaChatHomeView: View {
                     Button(chip) { sendGoal(chip) }
                         .font(.footnote.weight(.semibold))
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
+                        .frame(minHeight: CGFloat(
+                            AureaA11y.minTapTarget))
                         .background(Theme.key, in: Capsule())
                         .overlay(Capsule().strokeBorder(
                             Theme.hairline, lineWidth: 0.5))
@@ -568,14 +699,33 @@ struct AureaChatHomeView: View {
             }
             Spacer()
             if safety.emergencyStopped {
-                Button("緊急停止を解除する") { safety.clearEmergencyStop() }
-                    .font(.caption.weight(.bold))
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 44)
-                    .background(Theme.signal, in: Capsule())
-                    .foregroundStyle(.white)
-                    .contentShape(Capsule())
-                    .accessibilityIdentifier("emergency-stop-clear")
+                // Build 44: full-width leading bar (56pt) so
+                // AssistiveTouch over the right edge cannot
+                // cover the whole target.
+                Button {
+                    safety.clearEmergencyStop()
+                } label: {
+                    Label(AureaEmergencyClearLayout.label,
+                          systemImage: "play.circle.fill")
+                        .font(.subheadline.weight(.bold))
+                        .padding(.horizontal, 18)
+                        .frame(maxWidth: .infinity,
+                               minHeight: CGFloat(
+                                   AureaEmergencyClearLayout
+                                       .minHeight),
+                               alignment: .leading)
+                        .background(Theme.signal,
+                                    in: RoundedRectangle(
+                                        cornerRadius: 16,
+                                        style: .continuous))
+                        .foregroundStyle(.white)
+                        .contentShape(RoundedRectangle(
+                            cornerRadius: 16,
+                            style: .continuous))
+                }
+                .accessibilityIdentifier("emergency-stop-clear")
+                .accessibilityHint(
+                    AureaEmergencyClearLayout.hint)
             } else {
                 Button {
                     engine.emergencyStop()
@@ -605,6 +755,10 @@ struct AureaChatHomeView: View {
                 Button("ファイルを送る", systemImage: "doc") { showFilePicker = true }
                 Button(AureaChatUx.voiceMemoPreparingLabel,
                        systemImage: "waveform") { showVoiceMemo = true }
+                Button(AureaChatSummary.label,
+                       systemImage: "list.bullet.rectangle") {
+                    showSummary = true
+                }
                 Button("共同共有（準備中）",
                        systemImage: "person.2") { showSharedSpace = true }
                 Button("スマホPC連動（準備中）",
@@ -618,7 +772,7 @@ struct AureaChatHomeView: View {
             } label: {
                 Image(systemName: "plus")
                     .font(.body.weight(.bold))
-                    .frame(width: 38, height: 38)
+                    .frame(width: CGFloat(AureaA11y.minTapTarget), height: CGFloat(AureaA11y.minTapTarget))
                     .background(Theme.key, in: Circle())
                     .foregroundStyle(Theme.ink)
             }
@@ -634,7 +788,7 @@ struct AureaChatHomeView: View {
             Button(action: talk) {
                 Image(systemName: "mic.fill")
                     .font(.body.weight(.semibold))
-                    .frame(width: 38, height: 38)
+                    .frame(width: CGFloat(AureaA11y.minTapTarget), height: CGFloat(AureaA11y.minTapTarget))
                     .foregroundStyle(Theme.ink2)
             }
             .accessibilityIdentifier("composer-mic")
@@ -644,7 +798,7 @@ struct AureaChatHomeView: View {
                 Image(systemName: composerAction == .stop
                       ? "stop.fill" : "arrow.up")
                     .font(.body.weight(.heavy))
-                    .frame(width: 38, height: 38)
+                    .frame(width: CGFloat(AureaA11y.minTapTarget), height: CGFloat(AureaA11y.minTapTarget))
                     .background(composerAction == .stop ? Theme.stop
                                 : canSend ? Aurea.gold : Theme.key, in: Circle())
                     .foregroundStyle(composerAction == .stop ? .white
@@ -658,6 +812,8 @@ struct AureaChatHomeView: View {
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous)
             .strokeBorder(Theme.hairline, lineWidth: 0.5))
+        .shadow(color: Aurea.violet.opacity(0.16),
+                radius: 10, y: 3)
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 6)
     }
 
@@ -802,6 +958,12 @@ struct AureaChatHomeView: View {
                         showMenu = false; showPhonePcLink = true
                     }
                 }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Text("AUREA Dive build \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?")（準備中）")
+                    .font(.caption).foregroundStyle(Theme.ink2)
+                    .padding(.vertical, 8)
+                    .accessibilityIdentifier("build-number")
             }
             .navigationTitle("メニュー")
             .navigationBarTitleDisplayMode(.inline)
@@ -1038,36 +1200,78 @@ struct AureaChatHomeView: View {
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(Theme.stop)
                 }
-                ForEach(AureaPhonePcLink.approvalCategories,
-                        id: \.self) { category in
-                    HStack(spacing: 10) {
-                        Text(category).font(.subheadline.bold())
-                            .foregroundStyle(Theme.ink)
-                        Text("承認が必要")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(Aurea.warn)
-                        Spacer(minLength: 0)
-                        Toggle("", isOn: Binding(
-                            get: { pcApproved.contains(category) },
-                            set: { on in
-                                if on {
-                                    pcApproved.insert(category)
-                                } else {
-                                    pcApproved.remove(category)
-                                }
-                            }))
-                            .labelsHidden()
-                            .accessibilityLabel("\(category)を承認する")
-                        Button("実行") {
-                            pcNotice =
-                                "「\(category)」は準備中のためPCへ送信していません。"
+                ForEach(AureaPhonePcApprovalCard.cards,
+                        id: \.category) { card in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 10) {
+                            Image(systemName: card.systemImage)
+                                .foregroundStyle(Aurea.gold)
+                                .frame(width: 28)
+                            VStack(alignment: .leading,
+                                   spacing: 2) {
+                                Text(card.category)
+                                    .font(.subheadline.bold())
+                                    .foregroundStyle(Theme.ink)
+                                Text(card.detail)
+                                    .font(.footnote)
+                                    .foregroundStyle(Theme.ink2)
+                            }
+                            Spacer(minLength: 0)
+                            Toggle("", isOn: Binding(
+                                get: { pcApproved
+                                    .contains(card.category) },
+                                set: { on in
+                                    if on {
+                                        pcApproved
+                                            .insert(card.category)
+                                    } else {
+                                        pcApproved
+                                            .remove(card.category)
+                                    }
+                                }))
+                                .labelsHidden()
+                                .accessibilityLabel(
+                                    "\(card.category)を承認する")
                         }
-                        .disabled(!AureaPhonePcLink.canExecute(
-                            category: category,
-                            approved: pcApproved.contains(category),
-                            emergencyStopped:
-                                safety.emergencyStopped))
+                        HStack(spacing: 8) {
+                            Text(AureaPhonePcApprovalCard
+                                .statusLabel(
+                                    approved: pcApproved
+                                        .contains(card.category),
+                                    emergencyStopped:
+                                        safety.emergencyStopped))
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(
+                                    safety.emergencyStopped
+                                        ? Theme.stop : Aurea.warn)
+                            Spacer(minLength: 0)
+                            Button("実行") {
+                                pcNotice =
+                                    "「\(card.category)」は準備中のためPCへ送信していません。"
+                            }
+                            .disabled(!AureaPhonePcApprovalCard
+                                .canExecute(
+                                    card: card,
+                                    approved: pcApproved
+                                        .contains(card.category),
+                                    emergencyStopped:
+                                        safety.emergencyStopped))
+                        }
                     }
+                    .padding(14)
+                    .background(Theme.surface,
+                                in: RoundedRectangle(
+                                    cornerRadius: 16,
+                                    style: .continuous))
+                    .overlay(RoundedRectangle(
+                        cornerRadius: 16, style: .continuous)
+                        .strokeBorder(
+                            safety.emergencyStopped
+                                ? Theme.stop.opacity(0.6)
+                                : Aurea.gold.opacity(0.45),
+                            lineWidth: 1))
+                    .accessibilityIdentifier(
+                        "pc-approval-card-\(card.category)")
                 }
                 if !pcNotice.isEmpty {
                     Text(pcNotice)
