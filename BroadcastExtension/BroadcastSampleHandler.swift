@@ -22,7 +22,7 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
     }
 
     override func broadcastStarted(
-        withSetupInfo setupInfo: [String: Any]?) {
+        withSetupInfo setupInfo: [String: NSObject]?) {
         writeState("started")
     }
 
