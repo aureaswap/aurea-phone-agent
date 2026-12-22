@@ -1,18 +1,18 @@
 // AUREA Dive build 61: ReplayKit Broadcast Upload Extension.
 // The user starts/stops sharing from the system picker every
 // time (no always-on sharing). Frames stay on this iPhone:
-// the newest frame (downscaled JPEG) and a state file go to
-// the App Group container so the app can show 共有中 and a
-// preview. Nothing is sent externally by this extension;
-// the existing ScreenCaptureKit path is untouched.
+// the newest frame (JPEG) and a state file go to the App
+// Group container so the app can show 共有中 and a preview.
+// Nothing is sent externally by this extension; the
+// existing ScreenCaptureKit path is untouched.
 import ReplayKit
-import CoreImage
-import UIKit
+import VideoToolbox
+import ImageIO
+import UniformTypeIdentifiers
 
 final class BroadcastSampleHandler: RPBroadcastSampleHandler {
     static let appGroup = "group.gg.neighbor.advpilot"
     private var videoFrames = 0
-    private lazy var ciContext = CIContext()
 
     private var container: URL? {
         FileManager.default.containerURL(
@@ -34,21 +34,28 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
         guard sampleBufferType == .video else { return }
         videoFrames += 1
         // About every 2 seconds at 30fps: keep only the
-        // newest frame, downscaled, for the app preview /
-        // on-device AI screen reading.
+        // newest frame for the app preview / on-device
+        // AI screen reading.
         guard videoFrames % 60 == 1,
               let pixelBuffer = CMSampleBufferGetImageBuffer(
                 sampleBuffer),
               let container else { return }
-        let image = CIImage(cvPixelBuffer: pixelBuffer)
-        let scaled = image.transformed(by: CGAffineTransform(
-            scaleX: 0.5, y: 0.5))
-        guard let cg = ciContext.createCGImage(
-            scaled, from: scaled.extent),
-              let jpeg = UIImage(cgImage: cg)
-                .jpegData(compressionQuality: 0.5)
+        var cgImage: CGImage?
+        let status = VTCreateCGImageFromCVPixelBuffer(
+            pixelBuffer, options: nil, imageOut: &cgImage)
+        guard status == noErr, let cgImage else { return }
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            data, UTType.jpeg.identifier as CFString, 1, nil)
         else { return }
-        try? jpeg.write(
+        CGImageDestinationAddImage(
+            destination, cgImage,
+            [kCGImageDestinationLossyCompressionQuality: 0.5]
+                as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else {
+            return
+        }
+        try? (data as Data).write(
             to: container.appendingPathComponent(
                 "latest-frame.jpg"),
             options: .atomic)

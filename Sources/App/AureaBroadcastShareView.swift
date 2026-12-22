@@ -28,7 +28,6 @@ final class AureaBroadcastState: ObservableObject {
         AureaBroadcastCopy.Phase = .notStarted
     @Published private(set) var frame: Image?
     @Published private(set) var frameUpdatedAt: Date?
-    private var timer: Timer?
 
     private var container: URL? {
         FileManager.default.containerURL(
@@ -36,19 +35,6 @@ final class AureaBroadcastState: ObservableObject {
                 AureaBroadcastCopy.appGroup)
     }
 
-    func startPolling() {
-        refresh()
-        timer?.invalidate()
-        timer = Timer.scheduledTimer(
-            withTimeInterval: 2, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refresh() }
-        }
-    }
-
-    func stopPolling() {
-        timer?.invalidate()
-        timer = nil
-    }
 
     func refresh() {
         guard let container else {
@@ -151,8 +137,12 @@ struct AureaBroadcastShareView: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("broadcast-sheet")
-        .onAppear { state.startPolling() }
-        .onDisappear { state.stopPolling() }
+        .task {
+            while !Task.isCancelled {
+                state.refresh()
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
         .alert("画面共有の停止", isPresented: $showStopGuide) {
             Button("分かりました", role: .cancel) {}
         } message: {
