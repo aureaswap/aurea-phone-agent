@@ -21,6 +21,9 @@ struct AureaAgentView: View {
     @State private var signedIn = AureaKeychain.signedIn
     @State private var confirmCategory: AureaApprovalCategory?
     @State private var confirmUncensored = false
+    // Build 30: health link is a preparing toggle only; no
+    // health data is read or sent.
+    @State private var healthLinkOn = false
 
     var body: some View {
         List {
@@ -78,6 +81,15 @@ struct AureaAgentView: View {
                 Text("声と会話（既定: yamato・連続OFF）")
             } footer: {
                 Text("会話履歴はこのiPhoneの中だけに保存され、秘密情報らしき文字は伏せてから保存します。連続で聞くは緊急停止・承認待ち・実行中には再開しません。")
+            }
+
+            Section {
+                Toggle("健康連動（準備中）", isOn: $healthLinkOn)
+                    .disabled(true)
+            } header: {
+                Text("健康連動（準備中）")
+            } footer: {
+                Text("健康データの読み取り・送信はまだ行いません。")
             }
 
             Section {

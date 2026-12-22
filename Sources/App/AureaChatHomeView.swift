@@ -42,6 +42,24 @@ struct AureaChatHomeView: View {
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var attachedImage: Image?
     @FocusState private var composerFocused: Bool
+    // Build 30 chat UX (AureaChatUx): quote reply, reactions
+    // (this session only), voice memo / shared space / phone-PC
+    // link sheets. The last three are 準備中: nothing is sent
+    // externally and no real recording or connection happens.
+    @State private var quoteText: String?
+    @State private var reactions: [String: String] = [:]
+    @State private var showVoiceMemo = false
+    @State private var showSharedSpace = false
+    @State private var showPhonePcLink = false
+    @State private var voiceMemoStartedAt: Date?
+    @State private var voiceMemoDurations: [Double] = []
+    @State private var voiceMemoNotice = ""
+    @State private var sharedScope = AureaSharedSpace.defaultScope
+    @State private var sharedDraft = ""
+    @State private var sharedApproved = false
+    @State private var sharedNotice = ""
+    @State private var pcApproved: Set<String> = []
+    @State private var pcNotice = ""
 
     private var active: Bool { session.phase != .idle && session.phase != .ready }
     private var workState: String {
@@ -63,6 +81,7 @@ struct AureaChatHomeView: View {
             Divider().overlay(Theme.hairline)
             transcript
             emergencyRow
+            if quoteText != nil { quoteBar }
             composer
             bottomNav
         }
@@ -70,6 +89,9 @@ struct AureaChatHomeView: View {
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showMenu) { menuSheet }
         .sheet(isPresented: $showGift) { giftSheet }
+        .sheet(isPresented: $showVoiceMemo) { voiceMemoSheet }
+        .sheet(isPresented: $showSharedSpace) { sharedSpaceSheet }
+        .sheet(isPresented: $showPhonePcLink) { phonePcLinkSheet }
         .photosPicker(isPresented: $showPhotoPicker, selection: $pickedPhoto,
                       matching: .images)
         .fileImporter(isPresented: $showFilePicker,
@@ -237,8 +259,14 @@ struct AureaChatHomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     welcomeCard
-                    ForEach(Array(prefs.history.enumerated()), id: \.offset) { _, entry in
-                        bubble(entry.text, mine: entry.fromUser)
+                    ForEach(Array(prefs.history.enumerated()), id: \.offset) { index, entry in
+                        bubble(entry.text, mine: entry.fromUser,
+                               readState: entry.fromUser
+                                   ? AureaChatUx.readState(
+                                       replyReceived: prefs.history
+                                           .dropFirst(index + 1)
+                                           .contains { !$0.fromUser })
+                                   : nil)
                     }
                     if !shareNotice.isEmpty {
                         bubble(shareNotice, mine: false)
@@ -266,9 +294,16 @@ struct AureaChatHomeView: View {
                     if engine.running {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
-                            Text(engine.status).font(.footnote).foregroundStyle(Theme.ink2)
+                            Text(AureaChatUx.typingLabel)
+                                .font(.footnote).foregroundStyle(Theme.ink2)
+                            if engine.status != "考え中" {
+                                Text(engine.status)
+                                    .font(.footnote)
+                                    .foregroundStyle(Theme.ink2)
+                            }
                         }
                         .padding(.leading, 4)
+                        .accessibilityIdentifier("typing-indicator")
                     }
                     Color.clear.frame(height: 1).id("chat-bottom")
                 }
@@ -325,7 +360,12 @@ struct AureaChatHomeView: View {
                           lineWidth: 1))
     }
 
-    private func bubble(_ text: String, mine: Bool) -> some View {
+    /// Long-press a bubble to quote-reply or react (build 30).
+    /// The quote preview is secret-redacted; reactions stay in
+    /// this session on this phone only.
+    private func bubble(_ text: String, mine: Bool,
+                        readState: AureaChatUx.ReadState? = nil)
+        -> some View {
         HStack(alignment: .top, spacing: 8) {
             if mine { Spacer(minLength: 48) }
             if !mine {
@@ -333,20 +373,73 @@ struct AureaChatHomeView: View {
                     .frame(width: 28, height: 28).clipShape(Circle())
                     .accessibilityHidden(true)
             }
-            Text(text)
-                .font(.subheadline)
-                .foregroundStyle(mine ? Color.black : Theme.ink)
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .background(mine ? AnyShapeStyle(LinearGradient(
-                                colors: [Aurea.gold, Aurea.violetSoft],
-                                startPoint: .topLeading, endPoint: .bottomTrailing))
-                                 : AnyShapeStyle(Theme.surface),
-                            in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(mine ? Color.clear : Theme.hairline, lineWidth: 0.5))
+            VStack(alignment: mine ? .trailing : .leading,
+                   spacing: 3) {
+                Text(text)
+                    .font(.subheadline)
+                    .foregroundStyle(mine ? Color.black : Theme.ink)
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(mine ? AnyShapeStyle(LinearGradient(
+                                    colors: [Aurea.gold, Aurea.violetSoft],
+                                    startPoint: .topLeading, endPoint: .bottomTrailing))
+                                     : AnyShapeStyle(Theme.surface),
+                                in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(mine ? Color.clear : Theme.hairline, lineWidth: 0.5))
+                HStack(spacing: 6) {
+                    if let reaction = reactions[text] {
+                        Text(reaction).font(.caption)
+                    }
+                    if mine, let readState {
+                        Text(AureaChatUx.readLabel(readState))
+                            .font(.caption2)
+                            .foregroundStyle(Theme.ink2)
+                    }
+                }
+            }
             if !mine { Spacer(minLength: 48) }
         }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+        .contextMenu {
+            Button("引用して返信", systemImage: "arrowshape.turn.up.left") {
+                quoteText = AureaChatUx.quotePreview(text)
+                composerFocused = true
+            }
+            ForEach(AureaChatUx.reactions, id: \.self) { reaction in
+                Button(reaction) {
+                    reactions[text] = AureaChatUx.toggledReaction(
+                        current: reactions[text], tapped: reaction)
+                }
+            }
+        }
+    }
+
+    private var quoteBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "arrowshape.turn.up.left")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(Aurea.goldDeep)
+            Text(quoteText ?? "")
+                .font(.footnote).foregroundStyle(Theme.ink2)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Button {
+                quoteText = nil
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(Theme.ink2)
+            }
+            .accessibilityLabel("引用を取り消す")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 7)
+        .background(Theme.surface,
+                    in: RoundedRectangle(cornerRadius: 14,
+                                         style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14,
+                                  style: .continuous)
+            .strokeBorder(Theme.hairline, lineWidth: 0.5))
+        .padding(.horizontal, 12).padding(.top, 6)
+        .accessibilityIdentifier("quote-bar")
     }
 
     // MARK: - Emergency stop (always on screen, unchanged safety spec)
@@ -390,6 +483,14 @@ struct AureaChatHomeView: View {
             Menu {
                 Button("写真を送る", systemImage: "photo") { showPhotoPicker = true }
                 Button("ファイルを送る", systemImage: "doc") { showFilePicker = true }
+                Button(AureaChatUx.voiceMemoPreparingLabel,
+                       systemImage: "waveform") { showVoiceMemo = true }
+                Button("共同共有（準備中）",
+                       systemImage: "person.2") { showSharedSpace = true }
+                Button("スマホPC連動（準備中）",
+                       systemImage: "laptopcomputer.and.iphone") {
+                    showPhonePcLink = true
+                }
                 Button("セットアップ", systemImage: "wrench.and.screwdriver", action: openSetup)
                 Button("詳細・履歴", systemImage: "clock.arrow.circlepath", action: openDetails)
                 Button("承認と安全・ログイン", systemImage: "shield.lefthalf.filled", action: openSettings)
@@ -498,7 +599,15 @@ struct AureaChatHomeView: View {
         if composerAction == .stop { engine.stopByUser(); return }
         let goal = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !goal.isEmpty else { return }
-        prefs.appendHistory(fromUser: true, text: goal)
+        // Quote reply (build 30): the quote is context in the
+        // history only. Intent is judged on the new text alone
+        // (AureaChatUx.intent), so quoting an old operation
+        // never re-runs it; the engine only receives `goal`.
+        let quote = quoteText
+        quoteText = nil
+        prefs.appendHistory(
+            fromUser: true,
+            text: quote.map { "「\($0)」への返信: \(goal)" } ?? goal)
         // A manual instruction starts a fresh conversation count.
         conversationTurns = 0
         draft = ""
@@ -553,6 +662,15 @@ struct AureaChatHomeView: View {
                     Button("アフィリエイトコードのプレゼント（準備中）") {
                         showMenu = false; showGift = true
                     }
+                    Button(AureaChatUx.voiceMemoPreparingLabel) {
+                        showMenu = false; showVoiceMemo = true
+                    }
+                    Button("共同共有（準備中）") {
+                        showMenu = false; showSharedSpace = true
+                    }
+                    Button("スマホPC連動（準備中）") {
+                        showMenu = false; showPhonePcLink = true
+                    }
                 }
             }
             .navigationTitle("メニュー")
@@ -590,6 +708,222 @@ struct AureaChatHomeView: View {
         .padding(20)
         .background(Theme.paper)
         .presentationDetents([.height(320)])
+        .presentationDragIndicator(.visible)
+    }
+
+    // MARK: - Build 30 preparing sheets (no external send)
+
+    /// Voice memo: on-device only, 準備中. Real recording is
+    /// not wired yet, so only the take length is kept (no
+    /// audio, no path, no transcript); too-short takes are
+    /// not saved (AureaChatUx.shouldSaveVoiceMemo).
+    private var voiceMemoSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 8) {
+                    Image(systemName: "waveform")
+                        .foregroundStyle(Aurea.gold)
+                    Text("音声メモ").font(.headline)
+                        .foregroundStyle(Theme.ink)
+                    Text("準備中")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Aurea.warn.opacity(0.18),
+                                    in: Capsule())
+                        .foregroundStyle(Aurea.warn)
+                }
+                Text("このiPhoneの中だけに残す音声メモです。実録音は準備中で、今は長さだけを記録します。外部へ送信しません。\(Int(AureaChatUx.voiceMemoMinSeconds))秒未満は保存しません。")
+                    .font(.subheadline).foregroundStyle(Theme.ink2)
+                Button(voiceMemoStartedAt == nil
+                       ? AureaChatUx.voiceMemoPreparingLabel
+                       : "止める（準備中）") {
+                    toggleVoiceMemo()
+                }
+                .buttonStyle(InstrumentKey(fill: Theme.hero))
+                .font(.subheadline.bold())
+                .accessibilityIdentifier("voice-memo-toggle")
+                if !voiceMemoNotice.isEmpty {
+                    Text(voiceMemoNotice)
+                        .font(.subheadline).foregroundStyle(Theme.ink2)
+                }
+                if !voiceMemoDurations.isEmpty {
+                    Text("記録: \(voiceMemoDurations.count)件（端末内のみ・準備中）")
+                        .font(.footnote).foregroundStyle(Theme.ink2)
+                }
+                Button("閉じる") { showVoiceMemo = false }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(Theme.ink2)
+            }
+            .padding(20)
+        }
+        .background(Theme.paper)
+        .presentationDetents([.height(380)])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func toggleVoiceMemo() {
+        if let started = voiceMemoStartedAt {
+            let seconds = Date().timeIntervalSince(started)
+            voiceMemoStartedAt = nil
+            if AureaChatUx.shouldSaveVoiceMemo(seconds: seconds) {
+                voiceMemoDurations.append(seconds)
+                if voiceMemoDurations.count
+                    > AureaChatUx.voiceMemoMaxCount {
+                    voiceMemoDurations.removeFirst(
+                        voiceMemoDurations.count
+                            - AureaChatUx.voiceMemoMaxCount)
+                }
+                voiceMemoNotice =
+                    "音声メモの長さ（\(Int(seconds.rounded()))秒）をこのiPhoneの中だけに記録しました（準備中）。外部へ送信していません。"
+            } else {
+                voiceMemoNotice =
+                    AureaChatUx.voiceMemoTooShortMessage
+            }
+        } else {
+            voiceMemoStartedAt = Date()
+            voiceMemoNotice =
+                "記録中です（端末内のみ・準備中）。もう一度押すと止まります。"
+        }
+    }
+
+    /// Shared space: default scope is free time only, secrets
+    /// are never proposed, and nothing leaves the phone
+    /// without approval (実接続は準備中).
+    private var sharedSpaceSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 8) {
+                    Image(systemName: "person.2")
+                        .foregroundStyle(Aurea.gold)
+                    Text("共同共有").font(.headline)
+                        .foregroundStyle(Theme.ink)
+                    Text("準備中")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Aurea.warn.opacity(0.18),
+                                    in: Capsule())
+                        .foregroundStyle(Aurea.warn)
+                }
+                Text(AureaSharedSpace.preparingNotice)
+                    .font(.subheadline).foregroundStyle(Theme.ink2)
+                Picker("共有範囲", selection: $sharedScope) {
+                    ForEach(AureaSharedScope.allCases, id: \.self) {
+                        scope in
+                        Text(scope.label).tag(scope)
+                    }
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("shared-scope")
+                TextField("提案（例: 来週の空き時間を合わせたい）",
+                          text: $sharedDraft, axis: .vertical)
+                    .lineLimit(2...4)
+                    .textFieldStyle(.roundedBorder)
+                if AureaSharedSpace.containsSecret(sharedDraft) {
+                    Label("パスワードや支払い情報は共有できません",
+                          systemImage: "lock.fill")
+                        .font(.footnote).foregroundStyle(Theme.stop)
+                }
+                Toggle("内容を確認して承認する",
+                       isOn: $sharedApproved)
+                    .font(.subheadline)
+                Button("提案を記録する（外部送信なし・準備中）") {
+                    sharedNotice =
+                        "提案をこの画面に記録しました（共有範囲: \(sharedScope.label)）。外部送信はしていません（準備中）。"
+                    sharedDraft = ""
+                    sharedApproved = false
+                }
+                .buttonStyle(InstrumentKey(fill: Theme.hero))
+                .font(.subheadline.bold())
+                .disabled(!AureaSharedSpace.canPropose(
+                    text: sharedDraft, approved: sharedApproved))
+                .accessibilityIdentifier("shared-propose")
+                if !sharedNotice.isEmpty {
+                    Text(sharedNotice)
+                        .font(.subheadline).foregroundStyle(Theme.ink2)
+                }
+                Button("閉じる") { showSharedSpace = false }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(Theme.ink2)
+            }
+            .padding(20)
+        }
+        .background(Theme.paper)
+        .presentationDetents([.height(520)])
+        .presentationDragIndicator(.visible)
+    }
+
+    /// Phone-PC link: send / purchase / delete / sign / share
+    /// wait for approval on the phone, emergency stop blocks
+    /// execution, notices are approval-waiting / ended only.
+    /// 実接続は準備中: approving here sends nothing to a PC.
+    private var phonePcLinkSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 8) {
+                    Image(systemName: "laptopcomputer.and.iphone")
+                        .foregroundStyle(Aurea.gold)
+                    Text("スマホPC連動").font(.headline)
+                        .foregroundStyle(Theme.ink)
+                    Text("準備中")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Aurea.warn.opacity(0.18),
+                                    in: Capsule())
+                        .foregroundStyle(Aurea.warn)
+                }
+                Text(AureaPhonePcLink.preparingNotice)
+                    .font(.subheadline).foregroundStyle(Theme.ink2)
+                Text("通知は「\(AureaPhonePcLink.noticeKinds.joined(separator: "」と「"))」だけです。")
+                    .font(.footnote).foregroundStyle(Theme.ink2)
+                if safety.emergencyStopped {
+                    Label("緊急停止中は実行できません",
+                          systemImage: "octagon.fill")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Theme.stop)
+                }
+                ForEach(AureaPhonePcLink.approvalCategories,
+                        id: \.self) { category in
+                    HStack(spacing: 10) {
+                        Text(category).font(.subheadline.bold())
+                            .foregroundStyle(Theme.ink)
+                        Text("承認が必要")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(Aurea.warn)
+                        Spacer(minLength: 0)
+                        Toggle("", isOn: Binding(
+                            get: { pcApproved.contains(category) },
+                            set: { on in
+                                if on {
+                                    pcApproved.insert(category)
+                                } else {
+                                    pcApproved.remove(category)
+                                }
+                            }))
+                            .labelsHidden()
+                            .accessibilityLabel("\(category)を承認する")
+                        Button("実行") {
+                            pcNotice =
+                                "「\(category)」は準備中のためPCへ送信していません。"
+                        }
+                        .disabled(!AureaPhonePcLink.canExecute(
+                            category: category,
+                            approved: pcApproved.contains(category),
+                            emergencyStopped:
+                                safety.emergencyStopped))
+                    }
+                }
+                if !pcNotice.isEmpty {
+                    Text(pcNotice)
+                        .font(.subheadline).foregroundStyle(Theme.ink2)
+                }
+                Button("閉じる") { showPhonePcLink = false }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(Theme.ink2)
+            }
+            .padding(20)
+        }
+        .background(Theme.paper)
+        .presentationDetents([.height(520)])
         .presentationDragIndicator(.visible)
     }
 
