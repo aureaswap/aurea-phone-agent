@@ -25,6 +25,12 @@ struct AureaAgentView: View {
     // Build 30: health link is a preparing toggle only; no
     // health data is read or sent.
     @State private var healthLinkOn = false
+    // Build 63: password vault (preparing, default OFF). Secrets stay
+    // in the Keychain; sync uploads ciphertext only.
+    @AppStorage("vaultAutoSave") private var vaultAutoSave = false
+    @AppStorage("vaultAutoFill") private var vaultAutoFill = false
+    @AppStorage("vaultSync") private var vaultSync = false
+    @State private var vaultSites: [AureaVaultEntryMeta] = []
 
     var body: some View {
         List {
@@ -107,6 +113,30 @@ struct AureaAgentView: View {
             } footer: {
                 Text("会話履歴はこのiPhoneの中だけに保存され、秘密情報らしき文字は伏せてから保存します。連続で聞くは緊急停止・承認待ち・実行中には再開しません。")
             }
+
+            Section {
+                Toggle("パスワード自動保存（準備中）", isOn: $vaultAutoSave)
+                Toggle("パスワード自動入力（準備中）", isOn: $vaultAutoFill)
+                Toggle("暗号化してサーバー同期（準備中）", isOn: $vaultSync)
+                ForEach(vaultSites, id: \.site) { entry in
+                    HStack {
+                        Text(entry.site)
+                        Spacer()
+                        Button("削除", role: .destructive) {
+                            vaultSites.removeAll { $0.site == entry.site }
+                        }
+                    }
+                }
+                if vaultSites.isEmpty {
+                    Text("保存済みサイトはありません")
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("パスワード保管庫（準備中）")
+            } footer: {
+                Text("既定はすべてOFFです。保存は許可した時だけ、保管はこのiPhoneの安全な保管庫のみ。同期は端末で暗号化した暗号文だけを送り、サイト名もサーバーには分かりません。自動入力は保存したドメインと完全一致した時だけ、緊急停止中は入力しません。\(AureaVaultCrypto.recoveryNoticeJA)")
+            }
+            .onAppear { vaultSites = AureaKeychainVault().listSites() }
 
             Section {
                 Toggle("健康連動（準備中）", isOn: $healthLinkOn)
