@@ -454,9 +454,11 @@ struct AureaChatHomeView: View {
             if safety.emergencyStopped {
                 Button("緊急停止を解除する") { safety.clearEmergencyStop() }
                     .font(.caption.weight(.bold))
-                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
                     .background(Theme.signal, in: Capsule())
                     .foregroundStyle(.white)
+                    .contentShape(Capsule())
                     .accessibilityIdentifier("emergency-stop-clear")
             } else {
                 Button {
@@ -465,10 +467,12 @@ struct AureaChatHomeView: View {
                 } label: {
                     Label("緊急停止", systemImage: "octagon.fill")
                         .font(.caption.weight(.bold))
-                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
                         .background(Theme.stop.opacity(0.14), in: Capsule())
                         .overlay(Capsule().strokeBorder(Theme.stop, lineWidth: 1))
                         .foregroundStyle(Theme.stop)
+                        .contentShape(Capsule())
                 }
                 .accessibilityIdentifier("emergency-stop")
             }

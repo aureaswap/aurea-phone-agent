@@ -43,6 +43,10 @@ final class AureaAgentEngine: ObservableObject {
     private var evidence = AureaActionGuard.EvidenceLog()
     private var approvalAskCounts: [String: Int] = [:]
 
+    /// Chat replies are appended to persisted history only, never
+    /// to the operation log: the transcript renders both, and
+    /// writing both duplicated every reply bubble (build 30).
+    ///
     /// Ordinary conversation: always answered, even while the
     /// emergency stop is on (it blocks device operations only)
     /// and without screen sharing. 2026-12-21 user report.
@@ -51,7 +55,6 @@ final class AureaAgentEngine: ObservableObject {
         guard !trimmed.isEmpty else { return }
         guard !running else {
             let reply = AureaChatReply.busyReply(status: status)
-            append(reply)
             AureaPhonePreferences.shared.appendHistory(
                 fromUser: false, text: reply)
             return
@@ -70,7 +73,6 @@ final class AureaAgentEngine: ObservableObject {
                     ?? AureaChatReply.offlineReply(trimmed)
             }
             if !Task.isCancelled {
-                append(reply)
                 AureaPhonePreferences.shared.appendHistory(
                     fromUser: false, text: reply)
                 running = false
@@ -88,7 +90,6 @@ final class AureaAgentEngine: ObservableObject {
     func attachment(name: String, isImage: Bool, textPreview: String?) {
         let reply = AureaChatReply.attachmentReply(
             name: name, isImage: isImage, textPreview: textPreview)
-        append(reply)
         AureaPhonePreferences.shared.appendHistory(
             fromUser: false, text: reply)
         if !running { status = "指示待ち" }
@@ -105,7 +106,6 @@ final class AureaAgentEngine: ObservableObject {
             let answer = await client.chat(question, context: context)
                 ?? "サーバーへつながらないため「\(name)」の要点は答えられませんでした。上の先頭部分は端末で読めています。"
             guard !Task.isCancelled else { return }
-            append(answer)
             AureaPhonePreferences.shared.appendHistory(
                 fromUser: false, text: answer)
         }
@@ -113,7 +113,6 @@ final class AureaAgentEngine: ObservableObject {
 
     /// Attachment rejected on device (size/count): still a reply.
     func attachmentNotice(_ reply: String) {
-        append(reply)
         AureaPhonePreferences.shared.appendHistory(
             fromUser: false, text: reply)
         if !running { status = "指示待ち" }
@@ -128,7 +127,6 @@ final class AureaAgentEngine: ObservableObject {
         }
         guard !running else {
             let reply = AureaChatReply.busyReply(status: status)
-            append(reply)
             AureaPhonePreferences.shared.appendHistory(
                 fromUser: false, text: reply)
             return
@@ -202,9 +200,11 @@ final class AureaAgentEngine: ObservableObject {
         let wasRunning = running
         running = false
         status = reason
-        append(reason)
         // Persisted chat history (build 23): terminal result only,
         // redacted inside AureaPhonePreferences before storage.
+        // Build 31: history XOR log, never both -- the transcript
+        // renders both, so writing both duplicated the bubble.
+        if !wasRunning { append(reason) }
         if wasRunning {
             AureaPhonePreferences.shared.appendHistory(fromUser: false, text: reason)
             FinishNotifier.shared.postEngineFinished(reason: reason)

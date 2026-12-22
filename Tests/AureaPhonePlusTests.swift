@@ -128,4 +128,19 @@ expect(AureaApprovalBinding.parse(["label": "送信"], nowMs: 0) == nil)
 expect(AureaApprovalBinding.parse(
     ["label": "", "screen_fingerprint": "x"], nowMs: 0) == nil)
 
+// Build 31 duplicate guard: same assistant reply appended twice
+// in a row stays one entry; a repeat after a user message and
+// repeated user messages are kept.
+let replyEntry = History.Entry(fromUser: false, text: "元気だよ")
+let once = History.append([], replyEntry)
+expectEqual(History.append(once, replyEntry), once)
+let asked = History.append(once, History.Entry(fromUser: true, text: "もう一度"))
+expectEqual(History.append(asked, replyEntry).count, 3)
+let userTwice = History.append(
+    History.append([], History.Entry(fromUser: true, text: "あ")),
+    History.Entry(fromUser: true, text: "あ"))
+expectEqual(userTwice.count, 2)
+let otherReply = History.append(once, History.Entry(fromUser: false, text: "別の返信"))
+expectEqual(otherReply.count, 2)
+
 finish("AureaPhonePlusTests")

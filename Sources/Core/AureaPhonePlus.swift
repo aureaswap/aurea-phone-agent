@@ -114,7 +114,16 @@ enum AureaChatHistory {
     }
 
     static func append(_ entries: [Entry], _ entry: Entry) -> [Entry] {
-        sanitize(entries + [entry])
+        // Build 31 duplicate guard: the same assistant reply
+        // appended twice in a row (no user entry between) is one
+        // bubble, not two. A repeated reply after a new user
+        // message, and repeated user messages, are kept.
+        let current = sanitize(entries)
+        if let next = sanitize([entry]).first,
+           !next.fromUser, current.last == next {
+            return current
+        }
+        return sanitize(entries + [entry])
     }
 
     private static func escape(_ s: String) -> String {
