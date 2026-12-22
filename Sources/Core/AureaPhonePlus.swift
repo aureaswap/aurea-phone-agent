@@ -244,11 +244,14 @@ final class AureaPhonePreferences: ObservableObject {
     @Published private(set) var voicePersona: AureaVoicePersona
     @Published private(set) var conversationMode: Bool
     @Published private(set) var history: [AureaChatHistory.Entry]
+    /// Build 40: pinned message (redacted), on-device only.
+    @Published private(set) var pinnedText: String?
 
     private let defaults: UserDefaults
     private static let personaKey = "aurea.voicePersona"
     private static let conversationKey = "aurea.conversationMode"
     private static let historyKey = "aurea.chatHistory"
+    private static let pinKey = "aurea.pinnedText"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -258,6 +261,13 @@ final class AureaPhonePreferences: ObservableObject {
             forKey: Self.conversationKey) as? Bool == true
         history = AureaChatHistory.decode(
             defaults.string(forKey: Self.historyKey))
+        let pin = defaults.string(forKey: Self.pinKey)
+        pinnedText = (pin?.isEmpty == false) ? pin : nil
+    }
+
+    func setPinnedText(_ text: String?) {
+        pinnedText = text.map { AureaChatPin.pinnedText($0) }
+        defaults.set(pinnedText ?? "", forKey: Self.pinKey)
     }
 
     func setVoicePersona(_ persona: AureaVoicePersona) {

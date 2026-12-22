@@ -79,4 +79,92 @@ expect(AureaPhonePcLink.canExecute(
 expectEqual(AureaPhonePcLink.noticeKinds,
             ["承認待ち", "終わったとき"])
 
+// Build 32 typing: on after send, off on reply / cancel
+expectEqual(AureaChatUx.typingPhase(
+    sent: true, replyReceived: false, cancelled: false), .waiting)
+expect(AureaChatUx.showsTyping(.waiting))
+expectEqual(AureaChatUx.typingPhase(
+    sent: true, replyReceived: true, cancelled: false), .idle)
+expectEqual(AureaChatUx.typingPhase(
+    sent: true, replyReceived: false, cancelled: true), .idle)
+expectEqual(AureaChatUx.typingPhase(
+    sent: false, replyReceived: false, cancelled: false), .idle)
+expect(!AureaChatUx.showsTyping(.idle))
+
+// Build 33 quote: label, blank guard, history builder,
+// secret in the quoted text stays masked in history too
+expectEqual(AureaChatUx.quoteLabel, "引用")
+expect(AureaChatUx.canQuote("やあ"))
+expect(!AureaChatUx.canQuote("   "))
+expectEqual(AureaChatUx.quoteHistoryText(
+    quote: nil, newText: "やあ"), "やあ")
+expect(AureaChatUx.quoteHistoryText(
+    quote: "前の話", newText: "続き").contains("前の話"))
+expect(!AureaChatUx.quoteHistoryText(
+    quote: "api_key=abcd1234secret", newText: "続き")
+    .contains("abcd1234secret"))
+expectEqual(AureaChatUx.intent(
+    newText: "ありがとう", quote: "全部削除して"), .conversation)
+
+// Build 34 long-press menu: emoji only, exact set/order
+expectEqual(AureaChatUx.longPressMenuItems,
+            ["👍", "❤️", "😊", "🎉", "🙏"])
+expectEqual(AureaChatUx.longPressMenuItems.count, 5)
+expect(AureaChatUx.longPressMenuItems.allSatisfy {
+    $0.count <= 2 })
+
+// Build 35 voice memo labels: m:ss, on-device notice
+expectEqual(AureaChatUx.voiceMemoDurationLabel(seconds: 5), "0:05")
+expectEqual(AureaChatUx.voiceMemoDurationLabel(seconds: 65), "1:05")
+expectEqual(AureaChatUx.voiceMemoDurationLabel(seconds: 600), "10:00")
+expectEqual(AureaChatUx.voiceMemoDurationLabel(seconds: -3), "0:00")
+expect(AureaChatUx.voiceMemoOnDeviceNotice.contains("外部へ送信しません"))
+expect(AureaChatUx.voiceMemoPreparingLabel.contains("準備中"))
+
+// Build 37 queue: order, cap, dedupe, dequeue, label
+var queue: [String] = []
+queue = AureaChatQueue.enqueue(queue, "一つ目")
+queue = AureaChatQueue.enqueue(queue, "二つ目")
+queue = AureaChatQueue.enqueue(queue, "二つ目")
+expectEqual(queue, ["一つ目", "二つ目"])
+expectEqual(AureaChatQueue.enqueue(queue, "  "), queue)
+let dequeued = AureaChatQueue.dequeue(queue)
+expectEqual(dequeued.next, "一つ目")
+expectEqual(dequeued.rest, ["二つ目"])
+expect(AureaChatQueue.dequeue([]).next == nil)
+var full: [String] = []
+for i in 1...8 { full = AureaChatQueue.enqueue(full, "m\(i)") }
+expectEqual(full.count, AureaChatQueue.maxQueued)
+expectEqual(AureaChatQueue.label(index: 0, item: "やあ"),
+            "待ち1: やあ")
+
+// Build 39 suggestion chips: contextual, capped, non-empty
+expectEqual(AureaChatSuggestions.suggestions(
+    lastReply: nil).count, 3)
+expectEqual(AureaChatSuggestions.suggestions(
+    lastReply: "どうしますか？").first, "はい")
+expect(AureaChatSuggestions.suggestions(
+    lastReply: "その機能は準備中です")
+    .contains("ほかにできることは？"))
+expect(AureaChatSuggestions.suggestions(
+    lastReply: "緊急停止中です").contains("こんにちは"))
+expect(AureaChatSuggestions.suggestions(lastReply: "了解")
+    .allSatisfy { !$0.isEmpty })
+expect(AureaChatSuggestions.suggestions(lastReply: "了解").count
+       <= AureaChatSuggestions.maxChips)
+
+// Build 40 pin: toggle, cap, secret mask, blank guard
+expectEqual(AureaChatPin.toggled(current: nil, tapped: "大事"),
+            "大事")
+expect(AureaChatPin.toggled(current: "大事", tapped: "大事") == nil)
+expectEqual(AureaChatPin.toggled(current: "大事", tapped: "次"),
+            "次")
+expectEqual(AureaChatPin.pinnedText(
+    String(repeating: "あ", count: 200)).count, 120)
+expect(!AureaChatPin.pinnedText("api_key=abcd1234secret")
+    .contains("abcd1234secret"))
+expectEqual(AureaChatPin.toggled(current: "大事", tapped: "  "),
+            "大事")
+expectEqual(AureaChatPin.label, "ピン留め")
+
 finish("AureaChatUxTests")

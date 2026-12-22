@@ -71,10 +71,23 @@ enum AureaChatReply {
         "受け取りました。「\(String(text.prefix(60)))」ですね。今はサーバーへつながらないため詳しく答えられませんが、会話は続けられます。スマホの操作を頼むときは「Safariを開いて」のように言ってください。"
     }
 
+    // Build 36: on-device extractive summary that follows
+    // the attached body itself (first real lines, secret-
+    // redacted, capped), so the reply is about the file
+    // even before / without a server answer.
+    static func attachmentSummary(textPreview: String) -> String {
+        let lines = AureaSecretRedactor.redact(textPreview)
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        let picked = lines.prefix(3).joined(separator: " / ")
+        return String(picked.prefix(240))
+    }
+
     static func attachmentReply(name: String, isImage: Bool,
                                 textPreview: String?) -> String {
         if let preview = textPreview, !preview.isEmpty {
-            return "「\(name)」を受け取りました。内容の先頭です:\n\(String(preview.prefix(600)))"
+            return "「\(name)」を受け取りました。要点: \(attachmentSummary(textPreview: preview))\n内容の先頭です:\n\(String(preview.prefix(600)))"
         }
         if isImage {
             // Never pretend to have read the picture (Android v35
@@ -114,6 +127,25 @@ enum AureaChatReply {
             || (domain == "NSURLErrorDomain" && code == -999)
     }
 
+    // Build 36: cancelling / picking nothing is silent --
+    // no error bubble, no history entry.
+    enum PickerOutcome: Equatable {
+        case silent, picked, failed
+    }
+    static func pickerOutcome(pickedCount: Int?,
+                              errorDomain: String?,
+                              errorCode: Int?) -> PickerOutcome {
+        if let pickedCount {
+            return pickedCount > 0 ? .picked : .silent
+        }
+        if let errorDomain, let errorCode,
+           isPickerCancellation(domain: errorDomain,
+                                code: errorCode) {
+            return .silent
+        }
+        return .failed
+    }
+
     /// Question sent to the server chat for a text attachment
     /// (build 29). Preview is already secret-redacted by the
     /// caller; the client redacts again and caps q at 500
@@ -121,8 +153,10 @@ enum AureaChatReply {
     static func attachmentServerQuestion(name: String,
                                          textPreview: String)
         -> String {
-        let head = "添付ファイル「\(String(name.prefix(60)))」の先頭部分です。要点を短く教えてください:\n"
-        return head + String(textPreview.prefix(500 - head.count))
+        let summary = attachmentSummary(textPreview: textPreview)
+        let head = "添付ファイル「\(String(name.prefix(60)))」です。本文に沿って要点を短く答えてください。要点候補: \(String(summary.prefix(120)))\n本文:\n"
+        return head + String(textPreview.prefix(
+            max(0, 500 - head.count)))
     }
 
     // Attachment limits (Android v35 parity).
@@ -137,13 +171,35 @@ enum AureaChatReply {
         "添付は一度に\(maxAttachmentCount)件までです。先頭の\(maxAttachmentCount)件だけ受け取りました。"
     }
 
-    // Local-notification copy for engine approval/finish
-    // (Android AgentNotifier parity; no server push yet).
-    static func approvalNotice(label: String) -> (title: String, body: String) {
-        ("AUREA 承認が必要です", label)
+    // Build 38: local notifications are exactly two kinds --
+    // approval waiting and completion -- with fixed copy
+    // that never carries a label, reason, or secret.
+    enum NoticeKind: Equatable {
+        case approvalWaiting, completed
     }
-
-    static func finishNotice(reason: String) -> (title: String, body: String) {
-        (reason == "完了しました" ? "AUREA 完了" : "AUREA 終了", reason)
+    static let noticeKinds: [NoticeKind] = [
+        .approvalWaiting, .completed,
+    ]
+    static func noticeText(_ kind: NoticeKind)
+        -> (title: String, body: String) {
+        switch kind {
+        case .approvalWaiting:
+            return ("AUREA 承認待ちです",
+                    "アプリを開いて確認してください。")
+        case .completed:
+            return ("AUREA 終わりました",
+                    "アプリを開いて結果を確認してください。")
+        }
+    }
+    static func approvalNotice(label: String)
+        -> (title: String, body: String) {
+        _ = label
+        return noticeText(.approvalWaiting)
+    }
+    /// Nil for every non-completion ending: no notice.
+    static func finishNotice(reason: String)
+        -> (title: String, body: String)? {
+        reason == "完了しました"
+            ? noticeText(.completed) : nil
     }
 }

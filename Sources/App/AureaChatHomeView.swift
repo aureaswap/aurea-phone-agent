@@ -81,6 +81,8 @@ struct AureaChatHomeView: View {
             Divider().overlay(Theme.hairline)
             transcript
             emergencyRow
+            if !engine.running { suggestionChips }
+            if !engine.queuedGoals.isEmpty { queueBar }
             if quoteText != nil { quoteBar }
             composer
             bottomNav
@@ -259,6 +261,35 @@ struct AureaChatHomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     welcomeCard
+                    if let pinned = prefs.pinnedText {
+                        HStack(spacing: 8) {
+                            Image(systemName: "pin.fill")
+                                .font(.caption)
+                                .foregroundStyle(Aurea.goldDeep)
+                            Text(pinned)
+                                .font(.footnote)
+                                .foregroundStyle(Theme.ink)
+                                .lineLimit(2)
+                            Spacer(minLength: 0)
+                            Button {
+                                prefs.setPinnedText(nil)
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(Theme.ink2)
+                            }
+                            .accessibilityLabel("ピン留めを外す")
+                        }
+                        .padding(12)
+                        .background(Theme.surface,
+                                    in: RoundedRectangle(
+                                        cornerRadius: 14,
+                                        style: .continuous))
+                        .overlay(RoundedRectangle(
+                            cornerRadius: 14, style: .continuous)
+                            .strokeBorder(Aurea.gold.opacity(0.6),
+                                          lineWidth: 1))
+                        .accessibilityIdentifier("pinned-bar")
+                    }
                     ForEach(Array(prefs.history.enumerated()), id: \.offset) { index, entry in
                         bubble(entry.text, mine: entry.fromUser,
                                readState: entry.fromUser
@@ -291,19 +322,22 @@ struct AureaChatHomeView: View {
                     ForEach(Array(engine.log.enumerated()), id: \.offset) { _, line in
                         bubble(line, mine: false)
                     }
-                    if engine.running {
+                    if engine.typing {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
                             Text(AureaChatUx.typingLabel)
                                 .font(.footnote).foregroundStyle(Theme.ink2)
-                            if engine.status != "考え中" {
-                                Text(engine.status)
-                                    .font(.footnote)
-                                    .foregroundStyle(Theme.ink2)
-                            }
                         }
                         .padding(.leading, 4)
                         .accessibilityIdentifier("typing-indicator")
+                    } else if engine.running {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text(engine.status)
+                                .font(.footnote).foregroundStyle(Theme.ink2)
+                        }
+                        .padding(.leading, 4)
+                        .accessibilityIdentifier("running-indicator")
                     }
                     Color.clear.frame(height: 1).id("chat-bottom")
                 }
@@ -315,6 +349,9 @@ struct AureaChatHomeView: View {
                 withAnimation { proxy.scrollTo("chat-bottom", anchor: .bottom) }
             }
             .onChange(of: prefs.history.count) {
+                withAnimation { proxy.scrollTo("chat-bottom", anchor: .bottom) }
+            }
+            .onChange(of: engine.typing) {
                 withAnimation { proxy.scrollTo("chat-bottom", anchor: .bottom) }
             }
         }
@@ -395,17 +432,35 @@ struct AureaChatHomeView: View {
                             .font(.caption2)
                             .foregroundStyle(Theme.ink2)
                     }
+                    if AureaChatUx.canQuote(text) {
+                        Button(AureaChatPin.label) {
+                            prefs.setPinnedText(
+                                AureaChatPin.toggled(
+                                    current: prefs.pinnedText,
+                                    tapped: text))
+                        }
+                        .font(.caption2)
+                        .foregroundStyle(
+                            prefs.pinnedText
+                                == AureaChatPin.pinnedText(text)
+                                ? Aurea.goldDeep : Theme.ink2)
+                        Button(AureaChatUx.quoteLabel) {
+                            quoteText =
+                                AureaChatUx.quotePreview(text)
+                            composerFocused = true
+                        }
+                        .font(.caption2)
+                        .foregroundStyle(Theme.ink2)
+                        .accessibilityLabel("引用して返信")
+                    }
                 }
             }
             if !mine { Spacer(minLength: 48) }
         }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
         .contextMenu {
-            Button("引用して返信", systemImage: "arrowshape.turn.up.left") {
-                quoteText = AureaChatUx.quotePreview(text)
-                composerFocused = true
-            }
-            ForEach(AureaChatUx.reactions, id: \.self) { reaction in
+            ForEach(AureaChatUx.longPressMenuItems,
+                    id: \.self) { reaction in
                 Button(reaction) {
                     reactions[text] = AureaChatUx.toggledReaction(
                         current: reactions[text], tapped: reaction)
@@ -417,6 +472,9 @@ struct AureaChatHomeView: View {
     private var quoteBar: some View {
         HStack(spacing: 8) {
             Image(systemName: "arrowshape.turn.up.left")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(Aurea.goldDeep)
+            Text(AureaChatUx.quoteLabel)
                 .font(.caption.weight(.bold))
                 .foregroundStyle(Aurea.goldDeep)
             Text(quoteText ?? "")
@@ -440,6 +498,64 @@ struct AureaChatHomeView: View {
             .strokeBorder(Theme.hairline, lineWidth: 0.5))
         .padding(.horizontal, 12).padding(.top, 6)
         .accessibilityIdentifier("quote-bar")
+    }
+
+    /// Build 39: tap a chip to send it at once; typing
+    /// freely in the composer works exactly as before.
+    private var suggestionChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(AureaChatSuggestions.suggestions(
+                    lastReply: prefs.history.last(where: {
+                        !$0.fromUser })?.text), id: \.self) { chip in
+                    Button(chip) { sendGoal(chip) }
+                        .font(.footnote.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Theme.key, in: Capsule())
+                        .overlay(Capsule().strokeBorder(
+                            Theme.hairline, lineWidth: 0.5))
+                        .foregroundStyle(Theme.ink)
+                }
+            }
+            .padding(.horizontal, 12)
+        }
+        .padding(.top, 6)
+        .accessibilityIdentifier("suggestion-chips")
+    }
+
+    /// Build 37: queued sends, in order, each cancellable.
+    private var queueBar: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(engine.queuedGoals.enumerated()),
+                    id: \.offset) { index, goal in
+                HStack(spacing: 8) {
+                    Image(systemName: "clock")
+                        .font(.caption).foregroundStyle(Aurea.goldDeep)
+                    Text(AureaChatQueue.label(index: index,
+                                              item: goal))
+                        .font(.footnote).foregroundStyle(Theme.ink2)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Button {
+                        engine.cancelQueued(at: index)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Theme.ink2)
+                    }
+                    .accessibilityLabel("待ちを取り消す")
+                }
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 7)
+        .background(Theme.surface,
+                    in: RoundedRectangle(cornerRadius: 14,
+                                         style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14,
+                                  style: .continuous)
+            .strokeBorder(Theme.hairline, lineWidth: 0.5))
+        .padding(.horizontal, 12).padding(.top, 6)
+        .accessibilityIdentifier("queue-bar")
     }
 
     // MARK: - Emergency stop (always on screen, unchanged safety spec)
@@ -552,12 +668,17 @@ struct AureaChatHomeView: View {
         let urls: [URL]
         switch result {
         case .success(let picked):
-            if picked.isEmpty { return }
+            if AureaChatReply.pickerOutcome(
+                pickedCount: picked.count,
+                errorDomain: nil, errorCode: nil) == .silent {
+                return
+            }
             urls = picked
         case .failure(let error):
             let ns = error as NSError
-            if AureaChatReply.isPickerCancellation(
-                domain: ns.domain, code: ns.code) { return }
+            if AureaChatReply.pickerOutcome(
+                pickedCount: nil, errorDomain: ns.domain,
+                errorCode: ns.code) == .silent { return }
             engine.attachmentNotice(
                 "ファイルを受け取れませんでした。もう一度選んでください。")
             return
@@ -599,10 +720,15 @@ struct AureaChatHomeView: View {
 
     private func send() {
         // Empty draft while running = stop; typed text while
-        // running = send and get the busy reply (build 29).
+        // running = send (queued, build 37).
         if composerAction == .stop { engine.stopByUser(); return }
         let goal = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !goal.isEmpty else { return }
+        draft = ""
+        sendGoal(goal)
+    }
+
+    private func sendGoal(_ goal: String) {
         // Quote reply (build 30): the quote is context in the
         // history only. Intent is judged on the new text alone
         // (AureaChatUx.intent), so quoting an old operation
@@ -611,10 +737,10 @@ struct AureaChatHomeView: View {
         quoteText = nil
         prefs.appendHistory(
             fromUser: true,
-            text: quote.map { "「\($0)」への返信: \(goal)" } ?? goal)
+            text: AureaChatUx.quoteHistoryText(
+                quote: quote, newText: goal))
         // A manual instruction starts a fresh conversation count.
         conversationTurns = 0
-        draft = ""
         composerFocused = false
         engine.start(session: session, goal: goal)
     }
@@ -746,6 +872,17 @@ struct AureaChatHomeView: View {
                 .buttonStyle(InstrumentKey(fill: Theme.hero))
                 .font(.subheadline.bold())
                 .accessibilityIdentifier("voice-memo-toggle")
+                if let started = voiceMemoStartedAt {
+                    TimelineView(.periodic(from: .now, by: 1)) {
+                        context in
+                        Text("記録中 \(AureaChatUx.voiceMemoDurationLabel(seconds: context.date.timeIntervalSince(started)))（端末内のみ・準備中）")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(Theme.ink)
+                    }
+                    .accessibilityIdentifier("voice-memo-elapsed")
+                }
+                Text(AureaChatUx.voiceMemoOnDeviceNotice)
+                    .font(.footnote).foregroundStyle(Theme.ink2)
                 if !voiceMemoNotice.isEmpty {
                     Text(voiceMemoNotice)
                         .font(.subheadline).foregroundStyle(Theme.ink2)
@@ -753,6 +890,22 @@ struct AureaChatHomeView: View {
                 if !voiceMemoDurations.isEmpty {
                     Text("記録: \(voiceMemoDurations.count)件（端末内のみ・準備中）")
                         .font(.footnote).foregroundStyle(Theme.ink2)
+                    ForEach(Array(voiceMemoDurations.enumerated()),
+                            id: \.offset) { index, seconds in
+                        HStack(spacing: 8) {
+                            Image(systemName: "waveform")
+                                .foregroundStyle(Aurea.gold)
+                            Text("音声メモ \(index + 1)・\(AureaChatUx.voiceMemoDurationLabel(seconds: seconds))")
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.ink)
+                            Spacer(minLength: 0)
+                            Button("消す") {
+                                voiceMemoDurations.remove(at: index)
+                            }
+                            .font(.footnote)
+                            .foregroundStyle(Theme.ink2)
+                        }
+                    }
                 }
                 Button("閉じる") { showVoiceMemo = false }
                     .frame(maxWidth: .infinity, minHeight: 44)

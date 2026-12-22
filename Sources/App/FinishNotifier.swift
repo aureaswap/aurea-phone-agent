@@ -64,7 +64,8 @@ final class FinishNotifier: NSObject, UNUserNotificationCenterDelegate {
         let text = FinishNotice.text(ok: ok, reply: reply)
         let content = UNMutableNotificationContent()
         content.title = text.title
-        content.body = text.body
+        // Build 38: notification copy never carries a secret.
+        content.body = AureaSecretRedactor.redact(text.body)
         content.threadIdentifier = FinishNotice.thread
         content.interruptionLevel = .active
         content.sound = sound ? .default : nil
@@ -103,7 +104,9 @@ final class FinishNotifier: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func postEngineFinished(reason: String) {
-        let text = AureaChatReply.finishNotice(reason: reason)
+        // Build 38: completion only; other endings are silent.
+        guard let text = AureaChatReply.finishNotice(
+            reason: reason) else { return }
         postAgentNotice(id: "aurea-agent-finish",
                         title: text.title, body: text.body)
     }

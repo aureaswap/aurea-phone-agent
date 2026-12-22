@@ -21,6 +21,12 @@ final class AureaAgentEngine: ObservableObject {
     }
 
     @Published private(set) var running = false
+    /// Build 32: true from a chat/attachment send until its
+    /// reply is appended; the transcript shows 入力中 only then.
+    @Published private(set) var typing = false
+    /// Build 37: sends made while running wait here.
+    @Published private(set) var queuedGoals: [String] = []
+    private var lastSession: PilotSession?
     @Published private(set) var log: [String] = []
     @Published private(set) var status = "指示待ち"
     @Published var pendingApproval: PendingApproval?
@@ -54,12 +60,12 @@ final class AureaAgentEngine: ObservableObject {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         guard !running else {
-            let reply = AureaChatReply.busyReply(status: status)
-            AureaPhonePreferences.shared.appendHistory(
-                fromUser: false, text: reply)
+            queuedGoals = AureaChatQueue.enqueue(
+                queuedGoals, trimmed)
             return
         }
         running = true
+        typing = true
         status = "考え中"
         task = Task {
             let reply: String
@@ -75,8 +81,12 @@ final class AureaAgentEngine: ObservableObject {
             if !Task.isCancelled {
                 AureaPhonePreferences.shared.appendHistory(
                     fromUser: false, text: reply)
+                typing = false
                 running = false
                 status = "指示待ち"
+                runNextQueued()
+            } else {
+                typing = false
             }
         }
     }
@@ -96,6 +106,7 @@ final class AureaAgentEngine: ObservableObject {
         guard let preview = textPreview, !preview.isEmpty else { return }
         let question = AureaChatReply.attachmentServerQuestion(
             name: name, textPreview: preview)
+        typing = true
         let previous = attachmentTask
         attachmentTask = Task {
             await previous?.value
@@ -105,9 +116,10 @@ final class AureaAgentEngine: ObservableObject {
                 .map(\.text).joined(separator: "\n")
             let answer = await client.chat(question, context: context)
                 ?? "サーバーへつながらないため「\(name)」の要点は答えられませんでした。上の先頭部分は端末で読めています。"
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else { typing = false; return }
             AureaPhonePreferences.shared.appendHistory(
                 fromUser: false, text: answer)
+            typing = false
         }
     }
 
@@ -121,14 +133,12 @@ final class AureaAgentEngine: ObservableObject {
     func start(session: PilotSession, goal: String) {
         let trimmed = goal.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        if running, AureaChatReply.intent(trimmed) == .conversation {
-            chat(trimmed)  // busy reply, never silence
-            return
-        }
+        lastSession = session
         guard !running else {
-            let reply = AureaChatReply.busyReply(status: status)
-            AureaPhonePreferences.shared.appendHistory(
-                fromUser: false, text: reply)
+            // Build 37: queue it; the queue bar shows it and
+            // it runs after the current reply/run ends.
+            queuedGoals = AureaChatQueue.enqueue(
+                queuedGoals, trimmed)
             return
         }
         // Conversation never enters the operation engine, so the
@@ -160,7 +170,26 @@ final class AureaAgentEngine: ObservableObject {
         task = Task { await run(session: session, goal: trimmed, idempotencyKey: key) }
     }
 
+    func cancelQueued(at index: Int) {
+        guard queuedGoals.indices.contains(index) else { return }
+        queuedGoals.remove(at: index)
+    }
+
+    private func runNextQueued() {
+        guard !running else { return }
+        let (next, rest) = AureaChatQueue.dequeue(queuedGoals)
+        queuedGoals = rest
+        guard let next else { return }
+        if let session = lastSession {
+            start(session: session, goal: next)
+        } else {
+            chat(next)
+        }
+    }
+
     func stopByUser() {
+        typing = false
+        queuedGoals = []
         AureaApprovalRegistry.shared.revokeAll()
         task?.cancel()
         attachmentTask?.cancel()
@@ -169,6 +198,8 @@ final class AureaAgentEngine: ObservableObject {
     }
 
     func emergencyStop() {
+        typing = false
+        queuedGoals = []
         AureaApprovalRegistry.shared.revokeAll()
         AureaSafety.shared.emergencyStop()
         task?.cancel()
@@ -213,6 +244,9 @@ final class AureaAgentEngine: ObservableObject {
             lastIntentKey = nil
             lastIntentGoal = nil
         }
+        // Build 37: a finished run starts the next queued
+        // send; stop/emergency cleared the queue already.
+        if wasRunning { runNextQueued() }
     }
 
     private func requestApproval(label: String, category: String) async -> Bool {
