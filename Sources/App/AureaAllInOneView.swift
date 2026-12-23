@@ -28,6 +28,9 @@ struct AureaAllInOneView: View {
     let initial: AureaAllInOneSection
     var close: () -> Void
     @Environment(\.openURL) private var openURL
+    // Build 79: remaining weekly free percent, only
+    // from a real RPC reply (nil stays 準備中 line).
+    @State private var freeQuotaPercent: Int? = nil
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -54,6 +57,10 @@ struct AureaAllInOneView: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("all-in-one-sheet")
+        .task {
+            freeQuotaPercent = await AureaAccountClient()
+                .weeklyFreeState().remainingPct
+        }
     }
 
     private func heading(_ text: String,
@@ -92,7 +99,7 @@ struct AureaAllInOneView: View {
                             .map(\.at),
                         now: Date()),
                 emergencyStopped: safety.emergencyStopped,
-                freeQuotaPercent: nil),
+                freeQuotaPercent: freeQuotaPercent),
                     id: \.self) { line in
                 Text(line).font(.subheadline)
                     .foregroundStyle(Theme.ink)

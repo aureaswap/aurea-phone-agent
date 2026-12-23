@@ -1457,7 +1457,7 @@ enum AureaCreditsPlan {
         var message: String {
             switch self {
             case .amount(let value):
-                return "残高: "
+                return "有料クレジット残高: "
                     + AureaCreditsPlan.format(value)
                     + "クレジット"
             case .signInRequired:
@@ -1484,6 +1484,97 @@ enum AureaCreditsPlan {
             return .unavailable
         }
         return .amount(balance)
+    }
+
+    // Build 79: weekly free allowance (1.00 credit-
+    // equivalent per week, standard tier only, resets
+    // Monday 00:00 UTC, no rollover, separate from the
+    // paid balance). Shown as percent of 100% with a
+    // bar, only from a real credit_weekly_free_state()
+    // reply for a registered account. Not signed in /
+    // not linked / RPC not answering stays explicit
+    // guidance; no percent is invented.
+    static let weeklyFreeTitle = "今週の無料枠"
+    static let weeklyFreeNote =
+        "週に1回、標準ティアで使える無料枠です。"
+        + "毎週月曜00:00 UTCにリセットされ、"
+        + "未使用分は繰り越されません。"
+        + "有料クレジット残高とは別枠です。"
+    static let weeklySignInMessage =
+        "サインインすると今週の無料枠の"
+        + "使用率が見えます。"
+    static let weeklyLinkMessage =
+        "アカウントの紐づけが終わると"
+        + "今週の無料枠が見えます。"
+    static let weeklyUnavailableMessage =
+        "今週の無料枠は準備中です。"
+        + "表示できるようになったらここに出ます。"
+
+    enum WeeklyFreeState: Equatable {
+        case usage(usedPct: Int, remainingPct: Int,
+                   resetAt: String?)
+        case signInRequired
+        case linkRequired
+        case unavailable
+        var message: String {
+            switch self {
+            case .usage(let used, let remaining, _):
+                return "今週の無料枠 使用率\(used)%"
+                    + "（残り\(remaining)%）"
+            case .signInRequired:
+                return AureaCreditsPlan
+                    .weeklySignInMessage
+            case .linkRequired:
+                return AureaCreditsPlan
+                    .weeklyLinkMessage
+            case .unavailable:
+                return AureaCreditsPlan
+                    .weeklyUnavailableMessage
+            }
+        }
+        /// 0...1 bar fill, only for a real usage reply.
+        var usedFraction: Double? {
+            if case .usage(let used, _, _) = self {
+                return Double(used) / 100.0
+            }
+            return nil
+        }
+        var remainingPct: Int? {
+            if case .usage(_, let remaining, _) = self {
+                return remaining
+            }
+            return nil
+        }
+        var resetLine: String? {
+            if case .usage(_, _, let resetAt) = self,
+               let resetAt, !resetAt.isEmpty {
+                return "次回リセット: \(resetAt) UTC"
+            }
+            return nil
+        }
+    }
+
+    /// Classify a credit_weekly_free_state() reply.
+    /// Percent is shown only when the RPC is live, the
+    /// account is registered and both percents are in
+    /// range (remaining falls back to 100 - used).
+    static func classifyWeeklyFree(
+        signedIn: Bool, live: Bool?,
+        registered: Bool?, usedPct: Int?,
+        remainingPct: Int?,
+        resetAt: String?) -> WeeklyFreeState {
+        if !signedIn { return .signInRequired }
+        if registered == false { return .linkRequired }
+        guard live == true, registered == true,
+              let usedPct, (0...100).contains(usedPct)
+        else { return .unavailable }
+        let remaining = remainingPct ?? (100 - usedPct)
+        guard (0...100).contains(remaining),
+              (98...102).contains(usedPct + remaining)
+        else { return .unavailable }
+        return .usage(usedPct: usedPct,
+                      remainingPct: remaining,
+                      resetAt: resetAt)
     }
 
     static func format(_ value: Double) -> String {

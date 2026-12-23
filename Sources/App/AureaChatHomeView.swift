@@ -102,6 +102,9 @@ struct AureaChatHomeView: View {
         AureaAllInOneSection? = nil
     @State private var creditBalance:
         AureaCreditsPlan.BalanceState? = nil
+    // Build 79: weekly free allowance percent + bar.
+    @State private var weeklyFree:
+        AureaCreditsPlan.WeeklyFreeState? = nil
     // Build 52: picked attachments wait here for the
     // pre-send preview; cancel is silent.
     struct PendingAttachment {
@@ -789,6 +792,34 @@ struct AureaChatHomeView: View {
                 Text(AureaCreditsPlan.notice)
                     .font(.footnote)
                     .foregroundStyle(Theme.ink2)
+                Text(AureaCreditsPlan.weeklyFreeTitle)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Theme.ink)
+                Text(weeklyFree?.message
+                     ?? "今週の無料枠を確認しています…")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityIdentifier(
+                        "credits-weekly-free")
+                if let fraction =
+                    weeklyFree?.usedFraction {
+                    ProgressView(value: fraction)
+                        .tint(Aurea.gold)
+                        .accessibilityIdentifier(
+                            "credits-weekly-bar")
+                        .accessibilityLabel(
+                            weeklyFree?.message ?? "")
+                }
+                if let resetLine =
+                    weeklyFree?.resetLine {
+                    Text(resetLine)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.ink2)
+                }
+                Text(AureaCreditsPlan.weeklyFreeNote)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                Divider()
                 Text(creditBalance?.message
                      ?? "残高を確認しています…")
                     .font(.subheadline.weight(.semibold))
@@ -841,7 +872,9 @@ struct AureaChatHomeView: View {
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("credits-sheet")
         .task {
-            creditBalance = await AureaAccountClient()
+            let client = AureaAccountClient()
+            weeklyFree = await client.weeklyFreeState()
+            creditBalance = await client
                 .creditBalanceState()
         }
     }

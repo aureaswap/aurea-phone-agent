@@ -785,13 +785,76 @@ expectEqual(AureaCreditsPlan.classifyBalance(
     signedIn: true, registered: true, balance: -1),
     .unavailable)
 expectEqual(AureaCreditsPlan.BalanceState
-    .amount(10).message, "残高: 10クレジット")
+    .amount(10).message,
+    "有料クレジット残高: 10クレジット")
 expectEqual(AureaCreditsPlan.BalanceState
-    .amount(12.50).message, "残高: 12.5クレジット")
+    .amount(12.50).message,
+    "有料クレジット残高: 12.5クレジット")
 expect(AureaCreditsPlan.BalanceState
     .signInRequired.message.contains("サインイン"))
 expect(!AureaCreditsPlan.plans.map(\.line)
     .joined().contains("¥"))
+
+// Build 79: weekly free allowance percent + bar.
+expectEqual(AureaCreditsPlan.classifyWeeklyFree(
+    signedIn: false, live: true, registered: true,
+    usedPct: 0, remainingPct: 100, resetAt: nil),
+    .signInRequired)
+expectEqual(AureaCreditsPlan.classifyWeeklyFree(
+    signedIn: true, live: true, registered: false,
+    usedPct: 0, remainingPct: 100, resetAt: nil),
+    .linkRequired)
+expectEqual(AureaCreditsPlan.classifyWeeklyFree(
+    signedIn: true, live: nil, registered: nil,
+    usedPct: nil, remainingPct: nil, resetAt: nil),
+    .unavailable)
+expectEqual(AureaCreditsPlan.classifyWeeklyFree(
+    signedIn: true, live: false, registered: true,
+    usedPct: 30, remainingPct: 70, resetAt: nil),
+    .unavailable)
+expectEqual(AureaCreditsPlan.classifyWeeklyFree(
+    signedIn: true, live: true, registered: true,
+    usedPct: 30, remainingPct: 70,
+    resetAt: "2026-12-28 00:00"),
+    .usage(usedPct: 30, remainingPct: 70,
+           resetAt: "2026-12-28 00:00"))
+expectEqual(AureaCreditsPlan.classifyWeeklyFree(
+    signedIn: true, live: true, registered: true,
+    usedPct: 100, remainingPct: nil, resetAt: nil),
+    .usage(usedPct: 100, remainingPct: 0,
+           resetAt: nil))
+expectEqual(AureaCreditsPlan.classifyWeeklyFree(
+    signedIn: true, live: true, registered: true,
+    usedPct: 101, remainingPct: 0, resetAt: nil),
+    .unavailable)
+expectEqual(AureaCreditsPlan.classifyWeeklyFree(
+    signedIn: true, live: true, registered: true,
+    usedPct: 30, remainingPct: 30, resetAt: nil),
+    .unavailable)
+expectEqual(AureaCreditsPlan.WeeklyFreeState
+    .usage(usedPct: 30, remainingPct: 70,
+           resetAt: nil).message,
+    "今週の無料枠 使用率30%（残り70%）")
+expectEqual(AureaCreditsPlan.WeeklyFreeState
+    .usage(usedPct: 30, remainingPct: 70,
+           resetAt: nil).usedFraction, 0.3)
+expectEqual(AureaCreditsPlan.WeeklyFreeState
+    .usage(usedPct: 30, remainingPct: 70,
+           resetAt: nil).remainingPct, 70)
+expect(AureaCreditsPlan.WeeklyFreeState
+    .signInRequired.message.contains("サインイン"))
+expect(AureaCreditsPlan.WeeklyFreeState
+    .unavailable.message.contains("準備中"))
+expect(AureaCreditsPlan.WeeklyFreeState
+    .unavailable.usedFraction == nil)
+expect(AureaCreditsPlan.weeklyFreeNote
+    .contains("毎週月曜00:00 UTC"))
+expect(AureaCreditsPlan.weeklyFreeNote
+    .contains("繰り越されません"))
+expect(AureaCreditsPlan.weeklyFreeNote
+    .contains("別枠"))
+expect(!AureaCreditsPlan.weeklyFreeNote
+    .contains("¥"))
 
 // Build 75: video attachment entrance (preparing).
 expectEqual(AureaVideoAttach.questions.count, 3)

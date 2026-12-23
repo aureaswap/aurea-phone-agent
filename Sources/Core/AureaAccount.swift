@@ -320,6 +320,34 @@ struct AureaAccountClient {
             balance: balance)
     }
 
+    /// Build 79: this week's free allowance state
+    /// (credit_weekly_free_state RPC). Percent only
+    /// from a real reply; unapplied RPC / not linked /
+    /// not signed in stays guidance, never invented.
+    func weeklyFreeState()
+        async -> AureaCreditsPlan.WeeklyFreeState {
+        guard signedIn else {
+            return AureaCreditsPlan.classifyWeeklyFree(
+                signedIn: false, live: nil,
+                registered: nil, usedPct: nil,
+                remainingPct: nil, resetAt: nil)
+        }
+        let json = await rpc(
+            "credit_weekly_free_state", [:])
+        func pct(_ key: String) -> Int? {
+            (json[key] as? NSNumber).map {
+                Int($0.doubleValue.rounded())
+            }
+        }
+        return AureaCreditsPlan.classifyWeeklyFree(
+            signedIn: true,
+            live: json["live"] as? Bool,
+            registered: json["registered"] as? Bool,
+            usedPct: pct("used_pct"),
+            remainingPct: pct("remaining_pct"),
+            resetAt: json["reset_at"] as? String)
+    }
+
     private func rpc(_ name: String, _ body: [String: Any])
         async -> [String: Any] {
         await post(
