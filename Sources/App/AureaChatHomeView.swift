@@ -26,6 +26,13 @@ struct AureaChatHomeView: View {
     var openSettings: () -> Void     // approval, login, log (AureaAgentView)
 
     @State private var draft = ""
+    // Build 78: gentle top-bar dragon motion while typing.
+    @State private var dragonLift = false
+    private var dragonMoving: Bool {
+        AureaChatUx.dragonMoves(
+            typing: engine.typing, running: engine.running,
+            emergencyStopped: safety.emergencyStopped)
+    }
     // Build 24: the transcript renders prefs.history live (already
     // secret-redacted, capped at 30), so clearing history in
     // settings clears the screen too and a raw secret in a goal is
@@ -319,6 +326,17 @@ struct AureaChatHomeView: View {
                                        startPoint: .topLeading, endPoint: .bottomTrailing),
                         lineWidth: 2))
                     .shadow(color: Aurea.violet.opacity(0.45), radius: 8)
+                    .offset(y: dragonMoving && dragonLift ? -3 : 0)
+                    .scaleEffect(dragonMoving && dragonLift ? 1.06 : 1)
+                    .animation(
+                        dragonMoving
+                            ? .easeInOut(duration: 0.8)
+                                .repeatForever(autoreverses: true)
+                            : .easeInOut(duration: 0.2),
+                        value: dragonLift)
+                    .onChange(of: dragonMoving) { _, moving in
+                        dragonLift = moving
+                    }
                     .accessibilityIdentifier("crown-logo")
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
@@ -2108,6 +2126,10 @@ struct AureaChatHomeView: View {
                         allInOneSection = .help
                     }
                 }
+                // Build 78: verified official SNS accounts
+                // only; tapping opens the external app /
+                // browser. No preparing label: links work.
+                AureaOfficialSocialSection()
             }
             .safeAreaInset(edge: .bottom) {
                 Text("AUREA Dive build \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?")（準備中）")
@@ -2118,7 +2140,7 @@ struct AureaChatHomeView: View {
             .navigationTitle("メニュー")
             .navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
     }
 
     private var giftSheet: some View {

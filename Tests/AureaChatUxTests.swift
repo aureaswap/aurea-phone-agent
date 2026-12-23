@@ -47,7 +47,7 @@ expectEqual(
     AureaChatUx.intent(newText: "メモを開いて", quote: "こんにちは"),
     .operation)
 expectEqual(AureaChatUx.readLabel(.sent), "送信済み")
-expectEqual(AureaChatUx.typingLabel, "ヴェルトが入力中...")
+expectEqual(AureaChatUx.typingLabel, "AUREAが入力中...")
 
 // Reaction: switching replaces, unknown tap keeps current
 expectEqual(
@@ -951,6 +951,18 @@ expect(AureaServiceEntrances.dedicatedPcDetail
     .contains("準備中"))
 expect(!AureaServiceEntrances.entries
     .map(\.detail).joined().contains("円"))
+
+// Build 78: top-bar dragon moves only while typing/thinking,
+// never during emergency stop.
+expect(AureaChatUx.dragonMoves(typing: true, running: false,
+                               emergencyStopped: false))
+expect(AureaChatUx.dragonMoves(typing: false, running: true,
+                               emergencyStopped: false))
+expect(!AureaChatUx.dragonMoves(typing: false, running: false,
+                                emergencyStopped: false))
+expect(!AureaChatUx.dragonMoves(typing: true, running: true,
+                                emergencyStopped: true))
+expect(!AureaChatUx.typingLabel.contains("ヴェルト"))
 
 finish("AureaChatUxTests")
 

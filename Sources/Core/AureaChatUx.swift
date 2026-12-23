@@ -9,7 +9,14 @@
 import Foundation
 
 enum AureaChatUx {
-    static let typingLabel = "ヴェルトが入力中..."
+    // Build 78: typing label says AUREA (user order 2026-12-24),
+    // and the top-bar green dragon moves gently while typing /
+    // thinking, stopping immediately on emergency stop.
+    static let typingLabel = "AUREAが入力中..."
+    static func dragonMoves(typing: Bool, running: Bool,
+                            emergencyStopped: Bool) -> Bool {
+        (typing || running) && !emergencyStopped
+    }
     static let reactions = ["👍", "❤️", "😊", "🎉", "🙏"]
     // Build 34: the long-press menu is these emoji only,
     // with no text label of any kind.
