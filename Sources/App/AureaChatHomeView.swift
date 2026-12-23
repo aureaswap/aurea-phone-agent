@@ -132,6 +132,9 @@ struct AureaChatHomeView: View {
     @State private var showConnectGuide = false
     // Build 81: AIを動かす・販売デスク sheet (in-app).
     @State private var showSellDesk = false
+    // Build 85: timeline / concierge / meeting /
+    // dedicated 15 / language sheet (in-app).
+    @State private var showAgentNext = false
     // Build 64 partner-card form: local state only. The
     // password never enters chat/history and is cleared
     // when the card changes or emergency stop engages.
@@ -202,6 +205,9 @@ struct AureaChatHomeView: View {
         }
         .sheet(isPresented: $showSellDesk) {
             AureaSellDeskView { showSellDesk = false }
+        }
+        .sheet(isPresented: $showAgentNext) {
+            AureaAgentNextView { showAgentNext = false }
         }
         .sheet(item: $allInOneSection) { section in
             AureaAllInOneView(engine: engine,
@@ -1822,6 +1828,10 @@ struct AureaChatHomeView: View {
                        systemImage: "play.circle") {
                     showSellDesk = true
                 }
+                Button(AureaAgentNext.menuLabel,
+                       systemImage: "clock") {
+                    showAgentNext = true
+                }
             } label: {
                 Image(systemName: "plus")
                     .font(.body.weight(.bold))
@@ -2363,6 +2373,10 @@ struct AureaChatHomeView: View {
                     Button(AureaRunAi.menuLabel) {
                         showMenu = false
                         showSellDesk = true
+                    }
+                    Button(AureaAgentNext.menuLabel) {
+                        showMenu = false
+                        showAgentNext = true
                     }
                 }
                 // Build 78: verified official SNS accounts
