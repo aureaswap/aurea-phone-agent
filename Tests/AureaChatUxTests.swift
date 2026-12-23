@@ -1108,3 +1108,104 @@ profileStore.removeImage()
 expect(profileStore.imageData == nil)
 profileDefaults.removePersistentDomain(
     forName: "aurea.profile.test")
+
+// Build 81: AIを動かす・販売デスク (in-app, 準備中).
+expectEqual(AureaRunAi.Kind.allCases.count, 7)
+expectEqual(AureaRunAi.Kind.allCases.map(\.label),
+            ["作る", "出品する", "投稿する", "返信する",
+             "PCを操作する", "調べる", "まとめる"])
+expect(AureaRunAi.Kind.list.needsDraftConfirm)
+expect(AureaRunAi.Kind.post.needsDraftConfirm)
+expect(AureaRunAi.Kind.reply.needsDraftConfirm)
+expect(!AureaRunAi.Kind.research.needsDraftConfirm)
+expect(!AureaRunAi.canStart(emergencyStopped: true,
+                            status: .idle))
+expect(AureaRunAi.canStart(emergencyStopped: false,
+                           status: .idle))
+expect(!AureaRunAi.canStart(emergencyStopped: false,
+                            status: .running))
+expect(AureaRunAi.startBlockReason(
+    emergencyStopped: true) != nil)
+expect(AureaRunAi.startBlockReason(
+    emergencyStopped: false) == nil)
+expectEqual(AureaRunAi.statusAfterStartRequest(),
+            .waitingApproval)
+expectEqual(AureaRunAi.statusAfterApproval(
+    approved: true), .running)
+expectEqual(AureaRunAi.statusAfterApproval(
+    approved: false), .stopped)
+expectEqual(AureaRunAi.statusAfterStop(), .stopped)
+expect(AureaRunAi.approvalNote.contains("確認なし"))
+let sellDraft = AureaListingDraft.makeDraft(
+    title: " 手作りポーチ ", detail: "説明",
+    priceUSD: 25, destination: .market)
+expect(sellDraft != nil)
+expectEqual(sellDraft?.title, "手作りポーチ")
+expectEqual(sellDraft?.stage, .waitingConfirm)
+expect(AureaListingDraft.makeDraft(
+    title: " ", detail: "", priceUSD: nil,
+    destination: .works) == nil)
+expect(AureaListingDraft.makeDraft(
+    title: "x", detail: "", priceUSD: -1,
+    destination: .works) == nil)
+expect(AureaListingDraft.makeDraft(
+    title: "x", detail: "", priceUSD: .nan,
+    destination: .works) == nil)
+// No handoff before owner confirmation.
+expect(AureaListingDraft.handOff(sellDraft!) == nil)
+let sellConfirmed = AureaListingDraft.confirm(sellDraft!)
+expectEqual(sellConfirmed?.stage, .confirmed)
+expectEqual(AureaListingDraft.handOff(
+    sellConfirmed!)?.stage, .handedOff)
+expect(AureaListingDraft.handoffNote.contains("準備中"))
+expect(AureaListingDraft.handoffNote.contains("確認なし"))
+expectEqual(AureaListingDraft.priceLine(sellDraft!),
+            "価格: $25")
+expectEqual(AureaMakeSellFlow.stages.count, 8)
+expectEqual(AureaMakeSellFlow.progress(doneCount: 0),
+            "0/8段階")
+expectEqual(AureaMakeSellFlow.progress(doneCount: 99),
+            "8/8段階")
+expectEqual(AureaMakeSellFlow.percent(doneCount: 4), 50)
+expectEqual(AureaMakeSellFlow.nextStage(doneCount: 8),
+            nil)
+expectEqual(AureaMakeSellFlow.stageState(
+    index: 0, doneCount: 1), "済み")
+expectEqual(AureaMakeSellFlow.stageState(
+    index: 1, doneCount: 1), "いまここ")
+expectEqual(AureaMakeSellFlow.stageState(
+    index: 2, doneCount: 1), "これから")
+expect(AureaSalesDesk.todayLine(draftTitle: nil)
+    .contains("まだ決まっていません"))
+expect(AureaSalesDesk.todayLine(draftTitle: "ポーチ")
+    .contains("ポーチ"))
+expect(AureaSalesDesk.priceSuggestion(ownPriceUSD: 100)
+    .contains("$80〜$120"))
+expect(AureaSalesDesk.priceSuggestion(ownPriceUSD: nil)
+    .contains("準備中"))
+expect(AureaSalesDesk.snsDraft(title: "ポーチ")
+    .contains("投稿はあなたが確認してから"))
+expect(AureaSalesDesk.replyDraft()
+    .contains("送信はあなたが確認してから"))
+expect(AureaSalesDesk.deliveryDraft(title: "ポーチ")
+    .contains("納品文下書き"))
+expect(AureaAgentPay.canRequest(amountUSD: 10,
+                                limitUSD: 20))
+expect(!AureaAgentPay.canRequest(amountUSD: 30,
+                                 limitUSD: 20))
+expect(!AureaAgentPay.canRequest(amountUSD: 10,
+                                 limitUSD: 0))
+expect(AureaAgentPay.requestBlockReason(
+    amountUSD: 30, limitUSD: 20) != nil)
+expect(AureaAgentPay.requestBlockReason(
+    amountUSD: 10, limitUSD: 20) == nil)
+expect(AureaAgentPay.preparingNote
+    .contains("実際の支払いは行われません"))
+let payEntry = AureaAgentPay.Entry(
+    label: "素材", amountUSD: 10, approved: true, at: 0)
+expect(payEntry.line.contains("実支払いなし"))
+expectEqual(AureaAgentPay.appended(
+    Array(repeating: payEntry, count: 40),
+    payEntry).count, AureaAgentPay.maxHistory)
+expectEqual(AureaAgentPay.limitLine(limitUSD: nil),
+            "上限: 未設定")
