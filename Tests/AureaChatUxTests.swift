@@ -550,4 +550,26 @@ expect(AureaSharedInbox.appRecognitionNote
     .contains("一覧取得もiOSの仕様"))
 expect(AureaSharedInbox.menuLabel.contains("準備中"))
 
+// Build 68 emergency stop: fresh install waits (not
+// stopped), the clear bar is full width and always
+// visible while stopped, and clearing never auto-resumes
+// (hint pinned; clear only flips the flag).
+let freshSafety = AureaSafety(
+    defaults: UserDefaults(
+        suiteName: "aurea.test.fresh68")!)
+expect(!freshSafety.emergencyStopped)
+freshSafety.emergencyStop()
+expect(freshSafety.emergencyStopped)
+expect(freshSafety.check(
+    actionKind: "tap", targetLabel: "送信",
+    screenLabels: []) == .emergencyStopped)
+freshSafety.clearEmergencyStop()
+expect(!freshSafety.emergencyStopped)
+expect(AureaEmergencyClearLayout.alwaysVisibleWhileStopped)
+expect(AureaEmergencyClearLayout.isLargeEnough(
+    height: AureaEmergencyClearLayout.minHeight,
+    widthFraction: AureaEmergencyClearLayout.widthFraction))
+expect(AureaEmergencyClearLayout.hint
+    .contains("自動で再開しません"))
+
 finish("AureaChatUxTests")

@@ -469,6 +469,10 @@ enum AureaPhonePcApprovalCard {
 /// Releasing never auto-resumes work (unchanged safety rule).
 enum AureaEmergencyClearLayout {
     static let minHeight = 56.0
+    /// Build 68: the clear bar spans the full main-screen
+    /// width and stays visible while stopped.
+    static let widthFraction = 1.0
+    static let alwaysVisibleWhileStopped = true
     static let label = "緊急停止を解除する"
     static let hint =
         "解除しても作業は自動で再開しません"

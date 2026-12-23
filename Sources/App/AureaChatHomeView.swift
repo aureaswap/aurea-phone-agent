@@ -1289,12 +1289,15 @@ struct AureaChatHomeView: View {
     // MARK: - Emergency stop (always on screen, unchanged safety spec)
 
     private var emergencyRow: some View {
-        HStack {
+        // Build 68: while stopped the clear bar is alone
+        // and full width, always visible on the main
+        // screen; no spacer or warning squeezes it.
+        VStack(spacing: 6) {
             if safety.anyApprovalOff {
                 Label("承認OFFのカテゴリがあります", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption.weight(.semibold)).foregroundStyle(Aurea.warn)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer()
             if safety.emergencyStopped {
                 // Build 44: full-width leading bar (56pt) so
                 // AssistiveTouch over the right edge cannot
@@ -1324,6 +1327,8 @@ struct AureaChatHomeView: View {
                 .accessibilityHint(
                     AureaEmergencyClearLayout.hint)
             } else {
+              HStack {
+                Spacer()
                 Button {
                     engine.emergencyStop()
                     if active { primary() }
@@ -1338,6 +1343,7 @@ struct AureaChatHomeView: View {
                         .contentShape(Capsule())
                 }
                 .accessibilityIdentifier("emergency-stop")
+              }
             }
         }
         .padding(.horizontal, 16).padding(.top, 6)
