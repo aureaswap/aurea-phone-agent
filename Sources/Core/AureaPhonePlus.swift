@@ -346,9 +346,10 @@ final class AureaPhonePreferences: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let savedVoice = defaults.string(forKey: Self.personaKey)
-        voicePersona = AureaVoicePersona.normalize(savedVoice)
-        if savedVoice != voicePersona.rawValue {
-            defaults.set(voicePersona.rawValue,
+        let normalizedVoice = AureaVoicePersona.normalize(savedVoice)
+        voicePersona = normalizedVoice
+        if savedVoice != normalizedVoice.rawValue {
+            defaults.set(normalizedVoice.rawValue,
                          forKey: Self.personaKey)
         }
         conversationMode = defaults.object(
