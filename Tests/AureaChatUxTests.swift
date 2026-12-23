@@ -883,5 +883,74 @@ expectEqual(AureaPhonePcFinish.approvalLabel(
     approvedCount: 2, totalCount: 4),
     "承認カテゴリ: 2/4 件を承認中")
 
+// Build 77: today summary / approval inbox / help /
+// service entrances. No fabricated numbers: free
+// quota percent appears only with real data.
+let todayLines = AureaTodaySummary.lines(
+    unreadNotices: 2, pendingApprovals: 1,
+    todayWorkCount: 3, emergencyStopped: false,
+    freeQuotaPercent: nil)
+expect(todayLines[0].contains("準備中"))
+expect(todayLines.contains("お知らせ: 未読2件"))
+expect(todayLines.contains(
+    "承認待ち: 1件（承認待ち一覧で確認できます）"))
+expect(todayLines.contains("今日の作業履歴: 3件"))
+expect(todayLines.contains(
+    AureaTodaySummary.freeQuotaPreparingLine))
+expect(todayLines.last == "状態: 待機中")
+let todayReal = AureaTodaySummary.lines(
+    unreadNotices: 0, pendingApprovals: 0,
+    todayWorkCount: 0, emergencyStopped: true,
+    freeQuotaPercent: 40)
+expect(todayReal.contains("残りの無料枠: 40%"))
+expect(todayReal.contains("お知らせ: 未読はありません"))
+expect(todayReal.last == "状態: 緊急停止中（会話はできます）")
+let todayBad = AureaTodaySummary.lines(
+    unreadNotices: 0, pendingApprovals: 0,
+    todayWorkCount: 0, emergencyStopped: false,
+    freeQuotaPercent: 101)
+expect(todayBad.contains(
+    AureaTodaySummary.freeQuotaPreparingLine))
+let utcCal = Calendar(identifier: .gregorian)
+expectEqual(AureaTodaySummary.todayCount(
+    timestamps: [0, 3600, 90000],
+    now: Date(timeIntervalSince1970: 3600),
+    calendar: utcCal), 2)
+expectEqual(AureaApprovalInbox.menuLabel(pending: 0),
+            "承認待ち一覧")
+expectEqual(AureaApprovalInbox.menuLabel(pending: 1),
+            "承認待ち一覧（1件）")
+expectEqual(AureaApprovalInbox.countLine(pending: 0),
+            "承認待ち 0件")
+expect(AureaApprovalInbox.emptyMessage.contains("許可する"))
+expect(AureaApprovalInbox.pcNote.contains("準備中"))
+expectEqual(AureaApprovalInbox.permitLabel, "許可する")
+expectEqual(AureaApprovalInbox.denyLabel, "許可しない")
+expectEqual(AureaHelpGuide.sections.count, 6)
+expect(AureaHelpGuide.sections[0].body
+    .contains("許可する"))
+expect(AureaHelpGuide.sections[1].body
+    .contains("緊急停止"))
+expect(AureaHelpGuide.sections[2].body
+    .contains("チャットに入力しない"))
+expect(AureaHelpGuide.sections[4].body
+    .contains("課金は行われません"))
+expectEqual(AureaServiceEntrances.entries.count, 10)
+expect(AureaServiceEntrances.entries.allSatisfy {
+    $0.url == nil || $0.url!.hasPrefix("https://")
+})
+expect(AureaServiceEntrances.entries
+    .filter { !$0.preparing }.count == 3)
+expectEqual(AureaServiceEntrances.dedicatedPcPlans
+    .map(\.line), [
+        "Linux最小 初期$49／月額$29／10クレジット",
+        "Linux標準 初期$49／月額$49／34クレジット",
+        "Windows標準 初期$99／月額$99／100クレジット",
+    ])
+expect(AureaServiceEntrances.dedicatedPcDetail
+    .contains("準備中"))
+expect(!AureaServiceEntrances.entries
+    .map(\.detail).joined().contains("円"))
+
 finish("AureaChatUxTests")
 

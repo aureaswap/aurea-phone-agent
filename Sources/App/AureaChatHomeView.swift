@@ -90,6 +90,9 @@ struct AureaChatHomeView: View {
     @State private var confirmClearNotices = false
     // Build 74: credits + paid plans sheet (preparing).
     @State private var showCredits = false
+    // Build 77: today / approvals / help / services.
+    @State private var allInOneSection:
+        AureaAllInOneSection? = nil
     @State private var creditBalance:
         AureaCreditsPlan.BalanceState? = nil
     // Build 52: picked attachments wait here for the
@@ -176,6 +179,12 @@ struct AureaChatHomeView: View {
         }
         .sheet(isPresented: $showCredits) {
             creditsSheet
+        }
+        .sheet(item: $allInOneSection) { section in
+            AureaAllInOneView(engine: engine,
+                              initial: section) {
+                allInOneSection = nil
+            }
         }
         .onAppear { consumeSharedInbox() }
         .onOpenURL { url in
@@ -1717,6 +1726,24 @@ struct AureaChatHomeView: View {
                        systemImage: "creditcard") {
                     showCredits = true
                 }
+                Button(AureaTodaySummary.menuLabel,
+                       systemImage: "sun.max") {
+                    allInOneSection = .today
+                }
+                Button(AureaApprovalInbox.menuLabel(
+                    pending: engine.pendingApproval == nil
+                        ? 0 : 1),
+                       systemImage: "checkmark.shield") {
+                    allInOneSection = .approvals
+                }
+                Button(AureaServiceEntrances.menuLabel,
+                       systemImage: "square.grid.2x2") {
+                    allInOneSection = .services
+                }
+                Button(AureaHelpGuide.menuLabel,
+                       systemImage: "questionmark.circle") {
+                    allInOneSection = .help
+                }
             } label: {
                 Image(systemName: "plus")
                     .font(.body.weight(.bold))
@@ -2061,6 +2088,24 @@ struct AureaChatHomeView: View {
                     }
                     Button(AureaConnectEntrance.menuLabel) {
                         showMenu = false; showConnectGuide = true
+                    }
+                    Button(AureaTodaySummary.menuLabel) {
+                        showMenu = false
+                        allInOneSection = .today
+                    }
+                    Button(AureaApprovalInbox.menuLabel(
+                        pending: engine.pendingApproval
+                            == nil ? 0 : 1)) {
+                        showMenu = false
+                        allInOneSection = .approvals
+                    }
+                    Button(AureaServiceEntrances.menuLabel) {
+                        showMenu = false
+                        allInOneSection = .services
+                    }
+                    Button(AureaHelpGuide.menuLabel) {
+                        showMenu = false
+                        allInOneSection = .help
                     }
                 }
             }
