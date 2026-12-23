@@ -80,6 +80,16 @@ struct AureaChatHomeView: View {
     @State private var showAttachmentPreview = false
     @State private var pendingExtraCount = 0
     @State private var showBroadcast = false
+    // Build 64 partner-card form: local state only. The
+    // password never enters chat/history and is cleared
+    // when the card changes or emergency stop engages.
+    @State private var partnerSiteURL = ""
+    @State private var partnerId = ""
+    @State private var partnerPassword = ""
+    @State private var partnerConsent = false
+    @State private var partnerCardKey = ""
+    @State private var placeIsPc = false
+    @Environment(\.openURL) private var openURL
 
     private var active: Bool { session.phase != .idle && session.phase != .ready }
     private var workState: String {
@@ -102,7 +112,11 @@ struct AureaChatHomeView: View {
             if showSearch { searchBar }
             transcript
             emergencyRow
-            if !engine.running { suggestionChips }
+            // Build 64: server clarify/connect choices
+            // replace the local suggestion chips.
+            if !engine.running && engine.latestChoices.isEmpty {
+                suggestionChips
+            }
             if !engine.queuedGoals.isEmpty { queueBar }
             if !engine.offlineQueued.isEmpty { offlineBar }
             if quoteText != nil { quoteBar }
@@ -426,10 +440,36 @@ struct AureaChatHomeView: View {
                     }
                     ForEach(visibleHistory, id: \.offset) {
                         index, entry in
+                        // Build 64: measured worked time
+                        // above the latest assistant bubble.
+                        if !searching, !entry.fromUser,
+                           index == prefs.history.count - 1,
+                           let workedMs = engine.latestWorkedMs,
+                           let worked = AureaWorkedTime.label(
+                               durationMs: workedMs) {
+                            Text(worked)
+                                .font(.caption)
+                                .foregroundStyle(Theme.ink2)
+                                .padding(.leading, 36)
+                                .accessibilityIdentifier(
+                                    "worked-time")
+                        }
                         bubble(entry.text, mine: entry.fromUser,
                                readState: readStates.indices
                                    .contains(index)
                                    ? readStates[index] : nil)
+                    }
+                    // Build 64: connect card + clarify
+                    // choices under the latest assistant
+                    // bubble. The composer stays usable.
+                    if !searching,
+                       prefs.history.last?.fromUser == false {
+                        if let card = engine.latestConnectCard {
+                            connectCardView(card)
+                        }
+                        if !engine.latestChoices.isEmpty {
+                            choiceChips
+                        }
                     }
                     if !shareNotice.isEmpty {
                         bubble(shareNotice, mine: false)
@@ -579,34 +619,59 @@ struct AureaChatHomeView: View {
                             .foregroundStyle(Theme.ink2)
                     }
                     if AureaChatUx.canQuote(text) {
-                        Button(AureaChatPin.label) {
+                        // Build 64: icon+label chips, 44pt
+                        // targets; pinned gets the gold
+                        // fill/frame. Read receipt above
+                        // stays plain text, never a button.
+                        let pinned = AureaChatPin.matches(
+                            entryText: text,
+                            pinned: prefs.pinnedText)
+                        Button {
                             prefs.setPinnedText(
                                 AureaChatPin.toggled(
                                     current: prefs.pinnedText,
                                     tapped: text))
+                        } label: {
+                            Label(
+                                AureaChatPin.chipLabel(
+                                    isPinned: pinned),
+                                systemImage: pinned
+                                    ? "pin.fill" : "pin")
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 10)
+                                .frame(minHeight: CGFloat(
+                                    AureaA11y.minTapTarget))
+                                .background(
+                                    pinned
+                                        ? Aurea.gold.opacity(0.25)
+                                        : Theme.surface,
+                                    in: Capsule())
+                                .overlay(Capsule().strokeBorder(
+                                    pinned ? Aurea.gold
+                                        : Theme.hairline,
+                                    lineWidth: pinned ? 1.2 : 0.5))
                         }
-                        .font(.caption2)
-                        .frame(minHeight: CGFloat(
-                            AureaA11y.minTapTarget))
-                        .contentShape(Rectangle())
+                        .foregroundStyle(pinned ? Aurea.goldDeep
+                                                : Theme.ink2)
                         .accessibilityLabel(AureaA11y.pinLabel(
-                            isPinned: AureaChatPin.matches(
-                                entryText: text,
-                                pinned: prefs.pinnedText)))
-                        .foregroundStyle(
-                            AureaChatPin.matches(
-                                entryText: text,
-                                pinned: prefs.pinnedText)
-                                ? Aurea.goldDeep : Theme.ink2)
-                        Button(AureaChatUx.quoteLabel) {
+                            isPinned: pinned))
+                        Button {
                             quoteText =
                                 AureaChatUx.quotePreview(text)
                             composerFocused = true
+                        } label: {
+                            Label(AureaChatUx.quoteLabel,
+                                  systemImage:
+                                    "arrowshape.turn.up.left")
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 10)
+                                .frame(minHeight: CGFloat(
+                                    AureaA11y.minTapTarget))
+                                .background(Theme.surface,
+                                            in: Capsule())
+                                .overlay(Capsule().strokeBorder(
+                                    Theme.hairline, lineWidth: 0.5))
                         }
-                        .font(.caption2)
-                        .frame(minHeight: CGFloat(
-                            AureaA11y.minTapTarget))
-                        .contentShape(Rectangle())
                         .foregroundStyle(Theme.ink2)
                         .accessibilityLabel("引用して返信")
                     }
@@ -680,6 +745,304 @@ struct AureaChatHomeView: View {
         }
         .padding(.top, 6)
         .accessibilityIdentifier("suggestion-chips")
+    }
+
+    /// Build 64 clarify/connect choices: capsule chips
+    /// under the latest assistant bubble, 44pt targets,
+    /// gold/violet frame. Tapping sends the exact text
+    /// through the normal send path; chips disable while
+    /// sending. Emergency stop hides operation-starting
+    /// choices and keeps conversation ones. The dashed
+    /// 自分で書く chip only focuses the composer.
+    private var choiceChips: some View {
+        let visible = AureaChatChoices.visible(
+            engine.latestChoices,
+            emergencyStopped: safety.emergencyStopped)
+        return LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 150),
+                               spacing: 8)],
+            alignment: .leading, spacing: 8) {
+            ForEach(visible, id: \.self) { choice in
+                Button(choice) { sendGoal(choice) }
+                    .font(.footnote.weight(.semibold))
+                    .multilineTextAlignment(.leading)
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity,
+                           minHeight: CGFloat(
+                               AureaA11y.minTapTarget),
+                           alignment: .leading)
+                    .background(Theme.key, in: Capsule())
+                    .overlay(Capsule().strokeBorder(
+                        LinearGradient(
+                            colors: [Aurea.gold.opacity(0.8),
+                                     Aurea.violet.opacity(0.8)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing),
+                        lineWidth: 1))
+                    .foregroundStyle(Theme.ink)
+                    .disabled(!AureaChatChoices.isEnabled(
+                        sending: engine.running,
+                        emergencyStopped:
+                            safety.emergencyStopped,
+                        choice: choice))
+                    .accessibilityIdentifier("choice-chip")
+            }
+            Button(AureaChatChoices.selfWriteLabel) {
+                composerFocused = true
+            }
+            .font(.footnote.weight(.semibold))
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity,
+                   minHeight: CGFloat(AureaA11y.minTapTarget),
+                   alignment: .leading)
+            .background(Theme.surface, in: Capsule())
+            .overlay(Capsule().strokeBorder(
+                Theme.ink2,
+                style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+            .foregroundStyle(Theme.ink2)
+            .accessibilityIdentifier("choice-self-write")
+        }
+        .padding(.leading, 36)
+        .accessibilityIdentifier("choice-chips")
+    }
+
+    /// Build 64 connect card: mark + name + state pill +
+    /// desc + numbered steps + place. Preparing keeps the
+    /// button disabled (alt link when present); available
+    /// opens action_url. Partner cards add the prefilled
+    /// site URL / ID / secure password / consent form;
+    /// saving is preparing, the password never goes
+    /// through chat and is never stored in plain text.
+    private func connectCardView(_ card: AureaConnectCard)
+        -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Text(card.mark)
+                    .font(.headline)
+                    .frame(width: 44, height: 44)
+                    .background(Theme.key,
+                                in: RoundedRectangle(
+                                    cornerRadius: 12,
+                                    style: .continuous))
+                    .overlay(RoundedRectangle(
+                        cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Aurea.gold.opacity(0.6),
+                                      lineWidth: 1))
+                    .accessibilityHidden(true)
+                Text(card.name)
+                    .font(.headline)
+                    .foregroundStyle(Theme.ink)
+                Spacer(minLength: 0)
+                Text(card.stateLabel)
+                    .font(.caption.weight(.bold))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Theme.surface, in: Capsule())
+                    .overlay(Capsule().strokeBorder(
+                        card.isAvailable ? Aurea.gold
+                            : Theme.hairline,
+                        lineWidth: 1))
+                    .foregroundStyle(card.isAvailable
+                        ? Aurea.goldDeep : Theme.ink2)
+            }
+            if !card.desc.isEmpty {
+                Text(card.desc)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.ink2)
+            }
+            ForEach(Array(card.steps.enumerated()),
+                    id: \.offset) { index, step in
+                HStack(alignment: .top, spacing: 8) {
+                    Text("\(index + 1)")
+                        .font(.caption.weight(.bold))
+                        .frame(width: 20, height: 20)
+                        .background(Aurea.gold.opacity(0.25),
+                                    in: Circle())
+                        .foregroundStyle(Aurea.goldDeep)
+                    Text(step)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.ink)
+                }
+            }
+            if !card.place.isEmpty {
+                Text(card.place)
+                    .font(.caption)
+                    .foregroundStyle(Theme.ink2)
+            }
+            if card.partner {
+                partnerForm(card)
+            }
+            Button(card.actionLabel) {
+                if let url = card.resolvedActionURL {
+                    openURL(url)
+                }
+            }
+            .font(.subheadline.bold())
+            .frame(maxWidth: .infinity,
+                   minHeight: CGFloat(AureaA11y.minTapTarget))
+            .background(card.canOpenAction
+                            ? AnyShapeStyle(LinearGradient(
+                                colors: [Aurea.gold,
+                                         Aurea.violetSoft],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing))
+                            : AnyShapeStyle(Theme.key),
+                        in: Capsule())
+            .foregroundStyle(card.canOpenAction
+                                ? Color.black : Theme.ink2)
+            .disabled(!card.canOpenAction)
+            .accessibilityIdentifier("connect-action")
+            if let altURL = card.resolvedAltURL {
+                Button(card.altLabel) { openURL(altURL) }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: CGFloat(
+                        AureaA11y.minTapTarget))
+                    .foregroundStyle(Aurea.goldDeep)
+                    .accessibilityIdentifier("connect-alt")
+            }
+            connectGuideRow
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface,
+                    in: RoundedRectangle(
+                        cornerRadius: Aurea.radius,
+                        style: .continuous))
+        .overlay(RoundedRectangle(
+            cornerRadius: Aurea.radius, style: .continuous)
+            .strokeBorder(LinearGradient(
+                colors: [Aurea.gold.opacity(0.7),
+                         Aurea.violet.opacity(0.7)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing),
+                lineWidth: 1))
+        .padding(.leading, 36)
+        .accessibilityIdentifier("connect-card")
+        .onAppear { syncPartnerForm(card) }
+        .onChange(of: card.service + card.siteURL) { _, _ in
+            syncPartnerForm(card)
+        }
+        .onChange(of: safety.emergencyStopped) { _, stopped in
+            if stopped { partnerPassword = "" }
+        }
+    }
+
+    /// Prefill the partner site URL once per card and
+    /// clear any typed secret when the card changes.
+    private func syncPartnerForm(_ card: AureaConnectCard) {
+        let key = card.service + "|" + card.siteURL
+        guard partnerCardKey != key else { return }
+        partnerCardKey = key
+        partnerSiteURL = card.siteURL
+        partnerId = ""
+        partnerPassword = ""
+        partnerConsent = false
+    }
+
+    private func partnerForm(_ card: AureaConnectCard)
+        -> some View {
+        let canEnter = AureaPartnerCardForm.canEnter(
+            emergencyStopped: safety.emergencyStopped)
+        return VStack(alignment: .leading, spacing: 8) {
+            TextField(AureaPartnerCardForm.siteLabel,
+                      text: $partnerSiteURL)
+                .textFieldStyle(.roundedBorder)
+                .keyboardType(.URL)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .disabled(!canEnter)
+                .accessibilityIdentifier("partner-site")
+            TextField(AureaPartnerCardForm.idLabel,
+                      text: $partnerId)
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .disabled(!canEnter)
+                .accessibilityIdentifier("partner-id")
+            SecureField(AureaPartnerCardForm.passwordLabel,
+                        text: $partnerPassword)
+                .textFieldStyle(.roundedBorder)
+                .disabled(!canEnter)
+                .accessibilityIdentifier("partner-password")
+            Toggle(AureaPartnerCardForm.consentLabel,
+                   isOn: $partnerConsent)
+                .font(.footnote)
+                .disabled(!canEnter)
+                .accessibilityIdentifier("partner-consent")
+            Text(safety.emergencyStopped
+                    ? AureaPartnerCardForm.emergencyNote
+                    : AureaPartnerCardForm.savePreparingNote)
+                .font(.caption)
+                .foregroundStyle(Theme.ink2)
+            // Saving is preparing: always disabled here.
+            Button("記憶する（準備中）") {}
+                .font(.footnote.weight(.semibold))
+                .frame(minHeight: CGFloat(
+                    AureaA11y.minTapTarget))
+                .disabled(!AureaPartnerCardForm.canSave(
+                    siteURL: partnerSiteURL, id: partnerId,
+                    password: partnerPassword,
+                    consent: partnerConsent,
+                    emergencyStopped:
+                        safety.emergencyStopped))
+                .accessibilityIdentifier("partner-save")
+        }
+    }
+
+    /// Guide row + place switcher, same wording as Web.
+    private var connectGuideRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button(AureaConnectGuide.guideLabel) {
+                if let url = URL(
+                    string: AureaConnectGuide.workspaceURL) {
+                    openURL(url)
+                }
+            }
+            .font(.footnote.weight(.semibold))
+            .frame(minHeight: CGFloat(AureaA11y.minTapTarget))
+            .foregroundStyle(Aurea.goldDeep)
+            .accessibilityIdentifier("connect-guide")
+            HStack(spacing: 8) {
+                Button(AureaConnectGuide.serverLabel) {
+                    placeIsPc = false
+                }
+                .font(.caption.weight(.bold))
+                .padding(.horizontal, 12)
+                .frame(minHeight: CGFloat(
+                    AureaA11y.minTapTarget))
+                .background(!placeIsPc
+                                ? Aurea.gold.opacity(0.25)
+                                : Theme.surface,
+                            in: Capsule())
+                .overlay(Capsule().strokeBorder(
+                    !placeIsPc ? Aurea.gold : Theme.hairline,
+                    lineWidth: 1))
+                .foregroundStyle(Theme.ink)
+                Button(AureaConnectGuide.pcLabel) {
+                    placeIsPc = true
+                }
+                .font(.caption.weight(.bold))
+                .padding(.horizontal, 12)
+                .frame(minHeight: CGFloat(
+                    AureaA11y.minTapTarget))
+                .background(placeIsPc
+                                ? Aurea.gold.opacity(0.25)
+                                : Theme.surface,
+                            in: Capsule())
+                .overlay(Capsule().strokeBorder(
+                    placeIsPc ? Aurea.gold : Theme.hairline,
+                    lineWidth: 1))
+                .foregroundStyle(Theme.ink)
+            }
+            if placeIsPc {
+                Text(AureaConnectGuide.pcNote)
+                    .font(.caption)
+                    .foregroundStyle(Theme.ink2)
+            }
+            Text(AureaConnectGuide.noticeNote)
+                .font(.caption)
+                .foregroundStyle(Theme.ink2)
+        }
     }
 
     /// Build 37: queued sends, in order, each cancellable.

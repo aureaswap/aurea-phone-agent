@@ -161,7 +161,10 @@ struct AureaServerClient {
     /// emergency stop or screen sharing. Signed-in runs use the
     /// same /api/ai/chat as the web chat; otherwise the guest chat
     /// answers. Returns nil only when neither could answer.
-    func chat(_ text: String, context: String) async -> String? {
+    /// Build 64: the reply also carries clarify `choices` and
+    /// the connect card when the server sends them.
+    func chat(_ text: String, context: String) async
+        -> AureaChatCardReply? {
         let q = String(AureaSecretRedactor.redact(text).prefix(500))
         if AureaKeychain.signedIn {
             let body: [String: Any] = [
@@ -170,7 +173,9 @@ struct AureaServerClient {
             ]
             let reply = await postAbsolute(
                 "https://aureaswap.com/api/ai/chat", body)
-            if let t = reply["text"] as? String, !t.isEmpty { return t }
+            if let parsed = AureaChatCardReply.parse(reply) {
+                return parsed
+            }
         }
         let body: [String: Any] = [
             "q": q, "lang": "ja",
@@ -178,11 +183,7 @@ struct AureaServerClient {
         ]
         let reply = await postAbsolute(
             "https://aureaswap.com/api/guest-chat", body)
-        if let t = reply["text"] as? String, !t.isEmpty { return t }
-        if let hits = reply["hits"] as? [[String: Any]],
-           let answer = hits.first?["answer"] as? String,
-           !answer.isEmpty { return answer }
-        return nil
+        return AureaChatCardReply.parse(reply)
     }
 
     func result(sessionId: String, steps: Int) async {

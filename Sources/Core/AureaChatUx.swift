@@ -98,6 +98,10 @@ enum AureaChatUx {
 /// same message again unpins. Persisted on-device only.
 enum AureaChatPin {
     static let label = "ピン留め"
+    /// Build 64 chip label: pinned state reads ピン留め中.
+    static func chipLabel(isPinned: Bool) -> String {
+        isPinned ? "ピン留め中" : label
+    }
     static func pinnedText(_ text: String) -> String {
         String(AureaSecretRedactor.redact(text)
             .replacingOccurrences(of: "\n", with: " ")

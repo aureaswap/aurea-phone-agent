@@ -166,6 +166,12 @@ expect(!AureaChatPin.pinnedText("api_key=abcd1234secret")
 expectEqual(AureaChatPin.toggled(current: "大事", tapped: "  "),
             "大事")
 expectEqual(AureaChatPin.label, "ピン留め")
+// Build 64 pin chip labels; long-press stays emoji-only.
+expectEqual(AureaChatPin.chipLabel(isPinned: false), "ピン留め")
+expectEqual(AureaChatPin.chipLabel(isPinned: true), "ピン留め中")
+expect(AureaChatUx.longPressMenuItems.allSatisfy {
+    !$0.contains("リアクション")
+})
 
 // Build 41 search: match, case, blank, secret mask, count
 let searchEntries = [

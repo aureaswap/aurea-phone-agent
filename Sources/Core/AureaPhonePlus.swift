@@ -1,7 +1,8 @@
 // AUREA Dive build 24 phone-plus layer (build 23 parity + fixes) (added 2026-12-20, Apache-2.0
 // fork modification). Pure logic ported from the Android v26 spec:
-// voice persona choice (yamato default / mio, same ids as the web
-// chat), hands-free conversation-loop decisions, chat-history
+// voice choice (build 64: natural default / bright / calm, plus
+// own-voice preparing; legacy saved ids migrate), hands-free
+// conversation-loop decisions, chat-history
 // persistence codec, approval-sheet countdown wording and
 // screen-share recovery detection. No UI or device frameworks here,
 // so Scripts/test.sh can unit-test it on macOS.
@@ -17,41 +18,99 @@
 import Combine
 import Foundation
 
+/// Build 64 voice choices. Internal ids (natural / bright /
+/// calm / own) never appear on screen; the labels below are
+/// the only user-facing names. Legacy saved values migrate:
+/// yamato -> natural, mio -> bright. Own voice is preparing
+/// and cannot be selected yet.
 enum AureaVoicePersona: String, CaseIterable {
-    case yamato
-    case mio
+    case natural
+    case bright
+    case calm
+    case own
 
-    /// Unknown/blank values fall back to the default (yamato).
+    /// Unknown/blank/own values fall back to the default.
     static func normalize(_ raw: String?) -> AureaVoicePersona {
-        guard let raw else { return .yamato }
-        return AureaVoicePersona(
-            rawValue: raw.trimmingCharacters(in: .whitespaces)
-                .lowercased()) ?? .yamato
+        guard let raw else { return .natural }
+        switch raw.trimmingCharacters(in: .whitespaces)
+            .lowercased() {
+        case "yamato", "natural": return .natural
+        case "mio", "bright": return .bright
+        case "calm": return .calm
+        default: return .natural
+        }
     }
 
-    var label: String { rawValue }
+    var isSelectable: Bool { self != .own }
+    static var selectable: [AureaVoicePersona] {
+        allCases.filter(\.isSelectable)
+    }
 
-    var next: AureaVoicePersona { self == .yamato ? .mio : .yamato }
+    /// Short display name (no internal id, no state suffix).
+    var label: String {
+        switch self {
+        case .natural: return "自然で人間らしい声"
+        case .bright: return "明るい声"
+        case .calm: return "落ち着いた声"
+        case .own: return "自分の声"
+        }
+    }
 
-    // On-device TTS has no persona voices; a small pitch/rate offset
-    // keeps the two choices audibly distinct until server audio is
-    // ready. Server requests carry the persona id itself.
-    var pitchMultiplier: Float { self == .mio ? 1.12 : 0.94 }
-    var rateMultiplier: Float { self == .mio ? 1.02 : 0.98 }
+    /// Full display name with the state suffix.
+    var detail: String {
+        switch self {
+        case .natural: return "自然で人間らしい声（既定）"
+        case .own: return "自分の声（準備中）"
+        case .bright, .calm: return label
+        }
+    }
 
-    /// Build 55: yamato is the default; the spoken brand
-    /// reading is always オーリア for both voices.
-    static let defaultPersona = AureaVoicePersona.yamato
+    var next: AureaVoicePersona {
+        switch self {
+        case .natural: return .bright
+        case .bright: return .calm
+        case .calm, .own: return .natural
+        }
+    }
+
+    /// Server/device voice profile (2026-12-23 spec). The
+    /// on-device TTS fallback uses the same numbers: rate
+    /// near normal speed, pitch never pushed up.
+    struct Profile: Equatable {
+        let speed: Double
+        let pitchShift: Double
+        let pitchRange: Double
+        let sentenceGapMs: Int
+        let peakLimit: Double
+    }
+    var profile: Profile {
+        switch self {
+        case .natural, .own:
+            return Profile(speed: 1.04, pitchShift: -0.06,
+                           pitchRange: 0.92, sentenceGapMs: 190,
+                           peakLimit: 0.92)
+        case .bright:
+            return Profile(speed: 1.03, pitchShift: -0.08,
+                           pitchRange: 0.92, sentenceGapMs: 175,
+                           peakLimit: 0.92)
+        case .calm:
+            return Profile(speed: 0.99, pitchShift: -0.12,
+                           pitchRange: 0.86, sentenceGapMs: 240,
+                           peakLimit: 0.92)
+        }
+    }
+    var pitchMultiplier: Float { Float(1 + profile.pitchShift) }
+    var rateMultiplier: Float { Float(profile.speed) }
+
+    static let defaultPersona = AureaVoicePersona.natural
     static let spokenName = "オーリア"
     var isDefault: Bool { self == Self.defaultPersona }
-    var detail: String {
-        self == .yamato
-            ? "yamato（既定・落ち着いた声）"
-            : "mio（明るい声）"
-    }
-    var selectedMessage: String {
-        "声を\(label)にしました。\(Self.spokenName)です。"
-    }
+
+    /// Short preview spoken when a voice is selected. The
+    /// brand reading is always オーリア.
+    static let previewText =
+        "こんにちは。オーリアです。今日は、どんなことをしましょうか。"
+    var selectedMessage: String { Self.previewText }
 }
 
 enum AureaConversationLoop {
@@ -264,9 +323,11 @@ enum AureaScreenShareRecovery {
     }
 }
 
-/// Persisted phone-plus preferences (voice persona, conversation
-/// mode, chat history). Defaults mirror Android v26: yamato,
+/// Persisted phone-plus preferences (voice, conversation
+/// mode, chat history). Defaults: natural voice,
 /// conversation mode OFF (explicit opt-in), empty history.
+/// Build 64: a legacy saved voice id is migrated in place
+/// (yamato -> natural, mio -> bright) on first load.
 final class AureaPhonePreferences: ObservableObject {
     static let shared = AureaPhonePreferences()
 
@@ -284,8 +345,12 @@ final class AureaPhonePreferences: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        voicePersona = AureaVoicePersona.normalize(
-            defaults.string(forKey: Self.personaKey))
+        let savedVoice = defaults.string(forKey: Self.personaKey)
+        voicePersona = AureaVoicePersona.normalize(savedVoice)
+        if savedVoice != voicePersona.rawValue {
+            defaults.set(voicePersona.rawValue,
+                         forKey: Self.personaKey)
+        }
         conversationMode = defaults.object(
             forKey: Self.conversationKey) as? Bool == true
         history = AureaChatHistory.decode(
@@ -300,6 +365,8 @@ final class AureaPhonePreferences: ObservableObject {
     }
 
     func setVoicePersona(_ persona: AureaVoicePersona) {
+        // Own voice is preparing: never selectable yet.
+        guard persona.isSelectable else { return }
         voicePersona = persona
         defaults.set(persona.rawValue, forKey: Self.personaKey)
     }

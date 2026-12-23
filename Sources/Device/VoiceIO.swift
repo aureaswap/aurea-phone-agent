@@ -221,12 +221,13 @@ final class ReplySpeaker: NSObject, AVSpeechSynthesizerDelegate {
             .replacingOccurrences(of: "アウレア", with: "オーリア")
         let utterance = AVSpeechUtterance(string: spoken)
         utterance.voice = Self.voice
-        // A little brisker and brighter than the default (0.5 / 1.0): crisp rather than calm.
-        // Build 23: yamato/mio persona offset (Android v26 parity) on top.
+        // Build 64 voice profile on the device TTS fallback:
+        // rate near normal speed (0.5 = normal), pitch never
+        // pushed up, volume capped at the profile peak limit.
         let persona = AureaPhonePreferences.shared.voicePersona
-        utterance.rate = min(1.0, max(0.0, 0.53 * persona.rateMultiplier))
-        utterance.pitchMultiplier = min(2.0, max(0.5, 1.05 * persona.pitchMultiplier))
-        utterance.volume = 1.0
+        utterance.rate = min(1.0, max(0.0, 0.5 * persona.rateMultiplier))
+        utterance.pitchMultiplier = min(2.0, max(0.5, persona.pitchMultiplier))
+        utterance.volume = Float(persona.profile.peakLimit)
         pending.insert(ObjectIdentifier(utterance))
         synthesizer.speak(utterance)
     }

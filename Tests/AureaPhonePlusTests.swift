@@ -8,16 +8,48 @@ typealias Persona = AureaVoicePersona
 typealias Loop = AureaConversationLoop
 typealias History = AureaChatHistory
 
-// Voice persona: yamato default, mio selectable, unknown falls back.
-expectEqual(Persona.normalize(nil), .yamato)
-expectEqual(Persona.normalize(""), .yamato)
-expectEqual(Persona.normalize("unknown"), .yamato)
-expectEqual(Persona.normalize(" MIO "), .mio)
-expectEqual(Persona.yamato.next, .mio)
-expectEqual(Persona.mio.next, .yamato)
-expect(Persona.mio.pitchMultiplier > Persona.yamato.pitchMultiplier)
-expect(Persona.yamato.selectedMessage.contains("オーリア"))
-expect(!Persona.yamato.selectedMessage.contains("あうれあ"))
+// Build 64 voice: natural default, bright/calm selectable,
+// own preparing; legacy yamato/mio migrate; unknown falls back.
+expectEqual(Persona.normalize(nil), .natural)
+expectEqual(Persona.normalize(""), .natural)
+expectEqual(Persona.normalize("unknown"), .natural)
+expectEqual(Persona.normalize("yamato"), .natural)
+expectEqual(Persona.normalize(" MIO "), .bright)
+expectEqual(Persona.normalize("calm"), .calm)
+expectEqual(Persona.normalize("own"), .natural)
+expectEqual(Persona.natural.next, .bright)
+expectEqual(Persona.bright.next, .calm)
+expectEqual(Persona.calm.next, .natural)
+expectEqual(Persona.allCases.map(\.detail),
+            ["自然で人間らしい声（既定）", "明るい声",
+             "落ち着いた声", "自分の声（準備中）"])
+expect(!Persona.own.isSelectable)
+expectEqual(Persona.selectable, [.natural, .bright, .calm])
+for persona in Persona.allCases {
+    expect(!persona.detail.contains("yamato"))
+    expect(!persona.detail.contains("mio"))
+    expectEqual(persona.selectedMessage,
+        "こんにちは。オーリアです。今日は、どんなことをしましょうか。")
+    expect(!persona.selectedMessage.contains("あうれあ"))
+}
+// Profile numbers from the 2026-12-23 spec.
+expectEqual(Persona.natural.profile.speed, 1.04)
+expectEqual(Persona.natural.profile.pitchShift, -0.06)
+expectEqual(Persona.natural.profile.pitchRange, 0.92)
+expectEqual(Persona.natural.profile.sentenceGapMs, 190)
+expectEqual(Persona.bright.profile.speed, 1.03)
+expectEqual(Persona.bright.profile.pitchShift, -0.08)
+expectEqual(Persona.bright.profile.sentenceGapMs, 175)
+expectEqual(Persona.calm.profile.speed, 0.99)
+expectEqual(Persona.calm.profile.pitchShift, -0.12)
+expectEqual(Persona.calm.profile.pitchRange, 0.86)
+expectEqual(Persona.calm.profile.sentenceGapMs, 240)
+for persona in Persona.selectable {
+    expectEqual(persona.profile.peakLimit, 0.92)
+    expect(persona.pitchMultiplier <= 1.0)
+    expect(persona.rateMultiplier > 0.9
+           && persona.rateMultiplier < 1.1)
+}
 
 // Conversation loop: never after emergency stop / while running /
 // past the turn cap; approval rejection may re-listen.
@@ -96,14 +128,16 @@ expect(!AureaScreenShareRecovery.needsReconsentNotice(
 let suite = "aurea-phone-plus-tests-\(UUID().uuidString)"
 let defaults = UserDefaults(suiteName: suite)!
 let prefs = AureaPhonePreferences(defaults: defaults)
-expectEqual(prefs.voicePersona, .yamato)
+expectEqual(prefs.voicePersona, .natural)
 expect(!prefs.conversationMode)
 expectEqual(prefs.history, [])
 prefs.cycleVoicePersona()
+prefs.setVoicePersona(.own)
+expectEqual(prefs.voicePersona, .bright)
 prefs.setConversationMode(true)
 prefs.appendHistory(fromUser: true, text: "Bearer abcdefgh12345678 を送って")
 let reloaded = AureaPhonePreferences(defaults: defaults)
-expectEqual(reloaded.voicePersona, .mio)
+expectEqual(reloaded.voicePersona, .bright)
 expect(reloaded.conversationMode)
 expectEqual(reloaded.history.count, 1)
 expect(!(reloaded.history.first?.text.contains("abcdefgh12345678") ?? true),
@@ -111,6 +145,20 @@ expect(!(reloaded.history.first?.text.contains("abcdefgh12345678") ?? true),
 reloaded.clearHistory()
 expectEqual(AureaPhonePreferences(defaults: defaults).history, [])
 defaults.removePersistentDomain(forName: suite)
+
+// Build 64 migration: legacy saved ids are rewritten in
+// place on load (yamato -> natural, mio -> bright).
+for (legacy, migrated) in [("yamato", Persona.natural),
+                           ("mio", Persona.bright)] {
+    let migSuite = "aurea-voice-mig-\(UUID().uuidString)"
+    let migDefaults = UserDefaults(suiteName: migSuite)!
+    migDefaults.set(legacy, forKey: "aurea.voicePersona")
+    let migPrefs = AureaPhonePreferences(defaults: migDefaults)
+    expectEqual(migPrefs.voicePersona, migrated)
+    expectEqual(migDefaults.string(forKey: "aurea.voicePersona"),
+                migrated.rawValue)
+    migDefaults.removePersistentDomain(forName: migSuite)
+}
 
 // Build 24 approval binding: parse, freshness, payload shape.
 let binding = AureaApprovalBinding.parse(
@@ -155,14 +203,19 @@ expectEqual(History.normalizedForDedupe("やあ 。"), "やあ")
 expectEqual(History.append(asked, replyEntry).count, 3)
 expectEqual(userTwice.count, 2)
 
-// Build 55 voice picker copy (yamato default, オーリア fixed)
-expectEqual(AureaVoicePersona.defaultPersona, .yamato)
-expect(AureaVoicePersona.yamato.isDefault)
-expect(!AureaVoicePersona.mio.isDefault)
-expect(AureaVoicePersona.yamato.detail.contains("既定"))
-expect(AureaVoicePersona.mio.selectedMessage.contains("オーリア"))
-expect(!AureaVoicePersona.mio.selectedMessage.contains("あうれあ"))
-expectEqual(AureaVoicePersona.normalize(nil), .yamato)
-expectEqual(AureaVoicePersona.normalize(" MIO "), .mio)
+// Build 64 voice copy (natural default, オーリア fixed,
+// internal ids never in display names)
+expectEqual(AureaVoicePersona.defaultPersona, .natural)
+expect(AureaVoicePersona.natural.isDefault)
+expect(!AureaVoicePersona.bright.isDefault)
+expectEqual(AureaVoicePersona.natural.detail,
+            "自然で人間らしい声（既定）")
+expectEqual(AureaVoicePersona.own.detail, "自分の声（準備中）")
+expect(AureaVoicePersona.bright.selectedMessage
+    .contains("オーリア"))
+expect(!AureaVoicePersona.bright.selectedMessage
+    .contains("あうれあ"))
+expectEqual(AureaVoicePersona.normalize(nil), .natural)
+expectEqual(AureaVoicePersona.normalize(" MIO "), .bright)
 
 finish("AureaPhonePlusTests")

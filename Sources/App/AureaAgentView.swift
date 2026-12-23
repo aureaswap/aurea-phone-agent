@@ -78,19 +78,33 @@ struct AureaAgentView: View {
             }
 
             Section {
-                Picker("声", selection: Binding(
-                    get: { prefs.voicePersona },
-                    set: { persona in
+                // Build 64: display names only (no internal
+                // ids); own voice is preparing and disabled.
+                // Selecting a voice plays the short preview.
+                ForEach(AureaVoicePersona.allCases,
+                        id: \.self) { persona in
+                    Button {
                         prefs.setVoicePersona(persona)
                         speaker.say(persona.selectedMessage)
-                    })) {
-                    ForEach(AureaVoicePersona.allCases,
-                            id: \.self) { persona in
-                        Text(persona.detail).tag(persona)
+                    } label: {
+                        HStack {
+                            Text(persona.detail)
+                                .foregroundStyle(
+                                    persona.isSelectable
+                                        ? Theme.ink : Theme.ink2)
+                            Spacer()
+                            if prefs.voicePersona == persona {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(Aurea.goldDeep)
+                            }
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
+                    .disabled(!persona.isSelectable)
+                    .accessibilityIdentifier(
+                        "voice-\(persona.rawValue)")
                 }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("voice-picker")
                 Button("声を試す（\(prefs.voicePersona.label)）") {
                     speaker.say(prefs.voicePersona.selectedMessage)
                 }
@@ -109,7 +123,7 @@ struct AureaAgentView: View {
                     count: prefs.history.count))
                 .accessibilityIdentifier("history-clear")
             } header: {
-                Text("声と会話（既定: yamato・連続OFF）")
+                Text("声と会話（既定: 自然で人間らしい声・連続OFF）")
             } footer: {
                 Text("会話履歴はこのiPhoneの中だけに保存され、秘密情報らしき文字は伏せてから保存します。連続で聞くは緊急停止・承認待ち・実行中には再開しません。")
             }

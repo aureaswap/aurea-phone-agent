@@ -133,3 +133,30 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
 <!-- build62 retrigger -->
 
 <!-- build62 retrigger 2 -->
+
+## Build 64 (2026-12-23, preparing)
+- Voice display names only: 自然で人間らしい声（既定） /
+  明るい声 / 落ち着いた声 / 自分の声（準備中、disabled).
+  Internal ids never on screen; legacy saved values migrate
+  (yamato -> natural, mio -> bright) and are rewritten.
+  Profiles per 2026-12-23 spec; device TTS fallback uses
+  near-normal rate, pitch never pushed up, peak cap 0.92.
+  Selecting a voice speaks the short preview (オーリア).
+- Pin/quote are icon+label chips (44pt, pinned gold
+  fill/frame, ピン留め中); read receipt stays plain text;
+  long-press menu stays emoji-only.
+- Server clarify choices render as chips under the latest
+  assistant bubble (tap sends via the normal path, dashed
+  自分で書く focuses the composer, disabled while sending,
+  operation choices hidden during emergency stop).
+- Connect cards: measured 作業時間 N秒 above the bubble,
+  card under it (mark/name/state pill/desc/steps/place),
+  preparing button disabled with alt link, available opens
+  action_url (same-site/https AUREA domains only). Partner
+  card: prefilled site URL + ID + secure password +
+  consent (default OFF, no plain text, password never in
+  chat, no entry during emergency stop, save preparing).
+  Guide row 返事待ち・実行中・完了 and place switcher
+  サーバー / PC連携（準備中）.
+- Version 64 (app, keyboard, widget, broadcast).
+  Preparing state kept, no announcement, no uninstall.

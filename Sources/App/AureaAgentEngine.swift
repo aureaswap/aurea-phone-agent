@@ -40,6 +40,13 @@ final class AureaAgentEngine: ObservableObject {
     @Published private(set) var offlineQueued: [String] = []
     /// Build 58: on-device perf log (labels + ms only).
     @Published private(set) var perfLog: [String] = []
+    /// Build 64: clarify choices / connect card / measured
+    /// worked time for the latest assistant reply. Cleared
+    /// when a new send starts; never persisted.
+    @Published private(set) var latestChoices: [String] = []
+    @Published private(set) var latestConnectCard:
+        AureaConnectCard?
+    @Published private(set) var latestWorkedMs: Int?
     private var lastSession: PilotSession?
     @Published private(set) var log: [String] = []
     @Published private(set) var status = "指示待ち"
@@ -83,11 +90,15 @@ final class AureaAgentEngine: ObservableObject {
         running = true
         chatTyping = true; refreshTyping()
         status = "考え中"
+        latestChoices = []
+        latestConnectCard = nil
+        latestWorkedMs = nil
         replyGeneration += 1
         let generation = replyGeneration
         let startedAt = Date()
         task = Task {
             let reply: String
+            var cardReply: AureaChatCardReply?
             if let local = AureaChatReply.localReply(trimmed) {
                 reply = local
             } else {
@@ -96,7 +107,8 @@ final class AureaAgentEngine: ObservableObject {
                     .map(\.text).joined(separator: "\n")
                 if let answer = await client.chat(
                     trimmed, context: context) {
-                    reply = answer
+                    cardReply = answer
+                    reply = answer.text
                 } else {
                     // Build 51: queue for manual resend.
                     offlineQueued = AureaOfflineQueue.enqueue(
@@ -108,6 +120,14 @@ final class AureaAgentEngine: ObservableObject {
                 generation: generation,
                 currentGeneration: replyGeneration,
                 cancelled: Task.isCancelled) {
+                // Build 64: choices/card ride with this
+                // reply only; worked time is the measured
+                // send-to-response duration on this device.
+                latestChoices = cardReply?.choices ?? []
+                latestConnectCard = cardReply?.connectCard
+                latestWorkedMs = cardReply == nil ? nil
+                    : Int(Date().timeIntervalSince(startedAt)
+                        * 1000)
                 AureaPhonePreferences.shared.appendHistory(
                     fromUser: false, text: reply)
                 perfLog = AureaPerfLog.append(
@@ -151,7 +171,7 @@ final class AureaAgentEngine: ObservableObject {
             let history = AureaPhonePreferences.shared.history
             let context = history.suffix(4)
                 .map(\.text).joined(separator: "\n")
-            let answer = await client.chat(question, context: context)
+            let answer = await client.chat(question, context: context)?.text
                 ?? "サーバーへつながらないため「\(name)」の要点は答えられませんでした。上の先頭部分は端末で読めています。"
             guard !Task.isCancelled else {
                 attachmentTyping = false; refreshTyping()
@@ -192,6 +212,9 @@ final class AureaAgentEngine: ObservableObject {
             chat(trimmed)
             return
         }
+        latestChoices = []
+        latestConnectCard = nil
+        latestWorkedMs = nil
         if AureaSafety.shared.emergencyStopped {
             append("緊急停止中なので操作は実行しません。会話はそのままできます。解除は画面の緑の「緊急停止を解除する」ボタンからです。")
             return
