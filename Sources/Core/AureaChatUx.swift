@@ -554,18 +554,56 @@ enum AureaChatStyle {
 /// a failed resend re-queues it once (same dedupe).
 enum AureaOfflineQueue {
     static let maxQueued = 5
+    static let maxLength = 1000
+    static let storageKey = "aurea.offlineQueue"
     static let resendLabel = "再送する"
     static let discardLabel = "破棄"
+    /// Build 72: waiting chats survive an app restart
+    /// (on this iPhone only, secret-redacted before
+    /// storage) and are still resent only by hand --
+    /// never automatically when the network returns.
+    static let notice =
+        "アプリを閉じてもこのiPhoneに残ります。"
+        + "再送は「再送する」を押したときだけです（準備中）。"
     static func label(count: Int) -> String {
         "オフラインです。つながったら再送できます（待ち\(count)件）"
     }
+    static func normalized(_ item: String) -> String {
+        let flat = AureaSecretRedactor.redact(item)
+            .trimmingCharacters(
+                in: .whitespacesAndNewlines)
+        return String(flat.prefix(maxLength))
+    }
+    static func previewLine(_ item: String) -> String {
+        let flat = normalized(item)
+            .replacingOccurrences(of: "\n", with: " ")
+        return "・" + String(flat.prefix(60))
+    }
     static func enqueue(_ queue: [String],
                         _ item: String) -> [String] {
-        let trimmed = item.trimmingCharacters(
-            in: .whitespacesAndNewlines)
+        let trimmed = normalized(item)
         guard !trimmed.isEmpty, queue.count < maxQueued,
               !queue.contains(trimmed) else { return queue }
         return queue + [trimmed]
+    }
+    static func encode(_ queue: [String]) -> String {
+        let clean = queue.map(normalized)
+            .filter { !$0.isEmpty }
+        guard let data = try? JSONSerialization.data(
+            withJSONObject: Array(clean.prefix(maxQueued))),
+              let text = String(data: data,
+                                encoding: .utf8)
+        else { return "[]" }
+        return text
+    }
+    static func decode(_ text: String?) -> [String] {
+        guard let text, let data = text.data(using: .utf8),
+              let raw = try? JSONSerialization.jsonObject(
+                with: data) as? [String]
+        else { return [] }
+        var out: [String] = []
+        for item in raw { out = enqueue(out, item) }
+        return out
     }
     static func dequeue(_ queue: [String])
         -> (next: String?, rest: [String]) {

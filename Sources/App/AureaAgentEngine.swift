@@ -37,7 +37,22 @@ final class AureaAgentEngine: ObservableObject {
     @Published private(set) var queuedGoals: [String] = []
     /// Build 51: chats the server could not answer, waiting
     /// for a manual resend (deduped, never auto-resent).
-    @Published private(set) var offlineQueued: [String] = []
+    /// Build 72: restored from this iPhone's storage on
+    /// launch and persisted on every change, so closing
+    /// the app no longer loses them.
+    @Published private(set) var offlineQueued: [String]
+
+    init() {
+        offlineQueued = AureaOfflineQueue.decode(
+            UserDefaults.standard.string(
+                forKey: AureaOfflineQueue.storageKey))
+    }
+
+    private func persistOffline() {
+        UserDefaults.standard.set(
+            AureaOfflineQueue.encode(offlineQueued),
+            forKey: AureaOfflineQueue.storageKey)
+    }
     /// Build 58: on-device perf log (labels + ms only).
     @Published private(set) var perfLog: [String] = []
     /// Build 64: clarify choices / connect card / measured
@@ -113,6 +128,7 @@ final class AureaAgentEngine: ObservableObject {
                     // Build 51: queue for manual resend.
                     offlineQueued = AureaOfflineQueue.enqueue(
                         offlineQueued, trimmed)
+                    persistOffline()
                     reply = AureaChatReply.offlineReply(trimmed)
                 }
             }
@@ -248,11 +264,15 @@ final class AureaAgentEngine: ObservableObject {
         let (next, rest) = AureaOfflineQueue.dequeue(
             offlineQueued)
         offlineQueued = rest
+        persistOffline()
         guard let next else { return }
         chat(next)
     }
 
-    func discardOffline() { offlineQueued = [] }
+    func discardOffline() {
+        offlineQueued = []
+        persistOffline()
+    }
 
     func cancelQueued(at index: Int) {
         guard queuedGoals.indices.contains(index) else { return }

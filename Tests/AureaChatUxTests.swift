@@ -696,5 +696,29 @@ expect(!AureaAttachmentAsk.serverQuestion(
     base: "本文", ask: "自由文", isImage: false)
     .contains("自由文"))
 
+// Build 72 offline queue persistence + preview.
+expect(AureaOfflineQueue.notice.contains("閉じても"))
+expect(AureaOfflineQueue.notice.contains("準備中"))
+expectEqual(AureaOfflineQueue.decode(
+    AureaOfflineQueue.encode(["一つ目", "二つ目"])),
+    ["一つ目", "二つ目"])
+expectEqual(AureaOfflineQueue.decode("not json"), [])
+expectEqual(AureaOfflineQueue.decode(nil), [])
+expectEqual(AureaOfflineQueue.decode(
+    AureaOfflineQueue.encode(
+        ["a", "a", "b", "c", "d", "e", "f"])).count, 5)
+expectEqual(AureaOfflineQueue.previewLine(" 明日の天気は？ "),
+            "・明日の天気は？")
+expect(!AureaOfflineQueue.previewLine(
+    "password: hunter2secret").contains("hunter2secret"))
+expect(!AureaOfflineQueue.encode(
+    ["api_key=sk-secretvalue123"])
+    .contains("sk-secretvalue123"))
+expectEqual(AureaOfflineQueue.enqueue(
+    [], String(repeating: "あ", count: 1500)).first?.count,
+    1000)
+expectEqual(AureaOfflineQueue.storageKey,
+            "aurea.offlineQueue")
+
 finish("AureaChatUxTests")
 

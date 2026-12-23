@@ -1439,7 +1439,11 @@ struct AureaChatHomeView: View {
     }
 
     /// Build 51: offline display + manual resend queue.
+    /// Build 72: shows what is waiting (redacted preview)
+    /// and that it survives closing the app; resend is
+    /// still manual only.
     private var offlineBar: some View {
+        VStack(alignment: .leading, spacing: 4) {
         HStack(spacing: 8) {
             Image(systemName: "wifi.slash")
                 .font(.caption).foregroundStyle(Aurea.warn)
@@ -1462,6 +1466,16 @@ struct AureaChatHomeView: View {
             .frame(minHeight: CGFloat(AureaA11y.minTapTarget))
             .foregroundStyle(Theme.ink2)
             .accessibilityIdentifier("offline-discard")
+        }
+        ForEach(engine.offlineQueued, id: \.self) { item in
+            Text(AureaOfflineQueue.previewLine(item))
+                .font(.caption).foregroundStyle(Theme.ink2)
+                .lineLimit(1)
+        }
+        Text(AureaOfflineQueue.notice)
+            .font(.caption2).foregroundStyle(Theme.ink2)
+            .lineLimit(2)
+            .accessibilityIdentifier("offline-notice")
         }
         .padding(.horizontal, 14).padding(.vertical, 7)
         .background(Theme.surface,
