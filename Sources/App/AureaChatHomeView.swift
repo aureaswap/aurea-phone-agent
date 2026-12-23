@@ -14,6 +14,9 @@ struct AureaChatHomeView: View {
     @ObservedObject var engine: AureaAgentEngine
     @ObservedObject private var safety = AureaSafety.shared
     @ObservedObject private var prefs = AureaPhonePreferences.shared
+    // Build 80: agent profile name/image (on-device only).
+    @ObservedObject private var profile =
+        AureaAgentProfileStore.shared
 
     /// Current work state shown under the AUREA wordmark.
     let phaseText: String
@@ -320,8 +323,16 @@ struct AureaChatHomeView: View {
             Spacer(minLength: 0)
 
             HStack(spacing: 8) {
-                Image(AureaBrandMark.faceImageName)
-                    .resizable().scaledToFill()
+                Group {
+                    if let data = profile.imageData,
+                       let ui = UIImage(data: data) {
+                        Image(uiImage: ui)
+                            .resizable().scaledToFill()
+                    } else {
+                        Image(AureaBrandMark.faceImageName)
+                            .resizable().scaledToFill()
+                    }
+                }
                     .frame(width: 40, height: 40)
                     .clipShape(Circle())
                     .overlay(Circle().strokeBorder(
@@ -344,10 +355,12 @@ struct AureaChatHomeView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text("AUREA")
+                        Text(profile.name)
                             .font(.system(.headline, design: .rounded, weight: .heavy))
                             .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
+                            .minimumScaleFactor(0.7)
+                            .accessibilityIdentifier(
+                                "agent-name-heading")
                             .foregroundStyle(LinearGradient(
                                 colors: [Aurea.gold, Aurea.violetSoft],
                                 startPoint: .leading, endPoint: .trailing))
@@ -1032,7 +1045,7 @@ struct AureaChatHomeView: View {
                     if engine.typing {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
-                            Text(AureaChatUx.typingLabel)
+                            Text(AureaAgentProfile.typingLabel(name: profile.name))
                                 .font(.footnote).foregroundStyle(Theme.ink2)
                         }
                         .padding(.leading, 4)

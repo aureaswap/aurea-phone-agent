@@ -47,7 +47,7 @@ expectEqual(
     AureaChatUx.intent(newText: "メモを開いて", quote: "こんにちは"),
     .operation)
 expectEqual(AureaChatUx.readLabel(.sent), "送信済み")
-expectEqual(AureaChatUx.typingLabel, "AUREAが入力中...")
+expectEqual(AureaChatUx.typingLabel, "AUREAが入力中…")
 
 // Reaction: switching replaces, unknown tap keeps current
 expectEqual(
@@ -1029,3 +1029,82 @@ expect(!AureaChatUx.typingLabel.contains("ヴェルト"))
 
 finish("AureaChatUxTests")
 
+
+// Build 80: agent profile name rules (web parity).
+expectEqual(AureaAgentProfile.defaultName, "AUREA")
+expectEqual(AureaAgentProfile.maxNameLength, 20)
+expectEqual(AureaAgentProfile.validateName("AUREA"),
+            .ok("AUREA"))
+expectEqual(AureaAgentProfile.validateName("  ヴェルト  "),
+            .ok("ヴェルト"))
+expectEqual(AureaAgentProfile.validateName("My Agent-1"),
+            .ok("My Agent-1"))
+expectEqual(
+    AureaAgentProfile.validateName(
+        String(repeating: "あ", count: 20)),
+    .ok(String(repeating: "あ", count: 20)))
+expectEqual(
+    AureaAgentProfile.validateName(
+        String(repeating: "あ", count: 21)),
+    .rejected(.tooLong))
+expectEqual(AureaAgentProfile.validateName("   "),
+            .rejected(.empty))
+expectEqual(AureaAgentProfile.validateName("AUREA公式"),
+            .rejected(.forbiddenName))
+expectEqual(AureaAgentProfile.validateName("運営チーム"),
+            .rejected(.forbiddenName))
+expectEqual(AureaAgentProfile.validateName("Official AUREA"),
+            .rejected(.forbiddenName))
+expectEqual(AureaAgentProfile.validateName("admin"),
+            .rejected(.forbiddenName))
+expectEqual(AureaAgentProfile.validateName("a@b"),
+            .rejected(.forbiddenCharacters))
+expectEqual(AureaAgentProfile.validateName("名前<script>"),
+            .rejected(.forbiddenCharacters))
+expectEqual(AureaAgentProfile.validateName("龍🐉"),
+            .rejected(.forbiddenCharacters))
+expectEqual(AureaAgentProfile.displayName(stored: nil),
+            "AUREA")
+expectEqual(AureaAgentProfile.displayName(stored: "公式"),
+            "AUREA")
+expectEqual(AureaAgentProfile.displayName(stored: "ミオ"),
+            "ミオ")
+expectEqual(AureaAgentProfile.typingLabel(name: "ミオ"),
+            "ミオが入力中…")
+expectEqual(AureaAgentProfile.typingLabel(name: ""),
+            "AUREAが入力中…")
+expect(AureaAgentProfile.isValidImageData(Data([1, 2])))
+expect(!AureaAgentProfile.isValidImageData(Data()))
+expect(!AureaAgentProfile.isValidImageData(nil))
+expect(!AureaAgentProfile.isValidImageData(
+    Data(count: AureaAgentProfile.maxImageBytes + 1)))
+expect(AureaAgentProfile.storageNotice
+    .contains("このiPhoneの中だけ"))
+expect(AureaAgentProfile.storageNotice
+    .contains("同期は準備中"))
+// Store: save/reset/remove round-trip on isolated defaults.
+let profileDefaults = UserDefaults(
+    suiteName: "aurea.profile.test")!
+profileDefaults.removePersistentDomain(
+    forName: "aurea.profile.test")
+let profileStore = AureaAgentProfileStore(
+    defaults: profileDefaults)
+expectEqual(profileStore.name, "AUREA")
+expect(profileStore.isDefaultName)
+expect(profileStore.saveName("公式") == .forbiddenName)
+expectEqual(profileStore.name, "AUREA")
+expect(profileStore.saveName("ミオ") == nil)
+expectEqual(profileStore.name, "ミオ")
+expectEqual(
+    AureaAgentProfileStore(defaults: profileDefaults).name,
+    "ミオ")
+profileStore.resetName()
+expectEqual(profileStore.name, "AUREA")
+expect(profileStore.saveImage(Data([9, 9, 9])))
+expectEqual(profileStore.imageData, Data([9, 9, 9]))
+expect(!profileStore.saveImage(Data()))
+expectEqual(profileStore.imageData, Data([9, 9, 9]))
+profileStore.removeImage()
+expect(profileStore.imageData == nil)
+profileDefaults.removePersistentDomain(
+    forName: "aurea.profile.test")

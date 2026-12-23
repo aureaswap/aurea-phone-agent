@@ -12,7 +12,8 @@ enum AureaChatUx {
     // Build 78: typing label says AUREA (user order 2026-12-24),
     // and the top-bar green dragon moves gently while typing /
     // thinking, stopping immediately on emergency stop.
-    static let typingLabel = "AUREAが入力中..."
+    static let typingLabel =
+        AureaAgentProfile.typingLabel(name: AureaAgentProfile.defaultName)
     static func dragonMoves(typing: Bool, running: Bool,
                             emergencyStopped: Bool) -> Bool {
         (typing || running) && !emergencyStopped

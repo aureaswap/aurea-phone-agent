@@ -6,6 +6,7 @@
 // without it the start fee is not charged.
 #if !LAB_PAD
 import SwiftUI
+import PhotosUI
 
 /// Settings surface reached from the chat home's bottom nav / menu:
 /// emergency stop, per-category approval, login and the run log.
@@ -31,9 +32,98 @@ struct AureaAgentView: View {
     @AppStorage("vaultAutoFill") private var vaultAutoFill = false
     @AppStorage("vaultSync") private var vaultSync = false
     @State private var vaultSites: [AureaVaultEntryMeta] = []
+    // Build 80: agent profile (name + image, on-device only).
+    @ObservedObject private var profile =
+        AureaAgentProfileStore.shared
+    @State private var profileNameDraft = ""
+    @State private var profileNotice = ""
+    @State private var pickedProfilePhoto: PhotosPickerItem?
 
     var body: some View {
         List {
+            Section {
+                HStack(spacing: 14) {
+                    profileAvatar(size: 64)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(profile.name)
+                            .font(.headline)
+                            .accessibilityIdentifier(
+                                "profile-current-name")
+                        PhotosPicker(
+                            selection: $pickedProfilePhoto,
+                            matching: .images) {
+                            Text("プロフィール画像を選ぶ")
+                        }
+                        .accessibilityIdentifier(
+                            "profile-image-pick")
+                        if profile.imageData != nil {
+                            Button("画像を削除する",
+                                   role: .destructive) {
+                                profile.removeImage()
+                                profileNotice =
+                                    "プロフィール画像を削除しました。"
+                            }
+                            .accessibilityIdentifier(
+                                "profile-image-remove")
+                        }
+                    }
+                }
+                TextField("エージェント名（既定: AUREA）",
+                          text: $profileNameDraft)
+                    .accessibilityIdentifier("profile-name-field")
+                Text("\(profileNameDraft.count)/\(AureaAgentProfile.maxNameLength)文字")
+                    .font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Button("名前を保存する") {
+                        if let error = profile.saveName(
+                            profileNameDraft) {
+                            profileNotice = error.message
+                        } else {
+                            profileNameDraft = profile.name
+                            profileNotice =
+                                "名前を「\(profile.name)」に保存しました。"
+                        }
+                    }
+                    .accessibilityIdentifier("profile-name-save")
+                    Spacer()
+                    Button("既定（AUREA）に戻す") {
+                        profile.resetName()
+                        profileNameDraft = profile.name
+                        profileNotice =
+                            "名前を既定のAUREAに戻しました。"
+                    }
+                    .disabled(profile.isDefaultName)
+                    .accessibilityIdentifier("profile-name-reset")
+                }
+                if !profileNotice.isEmpty {
+                    Text(profileNotice).font(.caption)
+                        .accessibilityIdentifier(
+                            "profile-notice")
+                }
+            } header: {
+                Text("プロフィール（名前と画像）")
+            } footer: {
+                Text(AureaAgentProfile.storageNotice)
+            }
+            .onAppear { profileNameDraft = profile.name }
+            .onChange(of: pickedProfilePhoto) { _, item in
+                guard let item else { return }
+                Task {
+                    let data = try? await item
+                        .loadTransferable(type: Data.self)
+                    if let data,
+                       let jpeg = Self.profileJPEG(from: data),
+                       profile.saveImage(jpeg) {
+                        profileNotice =
+                            "プロフィール画像を保存しました。"
+                    } else {
+                        profileNotice =
+                            "画像を受け取れませんでした。別の画像を選んでください。"
+                    }
+                    pickedProfilePhoto = nil
+                }
+            }
+
             Section {
                 if safety.emergencyStopped {
                     Button("緊急停止を解除する") { safety.clearEmergencyStop() }
@@ -245,5 +335,44 @@ struct AureaAgentView: View {
             Text("承認設定と緊急停止、パスワード入力の禁止はそのまま有効です。")
         }
     }
+    @ViewBuilder
+    private func profileAvatar(size: CGFloat) -> some View {
+        if let data = profile.imageData,
+           let ui = UIImage(data: data) {
+            Image(uiImage: ui).resizable().scaledToFill()
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+                .accessibilityIdentifier("profile-avatar")
+        } else {
+            Image(AureaBrandMark.faceImageName)
+                .resizable().scaledToFill()
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+                .accessibilityIdentifier("profile-avatar")
+        }
+    }
+
+    /// Downscale to at most 512px and re-encode as JPEG so
+    /// the on-device copy stays small.
+    private static func profileJPEG(from data: Data)
+        -> Data? {
+        guard let image = UIImage(data: data) else {
+            return nil
+        }
+        let maxSide: CGFloat = 512
+        let longest = max(image.size.width, image.size.height)
+        guard longest > maxSide else {
+            return image.jpegData(compressionQuality: 0.85)
+        }
+        let scale = maxSide / longest
+        let size = CGSize(width: image.size.width * scale,
+                          height: image.size.height * scale)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        let resized = renderer.image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
+        return resized.jpegData(compressionQuality: 0.85)
+    }
+
 }
 #endif
