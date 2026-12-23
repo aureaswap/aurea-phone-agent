@@ -336,12 +336,16 @@ final class AureaPhonePreferences: ObservableObject {
     @Published private(set) var history: [AureaChatHistory.Entry]
     /// Build 40: pinned message (redacted), on-device only.
     @Published private(set) var pinnedText: String?
+    /// Build 68: visible memory notes (redacted),
+    /// on-device only; replies do not use them yet.
+    @Published private(set) var memoryNotes: [String]
 
     private let defaults: UserDefaults
     private static let personaKey = "aurea.voicePersona"
     private static let conversationKey = "aurea.conversationMode"
     private static let historyKey = "aurea.chatHistory"
     private static let pinKey = "aurea.pinnedText"
+    private static let memoryKey = "aurea.memoryNotes"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -358,6 +362,28 @@ final class AureaPhonePreferences: ObservableObject {
             defaults.string(forKey: Self.historyKey))
         let pin = defaults.string(forKey: Self.pinKey)
         pinnedText = (pin?.isEmpty == false) ? pin : nil
+        memoryNotes = AureaMemoryNotes.decode(
+            defaults.string(forKey: Self.memoryKey))
+    }
+
+    func addMemoryNote(_ text: String) {
+        memoryNotes = AureaMemoryNotes.adding(
+            memoryNotes, text)
+        defaults.set(AureaMemoryNotes.encode(memoryNotes),
+                     forKey: Self.memoryKey)
+    }
+
+    func removeMemoryNote(at index: Int) {
+        memoryNotes = AureaMemoryNotes.removing(
+            memoryNotes, at: index)
+        defaults.set(AureaMemoryNotes.encode(memoryNotes),
+                     forKey: Self.memoryKey)
+    }
+
+    func clearMemoryNotes() {
+        memoryNotes = []
+        defaults.set(AureaMemoryNotes.encode([]),
+                     forKey: Self.memoryKey)
     }
 
     func setPinnedText(_ text: String?) {

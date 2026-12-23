@@ -67,6 +67,10 @@ struct AureaChatHomeView: View {
     @State private var showSearch = false
     @State private var searchQuery = ""
     @State private var showSummary = false
+    // Build 68: visible memory notes (on-device only).
+    @State private var showMemory = false
+    @State private var memoryDraft = ""
+    @State private var confirmClearMemory = false
     // Build 52: picked attachments wait here for the
     // pre-send preview; cancel is silent.
     struct PendingAttachment {
@@ -135,6 +139,7 @@ struct AureaChatHomeView: View {
         .sheet(isPresented: $showSharedSpace) { sharedSpaceSheet }
         .sheet(isPresented: $showPhonePcLink) { phonePcLinkSheet }
         .sheet(isPresented: $showSummary) { summarySheet }
+        .sheet(isPresented: $showMemory) { memorySheet }
         .sheet(isPresented: $showBroadcast) {
             AureaBroadcastShareView { showBroadcast = false }
         }
@@ -347,6 +352,97 @@ struct AureaChatHomeView: View {
         .presentationDetents([.height(420)])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("summary-sheet")
+    }
+
+    // MARK: - Build 68 visible memory (on-device only)
+
+    private var memorySheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    Image(systemName: "brain.head.profile")
+                        .foregroundStyle(Aurea.gold)
+                    Text(AureaMemoryNotes.title)
+                        .font(.headline)
+                        .foregroundStyle(Theme.ink)
+                    Spacer()
+                    Text(AureaMemoryNotes.countLabel(
+                        count: prefs.memoryNotes.count))
+                        .font(.caption)
+                        .foregroundStyle(Theme.ink2)
+                }
+                Text(AureaMemoryNotes.notice)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                HStack(spacing: 8) {
+                    TextField("覚えてほしいこと",
+                              text: $memoryDraft)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier(
+                            "memory-input")
+                    Button("追加") {
+                        prefs.addMemoryNote(memoryDraft)
+                        memoryDraft = ""
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .disabled(!AureaMemoryNotes.canAdd(
+                        memoryDraft))
+                    .accessibilityIdentifier("memory-add")
+                }
+                if prefs.memoryNotes.isEmpty {
+                    Text(AureaMemoryNotes.emptyMessage)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink2)
+                }
+                ForEach(Array(prefs.memoryNotes.enumerated()),
+                        id: \.offset) { index, note in
+                    HStack(alignment: .top, spacing: 8) {
+                        Text(note)
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.ink)
+                            .frame(maxWidth: .infinity,
+                                   alignment: .leading)
+                        Button {
+                            prefs.removeMemoryNote(at: index)
+                        } label: {
+                            Image(systemName: "trash")
+                                .frame(width: 44, height: 44)
+                        }
+                        .foregroundStyle(Theme.ink2)
+                        .accessibilityIdentifier(
+                            "memory-delete-\(index)")
+                        .accessibilityLabel("この記憶を消す")
+                    }
+                }
+                if !prefs.memoryNotes.isEmpty {
+                    Button("全部消す") {
+                        confirmClearMemory = true
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .foregroundStyle(Theme.stop)
+                    .accessibilityIdentifier("memory-clear")
+                }
+                Button("閉じる") { showMemory = false }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(Theme.ink2)
+            }
+            .padding(20)
+        }
+        .background(Theme.paper)
+        .presentationDetents([.height(520)])
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("memory-sheet")
+        .confirmationDialog(
+            "覚えていることを全部消しますか",
+            isPresented: $confirmClearMemory,
+            titleVisibility: .visible) {
+            Button("全部消す", role: .destructive) {
+                prefs.clearMemoryNotes()
+            }
+            Button("やめる", role: .cancel) {}
+        }
     }
 
     // MARK: - Build 41 search
@@ -1188,6 +1284,10 @@ struct AureaChatHomeView: View {
                 Button(AureaChatSummary.label,
                        systemImage: "list.bullet.rectangle") {
                     showSummary = true
+                }
+                Button(AureaMemoryNotes.label,
+                       systemImage: "brain.head.profile") {
+                    showMemory = true
                 }
                 Button("共同共有（準備中）",
                        systemImage: "person.2") { showSharedSpace = true }

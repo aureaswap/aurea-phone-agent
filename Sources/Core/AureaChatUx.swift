@@ -826,6 +826,73 @@ enum AureaBroadcastCopy {
     }
 }
 
+/// Build 68 visible memory: notes the user can see, add
+/// and delete, kept on this iPhone only. Nothing is sent
+/// anywhere and replies do not use them yet (preparing),
+/// so the sheet says so plainly. Secrets are redacted
+/// before storage, exactly like chat history.
+enum AureaMemoryNotes {
+    static let label = "覚えていること（準備中）"
+    static let title = "覚えていること"
+    static let maxCount = 20
+    static let maxLength = 120
+    static let emptyMessage =
+        "まだ覚えていることはありません。"
+    static let notice =
+        "このiPhoneの中だけに残ります。外部へ送信しません。"
+        + "返事への反映は準備中です。"
+        + "パスワードなど秘密は書かないでください。"
+    static func normalized(_ text: String) -> String {
+        let flat = AureaSecretRedactor.redact(text)
+            .replacingOccurrences(of: "\n", with: " ")
+            .trimmingCharacters(in: .whitespaces)
+        return String(flat.prefix(maxLength))
+    }
+    static func canAdd(_ text: String) -> Bool {
+        !normalized(text).isEmpty
+    }
+    /// Newest last; exact duplicates are kept once and the
+    /// oldest note drops off past the cap.
+    static func adding(_ notes: [String],
+                       _ text: String) -> [String] {
+        let note = normalized(text)
+        guard !note.isEmpty, !notes.contains(note)
+        else { return notes }
+        return Array((notes + [note]).suffix(maxCount))
+    }
+    static func removing(_ notes: [String],
+                         at index: Int) -> [String] {
+        guard notes.indices.contains(index) else {
+            return notes
+        }
+        var out = notes
+        out.remove(at: index)
+        return out
+    }
+    static func countLabel(count: Int) -> String {
+        "\(count)/\(maxCount)件"
+    }
+    static func encode(_ notes: [String]) -> String {
+        let clean = notes.map(normalized)
+            .filter { !$0.isEmpty }
+        guard let data = try? JSONSerialization.data(
+            withJSONObject: Array(clean.suffix(maxCount))),
+              let text = String(data: data,
+                                encoding: .utf8)
+        else { return "[]" }
+        return text
+    }
+    static func decode(_ text: String?) -> [String] {
+        guard let text, let data = text.data(using: .utf8),
+              let raw = try? JSONSerialization.jsonObject(
+                with: data) as? [String]
+        else { return [] }
+        var out: [String] = []
+        for item in raw { out = adding(out, item) }
+        return out
+    }
+}
+
 enum AureaA11y {
     static let minTapTarget = 44.0
     static func bubbleLabel(mine: Bool, text: String)

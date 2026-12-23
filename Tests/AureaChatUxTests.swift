@@ -495,4 +495,31 @@ expect(AureaPhonePcLink.headerText.contains("同じWi-Fi"))
 expect(AureaPhonePcLink.headerText
     .contains("パスワードは送りません"))
 
+// Build 68 visible memory notes.
+expect(AureaMemoryNotes.label.contains("準備中"))
+expect(AureaMemoryNotes.notice.contains("外部へ送信しません"))
+expect(AureaMemoryNotes.notice.contains("返事への反映は準備中"))
+expect(!AureaMemoryNotes.canAdd("   "))
+expect(AureaMemoryNotes.canAdd("犬の名前はポチ"))
+expectEqual(AureaMemoryNotes.adding([], " 犬の名前はポチ "),
+            ["犬の名前はポチ"])
+expectEqual(AureaMemoryNotes.adding(
+    ["犬の名前はポチ"], "犬の名前はポチ"),
+    ["犬の名前はポチ"])
+expectEqual(AureaMemoryNotes.adding(["a"], "b\nc"),
+            ["a", "b c"])
+let manyNotes = (1...25).map { "note\($0)" }
+expectEqual(AureaMemoryNotes.adding(
+    Array(manyNotes.prefix(20)), "note21").count, 20)
+expectEqual(AureaMemoryNotes.adding(
+    Array(manyNotes.prefix(20)), "note21").first, "note2")
+expectEqual(AureaMemoryNotes.removing(["a", "b"], at: 0),
+            ["b"])
+expectEqual(AureaMemoryNotes.removing(["a"], at: 5), ["a"])
+expectEqual(AureaMemoryNotes.countLabel(count: 3), "3/20件")
+expectEqual(AureaMemoryNotes.decode(
+    AureaMemoryNotes.encode(["a", "b"])), ["a", "b"])
+expectEqual(AureaMemoryNotes.decode("not json"), [])
+expectEqual(AureaMemoryNotes.decode(nil), [])
+
 finish("AureaChatUxTests")
