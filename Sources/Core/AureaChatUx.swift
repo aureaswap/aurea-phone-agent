@@ -1099,6 +1099,97 @@ enum AureaWorkLog {
     }
 }
 
+/// Build 70 notice inbox: approval-waiting and finished
+/// notices are kept on this iPhone so they can be
+/// reviewed later, even if the banner was missed.
+/// Fixed copy only -- no label, reason or secret is
+/// stored. Push delivery itself is still preparing;
+/// this inbox is the on-device receiving tray.
+enum AureaNoticeInbox {
+    static let menuLabel = "お知らせ（準備中）"
+    static let title = "お知らせ"
+    static let maxCount = 30
+    static let emptyMessage =
+        "まだお知らせはありません。"
+    static let notice =
+        "承認待ちと終わったときだけ、ここに残ります。"
+        + "このiPhoneの中だけに残り、外部へ送信しません。"
+        + "プッシュ通知の配信は準備中です。"
+    static let kinds = ["approvalWaiting", "completed"]
+    struct Entry: Equatable {
+        let kind: String
+        let at: Double
+        let read: Bool
+    }
+    static func entry(kind: String, at: Double,
+                      read: Bool = false) -> Entry? {
+        guard kinds.contains(kind) else { return nil }
+        return Entry(kind: kind, at: at, read: read)
+    }
+    /// Consecutive duplicates of the same kind collapse
+    /// into one unread entry; oldest drops past cap.
+    static func recording(_ entries: [Entry],
+                          _ new: Entry) -> [Entry] {
+        if let last = entries.last,
+           last.kind == new.kind, !last.read {
+            return entries
+        }
+        return Array((entries + [new]).suffix(maxCount))
+    }
+    static func label(_ e: Entry) -> String {
+        switch e.kind {
+        case "approvalWaiting":
+            return "承認待ちです。確認してください。"
+        case "completed":
+            return "終わりました。結果を確認してください。"
+        default:
+            return "お知らせ"
+        }
+    }
+    static func unreadCount(_ entries: [Entry]) -> Int {
+        entries.filter { !$0.read }.count
+    }
+    static func markingAllRead(
+        _ entries: [Entry]) -> [Entry] {
+        entries.map {
+            Entry(kind: $0.kind, at: $0.at, read: true)
+        }
+    }
+    static func menuLabel(unread: Int) -> String {
+        unread > 0
+            ? "お知らせ（未読\(unread)件・準備中）"
+            : menuLabel
+    }
+    static func encode(_ entries: [Entry]) -> String {
+        let rows: [[String: Any]] =
+            entries.suffix(maxCount).map {
+                ["kind": $0.kind, "at": $0.at,
+                 "read": $0.read]
+            }
+        guard let data = try? JSONSerialization.data(
+            withJSONObject: rows),
+              let text = String(data: data,
+                                encoding: .utf8)
+        else { return "[]" }
+        return text
+    }
+    static func decode(_ text: String?) -> [Entry] {
+        guard let text, let data = text.data(using: .utf8),
+              let rows = try? JSONSerialization
+                  .jsonObject(with: data)
+                  as? [[String: Any]]
+        else { return [] }
+        return Array(rows.compactMap { row in
+            guard let kind = row["kind"] as? String
+            else { return nil }
+            return entry(
+                kind: kind,
+                at: row["at"] as? Double ?? 0,
+                read: row["read"] as? Bool ?? false)
+        }.suffix(maxCount))
+    }
+}
+
 enum AureaA11y {
     static let minTapTarget = 44.0
     static func bubbleLabel(mine: Bool, text: String)

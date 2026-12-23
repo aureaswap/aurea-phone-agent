@@ -76,6 +76,9 @@ struct AureaChatHomeView: View {
     // Build 69: work log + undo sheet.
     @State private var showWorkLog = false
     @State private var confirmClearWorkLog = false
+    // Build 70: notice inbox sheet.
+    @State private var showNotices = false
+    @State private var confirmClearNotices = false
     // Build 52: picked attachments wait here for the
     // pre-send preview; cancel is silent.
     struct PendingAttachment {
@@ -150,6 +153,9 @@ struct AureaChatHomeView: View {
         }
         .sheet(isPresented: $showWorkLog) {
             workLogSheet
+        }
+        .sheet(isPresented: $showNotices) {
+            noticeSheet
         }
         .onAppear { consumeSharedInbox() }
         .onOpenURL { url in
@@ -601,6 +607,97 @@ struct AureaChatHomeView: View {
             titleVisibility: .visible) {
             Button("消す", role: .destructive) {
                 prefs.clearWorkLog()
+            }
+            Button("やめる", role: .cancel) {}
+        }
+    }
+
+    // MARK: - Build 70 notice inbox
+
+    private var noticeSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    Image(systemName: "bell")
+                        .foregroundStyle(Aurea.gold)
+                    Text(AureaNoticeInbox.title)
+                        .font(.headline)
+                        .foregroundStyle(Theme.ink)
+                    Text("準備中")
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Aurea.gold.opacity(0.25),
+                                    in: Capsule())
+                        .foregroundStyle(Theme.ink)
+                }
+                Text(AureaNoticeInbox.notice)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                if prefs.notices.isEmpty {
+                    Text(AureaNoticeInbox.emptyMessage)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink2)
+                }
+                ForEach(Array(prefs.notices.reversed()
+                    .enumerated()), id: \.offset) {
+                    _, entry in
+                    HStack(alignment: .top, spacing: 8) {
+                        if !entry.read {
+                            Circle()
+                                .fill(Aurea.gold)
+                                .frame(width: 8, height: 8)
+                                .padding(.top, 6)
+                        }
+                        Text(AureaNoticeInbox.label(entry))
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.ink)
+                            .frame(maxWidth: .infinity,
+                                   alignment: .leading)
+                        Text(Date(timeIntervalSince1970:
+                                      entry.at),
+                             style: .time)
+                            .font(.caption)
+                            .foregroundStyle(Theme.ink2)
+                    }
+                }
+                if AureaNoticeInbox.unreadCount(
+                    prefs.notices) > 0 {
+                    Button("すべて既読にする") {
+                        prefs.markNoticesRead()
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity,
+                           minHeight: 44)
+                    .accessibilityIdentifier(
+                        "notices-mark-read")
+                }
+                if !prefs.notices.isEmpty {
+                    Button("お知らせを消す") {
+                        confirmClearNotices = true
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .foregroundStyle(Theme.stop)
+                    .accessibilityIdentifier(
+                        "notices-clear")
+                }
+                Button("閉じる") { showNotices = false }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(Theme.ink2)
+            }
+            .padding(20)
+        }
+        .background(Theme.paper)
+        .presentationDetents([.height(520)])
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("notice-sheet")
+        .confirmationDialog(
+            "お知らせを消しますか",
+            isPresented: $confirmClearNotices,
+            titleVisibility: .visible) {
+            Button("消す", role: .destructive) {
+                prefs.clearNotices()
             }
             Button("やめる", role: .cancel) {}
         }
@@ -1479,6 +1576,12 @@ struct AureaChatHomeView: View {
                 Button(AureaWorkLog.menuLabel,
                        systemImage: "clock.arrow.circlepath") {
                     showWorkLog = true
+                }
+                Button(AureaNoticeInbox.menuLabel(
+                    unread: AureaNoticeInbox.unreadCount(
+                        prefs.notices)),
+                       systemImage: "bell") {
+                    showNotices = true
                 }
             } label: {
                 Image(systemName: "plus")

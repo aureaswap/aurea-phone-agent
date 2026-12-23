@@ -618,5 +618,49 @@ expectEqual(AureaWorkLog.decode(
 expectEqual(AureaWorkLog.decode("not json"), [])
 expectEqual(AureaWorkLog.decode(nil), [])
 
+// Build 70 notice inbox.
+expect(AureaNoticeInbox.menuLabel.contains("準備中"))
+expect(AureaNoticeInbox.notice.contains("承認待ちと終わったときだけ"))
+expect(AureaNoticeInbox.notice.contains("プッシュ通知の配信は準備中"))
+expect(AureaNoticeInbox.entry(kind: "other", at: 1) == nil)
+let nApprove = AureaNoticeInbox.entry(
+    kind: "approvalWaiting", at: 1)!
+expectEqual(AureaNoticeInbox.label(nApprove),
+            "承認待ちです。確認してください。")
+let nDone = AureaNoticeInbox.entry(
+    kind: "completed", at: 2)!
+expectEqual(AureaNoticeInbox.label(nDone),
+            "終わりました。結果を確認してください。")
+let nList = AureaNoticeInbox.recording(
+    AureaNoticeInbox.recording([], nApprove),
+    AureaNoticeInbox.entry(
+        kind: "approvalWaiting", at: 3)!)
+expectEqual(nList.count, 1)
+expectEqual(AureaNoticeInbox.unreadCount(nList), 1)
+let nRead = AureaNoticeInbox.markingAllRead(nList)
+expectEqual(AureaNoticeInbox.unreadCount(nRead), 0)
+expectEqual(AureaNoticeInbox.recording(
+    nRead, AureaNoticeInbox.entry(
+        kind: "approvalWaiting", at: 4)!).count, 2)
+expect(AureaNoticeInbox.menuLabel(unread: 2)
+    .contains("未読2件"))
+expectEqual(AureaNoticeInbox.menuLabel(unread: 0),
+            AureaNoticeInbox.menuLabel)
+let nMany = (1...35).map {
+    AureaNoticeInbox.entry(
+        kind: $0 % 2 == 0 ? "completed"
+            : "approvalWaiting",
+        at: Double($0))!
+}
+expectEqual(nMany.reduce(
+    [AureaNoticeInbox.Entry]()) {
+    AureaNoticeInbox.recording($0, $1)
+}.count, 30)
+expectEqual(AureaNoticeInbox.decode(
+    AureaNoticeInbox.encode([nApprove, nDone])),
+    [nApprove, nDone])
+expectEqual(AureaNoticeInbox.decode("not json"), [])
+expectEqual(AureaNoticeInbox.decode(nil), [])
+
 finish("AureaChatUxTests")
 

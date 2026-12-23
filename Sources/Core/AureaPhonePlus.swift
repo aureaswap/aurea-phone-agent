@@ -343,6 +343,10 @@ final class AureaPhonePreferences: ObservableObject {
     /// on-device only; latest memory change undoable.
     @Published private(set) var workLog:
         [AureaWorkLog.Entry]
+    /// Build 70: notice inbox (fixed copy only),
+    /// on-device; push delivery is still preparing.
+    @Published private(set) var notices:
+        [AureaNoticeInbox.Entry]
 
     private let defaults: UserDefaults
     private static let personaKey = "aurea.voicePersona"
@@ -351,6 +355,7 @@ final class AureaPhonePreferences: ObservableObject {
     private static let pinKey = "aurea.pinnedText"
     private static let memoryKey = "aurea.memoryNotes"
     private static let workLogKey = "aurea.workLog"
+    private static let noticeKey = "aurea.noticeInbox"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -371,6 +376,8 @@ final class AureaPhonePreferences: ObservableObject {
             defaults.string(forKey: Self.memoryKey))
         workLog = AureaWorkLog.decode(
             defaults.string(forKey: Self.workLogKey))
+        notices = AureaNoticeInbox.decode(
+            defaults.string(forKey: Self.noticeKey))
     }
 
     private func recordWork(kind: String,
@@ -402,6 +409,32 @@ final class AureaPhonePreferences: ObservableObject {
         recordWork(kind: "undone",
                    detail: AureaWorkLog.label(last))
         return true
+    }
+
+    /// Record a fixed-copy notice; unknown kinds and
+    /// consecutive duplicates are ignored.
+    func recordNotice(kind: String) {
+        guard let new = AureaNoticeInbox.entry(
+            kind: kind,
+            at: Date().timeIntervalSince1970)
+        else { return }
+        notices = AureaNoticeInbox.recording(
+            notices, new)
+        defaults.set(AureaNoticeInbox.encode(notices),
+                     forKey: Self.noticeKey)
+    }
+
+    func markNoticesRead() {
+        notices = AureaNoticeInbox.markingAllRead(
+            notices)
+        defaults.set(AureaNoticeInbox.encode(notices),
+                     forKey: Self.noticeKey)
+    }
+
+    func clearNotices() {
+        notices = []
+        defaults.set(AureaNoticeInbox.encode([]),
+                     forKey: Self.noticeKey)
     }
 
     func clearWorkLog() {

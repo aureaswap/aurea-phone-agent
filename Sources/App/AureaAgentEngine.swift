@@ -324,6 +324,10 @@ final class AureaAgentEngine: ObservableObject {
         if wasRunning {
             AureaPhonePreferences.shared.appendHistory(fromUser: false, text: reason)
             FinishNotifier.shared.postEngineFinished(reason: reason)
+            if reason == "完了しました" {
+                AureaPhonePreferences.shared
+                    .recordNotice(kind: "completed")
+            }
         }
         if reason == "完了しました" {
             lastIntentKey = nil
@@ -343,6 +347,8 @@ final class AureaAgentEngine: ObservableObject {
         append("承認待ち: 「\(safeLabel)」(\(category)) — AUREA AIアプリで承認してください")
         status = "承認待ち"
         FinishNotifier.shared.postApprovalNeeded(label: safeLabel)
+        AureaPhonePreferences.shared
+            .recordNotice(kind: "approvalWaiting")
         let pending = PendingApproval(
             label: safeLabel, category: category,
             deadlineMs: nowMs() + AureaApprovalSheetInfo.timeoutMs)
