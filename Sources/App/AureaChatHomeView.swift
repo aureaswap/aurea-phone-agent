@@ -2209,72 +2209,14 @@ struct AureaChatHomeView: View {
         AureaAccountView { showGift = false }
     }
 
-    /// Build 66 connect-card entrance: explains how to
-    /// ask, example buttons only fill the draft (nothing
-    /// is sent until the user sends it). Real connection
-    /// state comes from the server card; preparing cards
-    /// stay disabled there. Passwords never go via chat.
+    /// Build 82 connect screen: 連携 catalog with
+    /// 探す/接続済み tabs, category groups, search and
+    /// per-item Connect / ✓ Connected / 準備中 state.
+    /// Connected is an on-device record only (consent
+    /// -> official page -> user taps 連携が完了した);
+    /// see AureaConnectView / AureaConnectCatalog.
     private var connectGuideSheet: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 10) {
-                    Image(systemName: "link")
-                        .font(.title2).foregroundStyle(Aurea.gold)
-                    Text("連携カード").font(.headline)
-                        .foregroundStyle(Theme.ink)
-                }
-                Text("連携したいサービスをチャットで言うと、"
-                    + "連携カードが出ます。")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.ink2)
-                Text(AureaConnectEntrance.stateNotice)
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.ink2)
-                Button(AureaConnectEntrance.entranceLabel) {
-                    if let url = URL(
-                        string: AureaConnectEntrance
-                            .entranceURL) {
-                        openURL(url)
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .buttonStyle(InstrumentKey(fill: Theme.hero))
-                .font(.subheadline.bold())
-                .accessibilityIdentifier("connect-entrance")
-                Text("例をタップすると入力欄に入ります。"
-                    + "送信はあなたが押したときだけです。")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.ink2)
-                ForEach(["Gmailを連携して",
-                         "Googleカレンダーを連携して",
-                         "連携できるサービスを教えて"],
-                        id: \.self) { example in
-                    Button(example) {
-                        draft = example
-                        showConnectGuide = false
-                        composerFocused = true
-                    }
-                    .frame(maxWidth: .infinity,
-                           minHeight: 44)
-                    .buttonStyle(
-                        InstrumentKey(fill: Theme.hero))
-                    .font(.subheadline.bold())
-                }
-                Text("パスワードはチャットに入力しないで"
-                    + "ください。必要な場合はカード内の"
-                    + "安全な入力欄だけを使います。")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.ink2)
-                Button("閉じる") { showConnectGuide = false }
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .foregroundStyle(Theme.ink2)
-            }
-            .padding(20)
-        }
-        .background(Theme.paper)
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .accessibilityIdentifier("connect-guide-sheet")
+        AureaConnectView { showConnectGuide = false }
     }
 
     // MARK: - Build 30 preparing sheets (no external send)

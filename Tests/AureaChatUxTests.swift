@@ -1209,3 +1209,81 @@ expectEqual(AureaAgentPay.appended(
     payEntry).count, AureaAgentPay.maxHistory)
 expectEqual(AureaAgentPay.limitLine(limitUSD: nil),
             "上限: 未設定")
+
+// Build 82: 連携 catalog screen (探す/接続済み,
+// category groups, search, on-device record only).
+expectEqual(AureaConnectCatalog.title, "連携")
+expectEqual(AureaConnectCatalog.browseTab, "探す")
+expectEqual(AureaConnectCatalog.installedTab, "接続済み")
+expectEqual(AureaConnectCatalog.items.count, 102)
+expectEqual(AureaConnectCatalog.availableCount, 21)
+expectEqual(AureaConnectCatalog.preparingCount, 81)
+expectEqual(Set(AureaConnectCatalog.items.map(\.id)).count, 102)
+expectEqual(AureaConnectCatalog.categories.count, 10)
+expect(AureaConnectCatalog.categories
+    .contains("ウォレット・取引所"))
+expect(AureaConnectCatalog.items
+    .filter(\.available)
+    .allSatisfy { $0.pageURL?.hasPrefix(
+        "https://aureaswap.com/") == true })
+let connectX = AureaConnectCatalog.item(id: "x")!
+let connectGmail = AureaConnectCatalog.item(id: "gmail")!
+let connectPartner = AureaConnectCatalog.item(id: "partner")!
+expect(connectX.available)
+expect(!connectGmail.available)
+expect(!connectPartner.available)
+expectEqual(connectX.pageURL,
+            "https://aureaswap.com/settings")
+expectEqual(AureaConnectCatalog.rowState(
+    connectX, connected: []), .available)
+expectEqual(AureaConnectCatalog.rowState(
+    connectX, connected: ["x"]), .connected)
+expectEqual(AureaConnectCatalog.rowState(
+    connectGmail, connected: ["gmail"]), .preparing)
+expectEqual(AureaConnectRowState.available.buttonLabel,
+            "Connect")
+expectEqual(AureaConnectRowState.connected.buttonLabel,
+            "✓ Connected")
+expectEqual(AureaConnectRowState.preparing.buttonLabel,
+            "準備中")
+expect(AureaConnectCatalog.canMarkConnected(connectX))
+expect(!AureaConnectCatalog.canMarkConnected(connectGmail))
+expect(!AureaConnectCatalog.canMarkConnected(connectPartner))
+expect(!AureaConnectCatalog.canComplete(
+    connectX, consent: false, pageOpened: true))
+expect(!AureaConnectCatalog.canComplete(
+    connectX, consent: true, pageOpened: false))
+expect(AureaConnectCatalog.canComplete(
+    connectX, consent: true, pageOpened: true))
+expect(!AureaConnectCatalog.canComplete(
+    connectGmail, consent: true, pageOpened: true))
+expectEqual(AureaConnectCatalog.updatedConnected(
+    [], item: connectX, mark: true), ["x"])
+expectEqual(AureaConnectCatalog.updatedConnected(
+    ["x"], item: connectX, mark: false), [])
+expectEqual(AureaConnectCatalog.updatedConnected(
+    [], item: connectGmail, mark: true), [])
+expectEqual(AureaConnectCatalog.grouped(
+    query: "", connectedOnly: false,
+    connected: []).flatMap(\.items).count, 102)
+expectEqual(AureaConnectCatalog.grouped(
+    query: "", connectedOnly: true,
+    connected: ["x", "gmail"]).flatMap(\.items)
+    .map(\.id), ["x"])
+expect(AureaConnectCatalog.grouped(
+    query: "YouTube", connectedOnly: false,
+    connected: []).flatMap(\.items)
+    .contains { $0.id == "youtube" })
+expect(AureaConnectCatalog.grouped(
+    query: "存在しないサービス", connectedOnly: false,
+    connected: []).isEmpty)
+expectEqual(AureaConnectCatalog.encodeConnected(
+    ["x", "note"]), "note,x")
+expectEqual(AureaConnectCatalog.decodeConnected(
+    "x,gmail,unknown-id"), ["x"])
+expect(AureaConnectCatalog.recordNotice
+    .contains("このiPhoneの中だけの記録"))
+expect(AureaConnectCatalog.consentText
+    .contains("パスワードはチャットに入力しない"))
+expectEqual(AureaConnectCatalog.completeLabel,
+            "連携が完了した")
