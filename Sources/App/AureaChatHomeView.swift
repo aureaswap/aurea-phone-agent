@@ -54,6 +54,16 @@ struct AureaChatHomeView: View {
     @State private var voiceMemoStartedAt: Date?
     @State private var voiceMemoDurations: [Double] = []
     @State private var voiceMemoNotice = ""
+    // Build 76: real on-device voice memo (record +
+    // on-device transcription, audio deleted after).
+    @StateObject private var voiceMemoRecorder =
+        AureaVoiceMemoRecorder()
+    @State private var voiceMemoTranscripts:
+        [(text: String, seconds: Double)] = []
+    @State private var sharedProposals:
+        [AureaSharedSpaceFinish.Proposal] = []
+    @State private var pcPaired =
+        !AureaKeychain.pcLinkToken.isEmpty
     @State private var sharedScope = AureaSharedSpace.defaultScope
     @State private var sharedDraft = ""
     @State private var sharedApproved = false
@@ -91,6 +101,8 @@ struct AureaChatHomeView: View {
         let size: Int
         let textPreview: String?
         let image: Image?
+        // Build 75: video entrance (preparing, not sent).
+        var isVideo: Bool = false
     }
     @State private var pendingAttachments: [PendingAttachment] = []
     @State private var showAttachmentPreview = false
@@ -180,7 +192,7 @@ struct AureaChatHomeView: View {
             attachmentPreviewSheet
         }
         .photosPicker(isPresented: $showPhotoPicker, selection: $pickedPhoto,
-                      matching: .images)
+                      matching: .any(of: [.images, .videos]))
         .fileImporter(isPresented: $showFilePicker,
                       allowedContentTypes: [.item],
                       allowsMultipleSelection: true) { result in
@@ -190,7 +202,20 @@ struct AureaChatHomeView: View {
             guard let item else { return }
             Task {
                 let data = try? await item.loadTransferable(type: Data.self)
-                if let data, let ui = UIImage(data: data) {
+                let isVideo = item.supportedContentTypes
+                    .contains { $0.conforms(to: .movie) }
+                if isVideo, let data {
+                    // Build 75: video entrance only. The
+                    // preview sheet shows the fixed question
+                    // chips and the pre-send confirmation;
+                    // nothing is sent or charged (preparing).
+                    pendingAttachments = [PendingAttachment(
+                        name: "動画", isImage: false,
+                        size: data.count, textPreview: nil,
+                        image: nil, isVideo: true)]
+                    pendingExtraCount = 0
+                    showAttachmentPreview = true
+                } else if let data, let ui = UIImage(data: data) {
                     // Build 52: preview first; nothing is
                     // sent or recorded until 送る is tapped.
                     pendingAttachments = [PendingAttachment(
@@ -263,7 +288,7 @@ struct AureaChatHomeView: View {
     // MARK: - Top bar
 
     private var topBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 6) {
             Button { showMenu = true } label: {
                 Image(systemName: "line.3.horizontal")
                     .font(.title3.weight(.semibold))
@@ -276,10 +301,10 @@ struct AureaChatHomeView: View {
 
             Spacer(minLength: 0)
 
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Image(AureaBrandMark.faceImageName)
                     .resizable().scaledToFill()
-                    .frame(width: 46, height: 46)
+                    .frame(width: 40, height: 40)
                     .clipShape(Circle())
                     .overlay(Circle().strokeBorder(
                         LinearGradient(colors: [Aurea.gold, Aurea.violet],
@@ -291,12 +316,16 @@ struct AureaChatHomeView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
                         Text("AUREA")
-                            .font(.system(.title3, design: .rounded, weight: .heavy))
+                            .font(.system(.headline, design: .rounded, weight: .heavy))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                             .foregroundStyle(LinearGradient(
                                 colors: [Aurea.gold, Aurea.violetSoft],
                                 startPoint: .leading, endPoint: .trailing))
                         Text("準備中")
                             .font(.caption2.weight(.bold))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(Aurea.warn.opacity(0.18), in: Capsule())
                             .foregroundStyle(Aurea.warn)
@@ -351,7 +380,7 @@ struct AureaChatHomeView: View {
             .accessibilityLabel("アフィリエイトコードのプレゼント")
         }
         .foregroundStyle(Theme.ink)
-        .padding(.horizontal, 14).padding(.vertical, 8)
+        .padding(.horizontal, 10).padding(.vertical, 8)
     }
 
     // MARK: - Build 42 summary (on-device only)
@@ -1643,9 +1672,9 @@ struct AureaChatHomeView: View {
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 6) {
             Menu {
-                Button("写真を送る", systemImage: "photo") { showPhotoPicker = true }
+                Button("写真・動画を送る", systemImage: "photo") { showPhotoPicker = true }
                 Button("ファイルを送る", systemImage: "doc") { showFilePicker = true }
-                Button(AureaChatUx.voiceMemoPreparingLabel,
+                Button(AureaVoiceMemoReal.menuLabel,
                        systemImage: "waveform") { showVoiceMemo = true }
                 Button(AureaChatSummary.label,
                        systemImage: "list.bullet.rectangle") {
@@ -1669,7 +1698,7 @@ struct AureaChatHomeView: View {
                 Button("詳細・履歴", systemImage: "clock.arrow.circlepath", action: openDetails)
                 Button("承認と安全・ログイン", systemImage: "shield.lefthalf.filled", action: openSettings)
                 Button("アフィリエイトコードのプレゼント", systemImage: "gift.fill") { showGift = true }
-                Button("連携カード（準備中）",
+                Button(AureaConnectEntrance.menuLabel,
                        systemImage: "link") { showConnectGuide = true }
                 Button(AureaSharedInbox.menuLabel,
                        systemImage: "safari") {
@@ -1790,7 +1819,9 @@ struct AureaChatHomeView: View {
             }
             items.append(PendingAttachment(
                 name: name, isImage: isImage, size: size,
-                textPreview: preview, image: image))
+                textPreview: preview, image: image,
+                isVideo: AureaVideoAttach.isVideoFile(
+                    name: name)))
         }
         pendingAttachments = items
         showAttachmentPreview = !items.isEmpty
@@ -1829,11 +1860,19 @@ struct AureaChatHomeView: View {
                         .foregroundStyle(Theme.ink2)
                 }
                 if let first = pendingAttachments.first {
-                    Text(AureaAttachmentAsk.heading)
+                    // Build 75: video gets its own fixed
+                    // question chips plus the pre-send
+                    // confirmation notice (preparing).
+                    Text(first.isVideo
+                         ? AureaVideoAttach.heading
+                         : AureaAttachmentAsk.heading)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.ink)
-                    ForEach(AureaAttachmentAsk.questions(
-                        isImage: first.isImage), id: \.self) {
+                    ForEach(first.isVideo
+                            ? AureaVideoAttach.questions
+                            : AureaAttachmentAsk.questions(
+                                isImage: first.isImage),
+                            id: \.self) {
                         q in
                         Button(q) { attachmentAsk = q }
                             .font(.subheadline)
@@ -1841,21 +1880,40 @@ struct AureaChatHomeView: View {
                                    minHeight: 44,
                                    alignment: .leading)
                             .foregroundStyle(
-                                AureaAttachmentAsk.sanitized(
+                                (first.isVideo
+                                 ? AureaVideoAttach.sanitized(
+                                    attachmentAsk)
+                                 : AureaAttachmentAsk.sanitized(
                                     attachmentAsk,
-                                    isImage: first.isImage)
+                                    isImage: first.isImage))
                                     == q
                                     ? Aurea.goldDeep
                                     : Theme.ink2)
                             .accessibilityIdentifier(
-                                "attachment-ask")
+                                first.isVideo
+                                ? "video-ask"
+                                : "attachment-ask")
+                    }
+                    if first.isVideo {
+                        Text(AureaVideoAttach.confirmText(
+                            name: first.name,
+                            ask: attachmentAsk))
+                            .font(.footnote)
+                            .foregroundStyle(Theme.ink2)
+                            .accessibilityIdentifier(
+                                "video-confirm")
                     }
                 }
-                Button(AureaAttachmentPreview.sendLabel) {
+                let hasVideo = pendingAttachments
+                    .contains { $0.isVideo }
+                Button(hasVideo
+                       ? AureaVideoAttach.sendDisabledLabel
+                       : AureaAttachmentPreview.sendLabel) {
                     sendPendingAttachments()
                 }
                 .font(.subheadline.bold())
                 .frame(maxWidth: .infinity, minHeight: 48)
+                .disabled(hasVideo)
                 .accessibilityIdentifier("attachment-send")
                 Button(AureaAttachmentPreview.cancelLabel) {
                     pendingAttachments = []
@@ -1875,6 +1933,10 @@ struct AureaChatHomeView: View {
     }
 
     private func sendPendingAttachments() {
+        // Build 75: video reading is preparing; never send.
+        if pendingAttachments.contains(where: { $0.isVideo }) {
+            return
+        }
         let items = pendingAttachments
         let ask = attachmentAsk
         pendingAttachments = []
@@ -1986,10 +2048,10 @@ struct AureaChatHomeView: View {
                     Button("セットアップ") { showMenu = false; openSetup() }
                     Button("詳細・履歴") { showMenu = false; openDetails() }
                     Button("承認と安全・ログイン") { showMenu = false; openSettings() }
-                    Button("アフィリエイトコードのプレゼント（準備中）") {
+                    Button(AureaAffiliateFinish.menuLabel) {
                         showMenu = false; showGift = true
                     }
-                    Button(AureaChatUx.voiceMemoPreparingLabel) {
+                    Button(AureaVoiceMemoReal.menuLabel) {
                         showMenu = false; showVoiceMemo = true
                     }
                     Button("共同共有（準備中）") {
@@ -1998,7 +2060,7 @@ struct AureaChatHomeView: View {
                     Button("スマホPC連動（準備中）") {
                         showMenu = false; showPhonePcLink = true
                     }
-                    Button("連携カード（準備中）") {
+                    Button(AureaConnectEntrance.menuLabel) {
                         showMenu = false; showConnectGuide = true
                     }
                 }
@@ -2035,21 +2097,25 @@ struct AureaChatHomeView: View {
                         .font(.title2).foregroundStyle(Aurea.gold)
                     Text("連携カード").font(.headline)
                         .foregroundStyle(Theme.ink)
-                    Text("準備中")
-                        .font(.caption2.weight(.bold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Aurea.warn.opacity(0.18),
-                                    in: Capsule())
-                        .foregroundStyle(Aurea.warn)
                 }
                 Text("連携したいサービスをチャットで言うと、"
-                    + "連携カードが出ます。カードの状態"
-                    + "（利用可能／準備中）はサーバーの"
-                    + "実際の状態で表示し、準備中のものは"
-                    + "押せません。")
+                    + "連携カードが出ます。")
                     .font(.subheadline)
                     .foregroundStyle(Theme.ink2)
+                Text(AureaConnectEntrance.stateNotice)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.ink2)
+                Button(AureaConnectEntrance.entranceLabel) {
+                    if let url = URL(
+                        string: AureaConnectEntrance
+                            .entranceURL) {
+                        openURL(url)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .buttonStyle(InstrumentKey(fill: Theme.hero))
+                .font(.subheadline.bold())
+                .accessibilityIdentifier("connect-entrance")
                 Text("例をタップすると入力欄に入ります。"
                     + "送信はあなたが押したときだけです。")
                     .font(.footnote)
@@ -2088,10 +2154,12 @@ struct AureaChatHomeView: View {
 
     // MARK: - Build 30 preparing sheets (no external send)
 
-    /// Voice memo: on-device only, 準備中. Real recording is
-    /// not wired yet, so only the take length is kept (no
-    /// audio, no path, no transcript); too-short takes are
-    /// not saved (AureaChatUx.shouldSaveVoiceMemo).
+    /// Voice memo (build 76): real recording and
+    /// on-device transcription. The audio file is
+    /// deleted right after transcription; only the
+    /// text stays here until the user puts it into
+    /// the composer or sends it. Nothing is sent out
+    /// for transcription.
     private var voiceMemoSheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -2100,55 +2168,77 @@ struct AureaChatHomeView: View {
                         .foregroundStyle(Aurea.gold)
                     Text("音声メモ").font(.headline)
                         .foregroundStyle(Theme.ink)
-                    Text("準備中")
-                        .font(.caption2.weight(.bold))
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Aurea.warn.opacity(0.18),
-                                    in: Capsule())
-                        .foregroundStyle(Aurea.warn)
                 }
-                Text("このiPhoneの中だけに残す音声メモです。実録音は準備中で、今は長さだけを記録します。外部へ送信しません。\(Int(AureaChatUx.voiceMemoMinSeconds))秒未満は保存しません。")
+                Text(AureaVoiceMemoReal.storageNotice)
                     .font(.subheadline).foregroundStyle(Theme.ink2)
-                Button(voiceMemoStartedAt == nil
-                       ? AureaChatUx.voiceMemoPreparingLabel
-                       : "止める（準備中）") {
+                Button(voiceMemoRecorder.recording
+                       ? "止めて文字にする"
+                       : AureaVoiceMemoReal.menuLabel) {
                     toggleVoiceMemo()
                 }
                 .buttonStyle(InstrumentKey(fill: Theme.hero))
                 .font(.subheadline.bold())
                 .accessibilityIdentifier("voice-memo-toggle")
-                if let started = voiceMemoStartedAt {
+                if voiceMemoRecorder.recording {
                     TimelineView(.periodic(from: .now, by: 1)) {
-                        context in
-                        Text("記録中 \(AureaChatUx.voiceMemoDurationLabel(seconds: context.date.timeIntervalSince(started)))（端末内のみ・準備中）")
+                        _ in
+                        Text("録音中 \(AureaChatUx.voiceMemoDurationLabel(seconds: voiceMemoRecorder.elapsedSeconds))（端末内のみ）")
                             .font(.subheadline.bold())
                             .foregroundStyle(Theme.ink)
                     }
                     .accessibilityIdentifier("voice-memo-elapsed")
+                    if !voiceMemoRecorder.liveTranscript.isEmpty {
+                        Text(voiceMemoRecorder.liveTranscript)
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.ink2)
+                    }
                 }
-                Text(AureaChatUx.voiceMemoOnDeviceNotice)
-                    .font(.footnote).foregroundStyle(Theme.ink2)
+                if !voiceMemoRecorder.notice.isEmpty {
+                    Text(voiceMemoRecorder.notice)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink2)
+                }
                 if !voiceMemoNotice.isEmpty {
                     Text(voiceMemoNotice)
                         .font(.subheadline).foregroundStyle(Theme.ink2)
                 }
-                if !voiceMemoDurations.isEmpty {
-                    Text("記録: \(voiceMemoDurations.count)件（端末内のみ・準備中）")
+                if !voiceMemoTranscripts.isEmpty {
+                    Text("文字起こし: \(voiceMemoTranscripts.count)件（この画面の中だけ）")
                         .font(.footnote).foregroundStyle(Theme.ink2)
-                    ForEach(Array(voiceMemoDurations.enumerated()),
-                            id: \.offset) { index, seconds in
-                        HStack(spacing: 8) {
-                            Image(systemName: "waveform")
-                                .foregroundStyle(Aurea.gold)
-                            Text("音声メモ \(index + 1)・\(AureaChatUx.voiceMemoDurationLabel(seconds: seconds))")
-                                .font(.subheadline)
-                                .foregroundStyle(Theme.ink)
-                            Spacer(minLength: 0)
-                            Button("消す") {
-                                voiceMemoDurations.remove(at: index)
+                    ForEach(Array(voiceMemoTranscripts.enumerated()),
+                            id: \.offset) { index, item in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "waveform")
+                                    .foregroundStyle(Aurea.gold)
+                                Text(AureaVoiceMemoReal.displayLine(
+                                    transcript: item.text,
+                                    seconds: item.seconds))
+                                    .font(.subheadline)
+                                    .foregroundStyle(Theme.ink)
+                                Spacer(minLength: 0)
+                                Button("消す") {
+                                    voiceMemoTranscripts
+                                        .remove(at: index)
+                                }
+                                .font(.footnote)
+                                .foregroundStyle(Theme.ink2)
                             }
-                            .font(.footnote)
-                            .foregroundStyle(Theme.ink2)
+                            HStack(spacing: 12) {
+                                Button("入力欄に入れる") {
+                                    draft = item.text
+                                    showVoiceMemo = false
+                                    composerFocused = true
+                                }
+                                .font(.footnote.bold())
+                                .frame(minHeight: 44)
+                                Button("送信する") {
+                                    showVoiceMemo = false
+                                    sendGoal(item.text)
+                                }
+                                .font(.footnote.bold())
+                                .frame(minHeight: 44)
+                            }
                         }
                     }
                 }
@@ -2159,32 +2249,46 @@ struct AureaChatHomeView: View {
             .padding(20)
         }
         .background(Theme.paper)
-        .presentationDetents([.height(380)])
+        .presentationDetents([.height(480)])
         .presentationDragIndicator(.visible)
     }
 
     private func toggleVoiceMemo() {
-        if let started = voiceMemoStartedAt {
-            let seconds = Date().timeIntervalSince(started)
+        if voiceMemoRecorder.recording {
+            let result = voiceMemoRecorder.stop()
             voiceMemoStartedAt = nil
-            if AureaChatUx.shouldSaveVoiceMemo(seconds: seconds) {
-                voiceMemoDurations.append(seconds)
-                if voiceMemoDurations.count
-                    > AureaChatUx.voiceMemoMaxCount {
-                    voiceMemoDurations.removeFirst(
-                        voiceMemoDurations.count
-                            - AureaChatUx.voiceMemoMaxCount)
-                }
-                voiceMemoNotice =
-                    "音声メモの長さ（\(Int(seconds.rounded()))秒）をこのiPhoneの中だけに記録しました（準備中）。外部へ送信していません。"
-            } else {
+            guard AureaChatUx.shouldSaveVoiceMemo(
+                seconds: result.seconds) else {
                 voiceMemoNotice =
                     AureaChatUx.voiceMemoTooShortMessage
+                return
             }
-        } else {
-            voiceMemoStartedAt = Date()
+            guard let text = result.transcript else {
+                voiceMemoNotice = AureaVoiceMemoReal
+                    .emptyTranscriptNotice
+                return
+            }
+            voiceMemoTranscripts.append(
+                (text: text, seconds: result.seconds))
+            if voiceMemoTranscripts.count
+                > AureaChatUx.voiceMemoMaxCount {
+                voiceMemoTranscripts.removeFirst(
+                    voiceMemoTranscripts.count
+                        - AureaChatUx.voiceMemoMaxCount)
+            }
             voiceMemoNotice =
-                "記録中です（端末内のみ・準備中）。もう一度押すと止まります。"
+                "文字起こししました。音声は消しました。"
+                + "入力欄に入れるか、そのまま送信できます。"
+        } else {
+            voiceMemoNotice = ""
+            Task { @MainActor in
+                if await voiceMemoRecorder.start() {
+                    voiceMemoStartedAt = Date()
+                    voiceMemoNotice =
+                        "録音中です（端末内のみ）。"
+                        + "もう一度押すと止まって文字になります。"
+                }
+            }
         }
     }
 

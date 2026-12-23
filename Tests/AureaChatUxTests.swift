@@ -793,5 +793,42 @@ expect(AureaCreditsPlan.BalanceState
 expect(!AureaCreditsPlan.plans.map(\.line)
     .joined().contains("¥"))
 
+// Build 75: video attachment entrance (preparing).
+expectEqual(AureaVideoAttach.questions.count, 3)
+expectEqual(AureaVideoAttach.questions[0], "要約して")
+expectEqual(AureaVideoAttach.questions[1],
+            "何が起きているか教えて")
+expectEqual(AureaVideoAttach.questions[2],
+            "写っている文字を読んで")
+expect(AureaVideoAttach.heading.contains("準備中"))
+expect(AureaVideoAttach.isVideoFile(name: "clip.mp4"))
+expect(AureaVideoAttach.isVideoFile(name: "CLIP.MOV"))
+expect(AureaVideoAttach.isVideoFile(name: "a.webm"))
+expect(!AureaVideoAttach.isVideoFile(name: "photo.jpg"))
+expect(!AureaVideoAttach.isVideoFile(name: "notes.txt"))
+expect(!AureaVideoAttach.isVideoFile(name: "noext"))
+expectEqual(AureaVideoAttach.sanitized("何が起きているか教えて"),
+            "何が起きているか教えて")
+expectEqual(AureaVideoAttach.sanitized("自由な質問"),
+            AureaVideoAttach.defaultQuestion)
+expectEqual(AureaVideoAttach.sanitized(nil),
+            AureaVideoAttach.defaultQuestion)
+expectEqual(AureaVideoAttach.sanitized(""),
+            AureaVideoAttach.defaultQuestion)
+expect(AureaVideoAttach.notice.contains("準備中"))
+expect(AureaVideoAttach.notice.contains("まだ送信されず"))
+expect(AureaVideoAttach.notice
+    .contains("クレジットもかかりません"))
+expect(AureaVideoAttach.confirmText(
+    name: "clip.mp4", ask: "写っている文字を読んで")
+    .contains("clip.mp4"))
+expect(AureaVideoAttach.confirmText(
+    name: "clip.mp4", ask: "写っている文字を読んで")
+    .contains("写っている文字を読んで"))
+expect(!AureaVideoAttach.confirmText(
+    name: "clip.mp4", ask: "秘密の自由文")
+    .contains("秘密の自由文"))
+expect(AureaVideoAttach.sendDisabledLabel.contains("準備中"))
+
 finish("AureaChatUxTests")
 

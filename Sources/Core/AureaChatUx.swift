@@ -1359,6 +1359,52 @@ enum AureaAttachmentAsk {
     }
 }
 
+/// Build 75: in-app video attachment entrance
+/// (preparing). Attach a video, pick a fixed question
+/// chip, and see the pre-send confirmation. Video
+/// reading is not connected yet, so nothing is sent
+/// and nothing is charged; the sheet must never claim
+/// the video was read.
+enum AureaVideoAttach {
+    static let heading = "動画について何を聞きますか（準備中）"
+    static let questions = [
+        "要約して",
+        "何が起きているか教えて",
+        "写っている文字を読んで",
+    ]
+    static let defaultQuestion = "要約して"
+    static let sendDisabledLabel =
+        "準備中のためまだ送りません"
+    static let notice =
+        "動画の中身の読み取りは準備中です。"
+        + "この動画はまだ送信されず、"
+        + "クレジットもかかりません。"
+        + "パスワードや認証コードが写った動画は、"
+        + "読み取りが始まっても送らないでください。"
+
+    static func isVideoFile(name: String) -> Bool {
+        let ext = (name as NSString).pathExtension
+            .lowercased()
+        return ["mp4", "mov", "m4v", "webm", "mkv",
+                "avi", "3gp"].contains(ext)
+    }
+
+    /// Only fixed-list questions are accepted; free
+    /// text never rides along.
+    static func sanitized(_ picked: String?) -> String {
+        guard let picked, questions.contains(picked)
+        else { return defaultQuestion }
+        return picked
+    }
+
+    /// Pre-send confirmation body shown in the sheet.
+    static func confirmText(name: String,
+                            ask: String) -> String {
+        "「\(name)」\n聞きたいこと: "
+            + sanitized(ask) + "\n" + notice
+    }
+}
+
 /// Build 74: in-app credits + paid plans (preparing).
 /// The balance is shown only when the signed-in account
 /// returns a real value; nothing is fabricated. Buying
