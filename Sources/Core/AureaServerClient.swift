@@ -186,6 +186,22 @@ struct AureaServerClient {
         return AureaChatCardReply.parse(reply)
     }
 
+    /// Build 65 screen-share ask (準備中, consent default
+    /// OFF). The caller must pass AureaScreenShareAI.decide()
+    /// == .ok first (consent, approval, emergency stop and
+    /// secret-screen checks). Sends exactly one downscaled
+    /// JPEG to the receiver; the frame is not stored or
+    /// logged here. Returns reply text, or nil.
+    func screenShareAsk(question: String, jpeg: Data) async
+        -> String? {
+        guard AureaKeychain.signedIn else { return nil }
+        let body = AureaScreenShareAI.payload(
+            question: question, jpeg: jpeg)
+        let reply = await postAbsolute(
+            "https://aureaswap.com/api/screen-share/ask", body)
+        return AureaChatCardReply.parse(reply)?.text
+    }
+
     func result(sessionId: String, steps: Int) async {
         _ = await post("/api/phone-agent/result",
                        ["session_id": sessionId, "steps": steps])

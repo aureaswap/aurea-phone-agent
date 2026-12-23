@@ -1,11 +1,16 @@
-// AUREA Dive build 61: ReplayKit Broadcast Upload Extension.
+// AUREA Dive build 65: ReplayKit Broadcast Upload Extension.
 // The user starts/stops sharing from the system picker every
-// time (no always-on sharing). Frames stay on this iPhone:
-// the newest frame (JPEG) and a state file go to the App
-// Group container so the app can show 共有中 and a preview.
-// Nothing is sent externally by this extension; the
-// existing ScreenCaptureKit path is untouched.
+// time (no always-on sharing). Frames are throttled (about
+// every 2 seconds) and downscaled on-device to at most
+// 720px before the newest JPEG and a state file go to the
+// App Group container for the app preview / AI gate.
+// This extension itself sends nothing externally; sending
+// is the app's gated path (consent default OFF, approval,
+// emergency stop, secret-screen block). The frame file is
+// deleted when sharing pauses/finishes so a secret screen
+// is never kept. ScreenCaptureKit path is untouched.
 import Foundation
+import CoreGraphics
 import CoreMedia
 import ReplayKit
 import VideoToolbox
@@ -26,9 +31,42 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
         writeState("started")
     }
 
-    override func broadcastPaused() { writeState("paused") }
+    override func broadcastPaused() {
+        deleteFrame()
+        writeState("paused")
+    }
     override func broadcastResumed() { writeState("started") }
-    override func broadcastFinished() { writeState("finished") }
+    override func broadcastFinished() {
+        deleteFrame()
+        writeState("finished")
+    }
+
+    private func deleteFrame() {
+        guard let container else { return }
+        try? FileManager.default.removeItem(
+            at: container.appendingPathComponent(
+                "latest-frame.jpg"))
+    }
+
+    /// Downscale to at most 720px on the long side,
+    /// on-device, before any storage or sending.
+    private func downscaled(_ image: CGImage) -> CGImage {
+        let longest = max(image.width, image.height)
+        guard longest > 720 else { return image }
+        let scale = 720.0 / Double(longest)
+        let width = max(1, Int(Double(image.width) * scale))
+        let height = max(1, Int(Double(image.height) * scale))
+        guard let context = CGContext(
+            data: nil, width: width, height: height,
+            bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast
+                .rawValue) else { return image }
+        context.interpolationQuality = .medium
+        context.draw(image, in: CGRect(
+            x: 0, y: 0, width: width, height: height))
+        return context.makeImage() ?? image
+    }
 
     override func processSampleBuffer(
         _ sampleBuffer: CMSampleBuffer,
@@ -51,8 +89,8 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
             data, UTType.jpeg.identifier as CFString, 1, nil)
         else { return }
         CGImageDestinationAddImage(
-            destination, cgImage,
-            [kCGImageDestinationLossyCompressionQuality: 0.5]
+            destination, downscaled(cgImage),
+            [kCGImageDestinationLossyCompressionQuality: 0.55]
                 as CFDictionary)
         guard CGImageDestinationFinalize(destination) else {
             return

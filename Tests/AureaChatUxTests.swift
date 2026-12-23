@@ -425,7 +425,7 @@ expectEqual(AureaBroadcastCopy.phase(
 expectEqual(AureaBroadcastCopy.phase(
     stateText: "finished 100", frameAgeSeconds: 2), .finished)
 expectEqual(AureaBroadcastCopy.statusLabel(.sharing), "共有中です")
-expect(AureaBroadcastCopy.caution.contains("外部へ送信しません"))
+expect(AureaBroadcastCopy.caution.contains("既定OFF"))
 expect(AureaBroadcastCopy.guide.contains("毎回あなたが開始"))
 expectEqual(AureaBroadcastCopy.extensionBundleId,
             "gg.neighbor.advpilot.broadcast")

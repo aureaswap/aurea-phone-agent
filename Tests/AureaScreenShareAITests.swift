@@ -1,0 +1,112 @@
+// Tests for AureaScreenShareAI (build 65): consent
+// default OFF, approval / emergency-stop / secret-screen
+// gates, throttle, dedupe, size, payload. Dummy data only.
+import Foundation
+
+func gate(consent: Bool = true, sharing: Bool = true,
+          stopped: Bool = false, approval: Bool = true,
+          approved: Bool = true, secret: Bool = false,
+          age: Double? = 2, since: Double? = 60,
+          hash: String = "abc", lastHash: String? = "xyz",
+          bytes: Int = 100_000, signedIn: Bool = true)
+    -> AureaScreenShareAI.Decision {
+    AureaScreenShareAI.decide(.init(
+        consentOn: consent, sharing: sharing,
+        emergencyStopped: stopped,
+        approvalRequired: approval, approved: approved,
+        secretScreen: secret, frameAgeSeconds: age,
+        secondsSinceLastSend: since, frameHash: hash,
+        lastSentHash: lastHash, frameBytes: bytes,
+        signedIn: signedIn))
+}
+
+// Consent defaults OFF (missing key) and only stored
+// true turns it on.
+let defaults = UserDefaults(suiteName: "aurea-share-test")!
+defaults.removeObject(forKey: AureaScreenShareAI.consentKey)
+expect(!AureaScreenShareAI.consentOn(defaults))
+defaults.set(true, forKey: AureaScreenShareAI.consentKey)
+expect(AureaScreenShareAI.consentOn(defaults))
+defaults.set(false, forKey: AureaScreenShareAI.consentKey)
+expect(!AureaScreenShareAI.consentOn(defaults))
+
+// Happy path and each gate.
+expectEqual(gate(), .ok)
+expectEqual(gate(consent: false), .consentOff)
+expectEqual(gate(stopped: true), .emergencyStopped)
+expectEqual(gate(sharing: false), .notSharing)
+expectEqual(gate(secret: true), .secretScreen)
+expectEqual(gate(approved: false), .needsApproval)
+expectEqual(gate(approval: false, approved: false), .ok)
+expectEqual(gate(age: 16), .staleFrame)
+expectEqual(gate(age: nil), .staleFrame)
+expectEqual(gate(since: 5), .throttled)
+expectEqual(gate(since: nil), .ok)
+expectEqual(gate(hash: "same", lastHash: "same"),
+            .duplicateFrame)
+expectEqual(gate(bytes: 400_000), .frameTooLarge)
+expectEqual(gate(bytes: 0), .frameTooLarge)
+expectEqual(gate(signedIn: false), .notSignedIn)
+// Consent / stop / secret win over approval prompts.
+expectEqual(gate(consent: false, approved: false),
+            .consentOff)
+expectEqual(gate(stopped: true, secret: true),
+            .emergencyStopped)
+expectEqual(gate(secret: true, approved: false),
+            .secretScreen)
+expect(AureaScreenShareAI.Decision.secretScreen.label
+    .contains("フレームを消しました"))
+
+// Secret-screen classifier (dummy OCR text only).
+expect(AureaScreenShareAI.isSecretScreen(
+    ocrText: "パスワードを入力してください"))
+expect(AureaScreenShareAI.isSecretScreen(
+    ocrText: "認証コード 123456"))
+expect(AureaScreenShareAI.isSecretScreen(
+    ocrText: "Enter your verification code"))
+expect(AureaScreenShareAI.isSecretScreen(
+    ocrText: "seed phrase を書き留めてください"))
+expect(AureaScreenShareAI.isSecretScreen(
+    ocrText: "4111 1111 1111 1111"))
+expect(AureaScreenShareAI.isSecretScreen(
+    ocrText: "ログイン ●●●●●●"))
+expect(!AureaScreenShareAI.isSecretScreen(
+    ocrText: "今日の天気は晴れです。ニュース一覧"))
+expect(!AureaScreenShareAI.isSecretScreen(
+    ocrText: "Safari aureaswap.com AIチャット"))
+
+// Downscale plan: cap 720, keep aspect, never upscale.
+let big = AureaScreenShareAI.targetSize(
+    width: 1170, height: 2532)
+expectEqual(big.height, 720)
+expect(big.width < 720 && big.width > 300)
+let small = AureaScreenShareAI.targetSize(
+    width: 360, height: 640)
+expectEqual(small.width, 360)
+expectEqual(small.height, 640)
+
+// Hash is stable and content-free shaped.
+expectEqual(AureaScreenShareAI.frameHash(Data([1, 2, 3])),
+            AureaScreenShareAI.frameHash(Data([1, 2, 3])))
+expect(AureaScreenShareAI.frameHash(Data([1, 2, 3]))
+    != AureaScreenShareAI.frameHash(Data([4, 5, 6])))
+
+// Payload: approved+consent flags, jpeg data URL,
+// question redacted and capped, default question.
+let payload = AureaScreenShareAI.payload(
+    question: "password=<redacted> これは何？",
+    jpeg: Data([0xFF, 0xD8, 0xFF]))
+expectEqual(payload["image_approved"] as? Bool, true)
+expectEqual(payload["consent"] as? Bool, true)
+expect((payload["image_data_url"] as? String ?? "")
+    .hasPrefix("data:image/jpeg;base64,"))
+expect(!(payload["question"] as? String ?? "")
+    .contains("hunter2secret"))
+let emptyQ = AureaScreenShareAI.payload(
+    question: "  ", jpeg: Data([1]))
+expectEqual(emptyQ["question"] as? String,
+            AureaScreenShareAI.defaultQuestion)
+expect(AureaScreenShareAI.consentLabel.contains("既定OFF"))
+expect(AureaScreenShareAI.title.contains("準備中"))
+
+finish("AureaScreenShareAITests")

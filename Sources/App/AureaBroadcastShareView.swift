@@ -7,6 +7,8 @@
 import SwiftUI
 import UIKit
 import ReplayKit
+import Vision
+import ImageIO
 
 struct AureaBroadcastPicker: UIViewRepresentable {
     func makeUIView(context: Context)
@@ -36,6 +38,22 @@ final class AureaBroadcastState: ObservableObject {
                 AureaBroadcastCopy.appGroup)
     }
 
+
+    /// Raw newest frame bytes for the gated AI path.
+    /// Never logged; secret-screen frames are deleted.
+    func frameData() -> Data? {
+        guard let container else { return nil }
+        return try? Data(contentsOf: container
+            .appendingPathComponent("latest-frame.jpg"))
+    }
+
+    func deleteFrameFile() {
+        guard let container else { return }
+        try? FileManager.default.removeItem(
+            at: container.appendingPathComponent(
+                "latest-frame.jpg"))
+        frame = nil
+    }
 
     func refresh() {
         guard let container else {
@@ -68,7 +86,17 @@ final class AureaBroadcastState: ObservableObject {
 
 struct AureaBroadcastShareView: View {
     @StateObject private var state = AureaBroadcastState()
+    @ObservedObject private var safety = AureaSafety.shared
+    @AppStorage(AureaScreenShareAI.consentKey)
+    private var aiConsent = false
     @State private var showStopGuide = false
+    @State private var question = ""
+    @State private var aiStatus = ""
+    @State private var aiReply = ""
+    @State private var aiSending = false
+    @State private var showSendApproval = false
+    @State private var lastSentAt: Date?
+    @State private var lastSentHash: String?
     var close: () -> Void
 
     var body: some View {
@@ -153,6 +181,51 @@ struct AureaBroadcastShareView: View {
                             .foregroundStyle(Theme.ink2)
                     }
                 }
+                Divider()
+                Text(AureaScreenShareAI.title)
+                    .font(.headline)
+                    .foregroundStyle(Theme.ink)
+                Toggle(AureaScreenShareAI.consentLabel,
+                       isOn: $aiConsent)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityIdentifier(
+                        "broadcast-ai-consent")
+                Text(AureaScreenShareAI.consentNote)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                TextField("AIへの質問（空なら画面の説明）",
+                          text: $question)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier(
+                        "broadcast-ai-question")
+                Button(aiSending ? "AIに聞いています…"
+                       : AureaScreenShareAI.askLabel) {
+                    Task { await askAI(approved: false) }
+                }
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .disabled(aiSending
+                          || safety.emergencyStopped)
+                .accessibilityIdentifier("broadcast-ai-ask")
+                if safety.emergencyStopped {
+                    Text("緊急停止中のためAIへ送りません")
+                        .font(.footnote)
+                        .foregroundStyle(Aurea.warn)
+                }
+                if !aiStatus.isEmpty {
+                    Text(aiStatus)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.ink2)
+                        .accessibilityIdentifier(
+                            "broadcast-ai-status")
+                }
+                if !aiReply.isEmpty {
+                    Text(aiReply)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink)
+                        .accessibilityIdentifier(
+                            "broadcast-ai-reply")
+                }
                 Button("停止のしかた") {
                     showStopGuide = true
                 }
@@ -179,6 +252,139 @@ struct AureaBroadcastShareView: View {
         } message: {
             Text(AureaBroadcastCopy.stopGuide)
         }
+        .alert("画面をAIへ送りますか？",
+               isPresented: $showSendApproval) {
+            Button("送る") {
+                Task { await askAI(approved: true) }
+            }
+            Button("やめる", role: .cancel) {
+                aiStatus = "送信をやめました"
+            }
+        } message: {
+            Text("縮小した今の画面1枚だけをAIへ送ります。"
+                 + "パスワードや認証コードの画面では送りません。")
+        }
+    }
+
+    /// Gated send: consent (default OFF) -> emergency
+    /// stop -> sharing -> on-device OCR secret check
+    /// (frame deleted, nothing sent/logged) -> approval
+    /// -> throttle/dedupe/size -> one JPEG to the server.
+    private func askAI(approved: Bool) async {
+        guard !aiSending else { return }
+        state.refresh()
+        guard let raw = state.frameData() else {
+            aiStatus = AureaScreenShareAI.Decision
+                .notSharing.label
+            return
+        }
+        aiSending = true
+        defer { aiSending = false }
+        let ocr = await Self.ocrText(raw)
+        let secret = AureaScreenShareAI
+            .isSecretScreen(ocrText: ocr)
+        if secret { state.deleteFrameFile() }
+        let jpeg = Self.shrunkJPEG(raw) ?? raw
+        let hash = AureaScreenShareAI.frameHash(jpeg)
+        let decision = AureaScreenShareAI.decide(.init(
+            consentOn: aiConsent,
+            sharing: state.phase == .sharing,
+            emergencyStopped: safety.emergencyStopped,
+            approvalRequired:
+                safety.approvalOn[.send] == true,
+            approved: approved,
+            secretScreen: secret,
+            frameAgeSeconds: state.frameUpdatedAt.map {
+                Date().timeIntervalSince($0)
+            },
+            secondsSinceLastSend: lastSentAt.map {
+                Date().timeIntervalSince($0)
+            },
+            frameHash: hash,
+            lastSentHash: lastSentHash,
+            frameBytes: jpeg.count,
+            signedIn: AureaKeychain.signedIn))
+        switch decision {
+        case .needsApproval:
+            showSendApproval = true
+        case .ok:
+            aiStatus = "AIに聞いています…"
+            let reply = await AureaServerClient()
+                .screenShareAsk(question: question,
+                                jpeg: jpeg)
+            if let reply, !reply.isEmpty {
+                lastSentAt = Date()
+                lastSentHash = hash
+                aiReply = reply
+                aiStatus = "AIの返事です（画面は保存されません）"
+            } else {
+                aiStatus = "まだAIへつながっていません（準備中）。"
+                    + "画面は送られていません"
+            }
+        default:
+            aiStatus = decision.label
+        }
+    }
+
+    /// On-device OCR only; text is used for the secret
+    /// check and then dropped (never stored or sent).
+    nonisolated static func ocrText(_ data: Data) async
+        -> String {
+        await Task.detached(priority: .userInitiated) {
+            guard let source = CGImageSourceCreateWithData(
+                    data as CFData, nil),
+                  let image = CGImageSourceCreateImageAtIndex(
+                    source, 0, nil) else { return "" }
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .fast
+            request.recognitionLanguages = ["ja-JP", "en-US"]
+            request.usesLanguageCorrection = false
+            let handler = VNImageRequestHandler(
+                cgImage: image, options: [:])
+            try? handler.perform([request])
+            return (request.results ?? [])
+                .compactMap { $0.topCandidates(1).first?.string }
+                .joined(separator: "\n")
+        }.value
+    }
+
+    /// Re-encode at most 720px / lower quality so the
+    /// sent frame stays small even from older extensions.
+    nonisolated static func shrunkJPEG(_ data: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(
+                data as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(
+                source, 0, nil) else { return nil }
+        let target = AureaScreenShareAI.targetSize(
+            width: image.width, height: image.height)
+        var out = image
+        if target.width != image.width
+            || target.height != image.height,
+           let context = CGContext(
+            data: nil, width: target.width,
+            height: target.height, bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast
+                .rawValue) {
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(
+                x: 0, y: 0, width: target.width,
+                height: target.height))
+            out = context.makeImage() ?? image
+        }
+        let buffer = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(
+            buffer, "public.jpeg" as CFString, 1, nil)
+        else { return nil }
+        CGImageDestinationAddImage(dest, out, [
+            kCGImageDestinationLossyCompressionQuality:
+                AureaScreenShareAI.jpegQuality,
+        ] as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else {
+            return nil
+        }
+        return buffer as Data
     }
 }
 #endif
