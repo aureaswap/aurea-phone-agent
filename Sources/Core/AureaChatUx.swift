@@ -882,7 +882,9 @@ enum AureaMemoryNotes {
         "まだ覚えていることはありません。"
     static let notice =
         "このiPhoneの中だけに残ります。外部へ送信しません。"
-        + "返事への反映は準備中です。"
+        + "「覚えていること教えて」と聞くと、"
+        + "このiPhoneの中だけで答えます。"
+        + "通常の返事への反映は準備中です。"
         + "パスワードなど秘密は書かないでください。"
     static func normalized(_ text: String) -> String {
         let flat = AureaSecretRedactor.redact(text)
@@ -932,6 +934,86 @@ enum AureaMemoryNotes {
         var out: [String] = []
         for item in raw { out = adding(out, item) }
         return out
+    }
+}
+
+/// Build 73 local memory recall: asking what is
+/// remembered is answered on this iPhone only, from
+/// the visible memory notes. The question and the
+/// notes are never sent to a server and nothing is
+/// charged. Ordinary questions keep the usual route;
+/// "remember this" requests are not recall.
+enum AureaMemoryRecall {
+    static let notice =
+        "このiPhoneの中だけで答えています。"
+        + "外部へ送信していません（準備中）。"
+    static let emptyGuide =
+        "＋メニューの「覚えていること（準備中）」から"
+        + "追加できます。"
+    static let secretLine = "（秘密らしいため伏せています）"
+    private static let excluded = [
+        "覚えておいて", "覚えていて", "使って",
+        "反映", "覚えさせて", "忘れて",
+    ]
+    static func isRecallQuestion(_ text: String) -> Bool {
+        let flat = text
+            .replacingOccurrences(of: " ", with: "")
+            .replacingOccurrences(of: "　", with: "")
+            .replacingOccurrences(of: "。", with: "")
+            .replacingOccurrences(of: "？", with: "")
+            .replacingOccurrences(of: "?", with: "")
+            .replacingOccurrences(of: "！", with: "")
+            .replacingOccurrences(of: "!", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !flat.isEmpty, flat.count <= 24 else {
+            return false
+        }
+        if excluded.contains(where: { flat.contains($0) }) {
+            return false
+        }
+        let exact = [
+            "覚えていること", "覚えてること",
+            "覚えていること教えて", "覚えてること教えて",
+            "覚えていることを教えて", "覚えてることを教えて",
+            "何を覚えてる", "何を覚えている",
+            "なにを覚えてる", "なにを覚えている",
+            "私のこと何覚えてる", "私のこと何を覚えてる",
+            "覚えていること一覧", "覚えていること見せて",
+            "覚えてること見せて", "記憶を見せて",
+            "記憶を教えて",
+        ]
+        if exact.contains(flat) { return true }
+        return flat.contains("覚えて")
+            && (flat.contains("教えて")
+                || flat.contains("見せて")
+                || flat.contains("一覧"))
+    }
+    static func displayLine(_ note: String) -> String {
+        if AureaSecretRedactor.containsSecret(note) {
+            return secretLine
+        }
+        let clean = AureaMemoryNotes.normalized(note)
+        if clean.contains("[redacted") {
+            return secretLine
+        }
+        return clean
+    }
+    static func reply(notes: [String]) -> String {
+        let clean = notes.map(displayLine)
+            .filter { !$0.isEmpty }
+        if clean.isEmpty {
+            return AureaMemoryNotes.emptyMessage + "\n"
+                + emptyGuide + "\n" + notice
+        }
+        let lines = clean.enumerated().map {
+            "\($0.offset + 1). \($0.element)"
+        }
+        return "このiPhoneに覚えていることは"
+            + "\(clean.count)件です。\n"
+            + lines.joined(separator: "\n") + "\n"
+            + "追加・削除は＋メニューの"
+            + "「覚えていること（準備中）」からできます。\n"
+            + notice
     }
 }
 

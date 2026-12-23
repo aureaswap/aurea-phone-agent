@@ -1839,6 +1839,16 @@ struct AureaChatHomeView: View {
         // A manual instruction starts a fresh conversation count.
         conversationTurns = 0
         composerFocused = false
+        // Build 73: memory recall is answered on-device
+        // only. The question and notes never leave this
+        // iPhone and nothing is charged.
+        if AureaMemoryRecall.isRecallQuestion(goal) {
+            prefs.appendHistory(
+                fromUser: false,
+                text: AureaMemoryRecall.reply(
+                    notes: prefs.memoryNotes))
+            return
+        }
         engine.start(session: session, goal: goal)
     }
 

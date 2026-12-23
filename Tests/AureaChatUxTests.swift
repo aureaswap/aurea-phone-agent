@@ -720,5 +720,39 @@ expectEqual(AureaOfflineQueue.enqueue(
 expectEqual(AureaOfflineQueue.storageKey,
             "aurea.offlineQueue")
 
+// Build 73 local memory recall.
+expect(AureaMemoryRecall.isRecallQuestion(
+    "覚えていること教えて"))
+expect(AureaMemoryRecall.isRecallQuestion(
+    "何を覚えてる？"))
+expect(AureaMemoryRecall.isRecallQuestion(
+    "私のこと何覚えてる"))
+expect(AureaMemoryRecall.isRecallQuestion(
+    "覚えていること一覧"))
+expect(!AureaMemoryRecall.isRecallQuestion(
+    "明日の天気を教えて"))
+expect(!AureaMemoryRecall.isRecallQuestion(
+    "これを覚えておいて"))
+expect(!AureaMemoryRecall.isRecallQuestion(
+    "覚えていることを使って予定を作って"))
+expect(!AureaMemoryRecall.isRecallQuestion(""))
+expect(AureaMemoryRecall.reply(notes: [])
+    .contains("まだ覚えていることはありません"))
+expect(AureaMemoryRecall.reply(notes: [])
+    .contains("外部へ送信していません"))
+expect(AureaMemoryRecall.reply(
+    notes: ["好きな色は緑", "朝は7時に起きる"])
+    .contains("2件です"))
+expect(AureaMemoryRecall.reply(
+    notes: ["好きな色は緑"])
+    .contains("1. 好きな色は緑"))
+expect(!AureaMemoryRecall.reply(
+    notes: ["password: hunter2secret"])
+    .contains("hunter2secret"))
+expect(AureaMemoryRecall.reply(
+    notes: ["password: hunter2secret"])
+    .contains("伏せています"))
+expect(AureaMemoryRecall.notice.contains("準備中"))
+
 finish("AureaChatUxTests")
 
