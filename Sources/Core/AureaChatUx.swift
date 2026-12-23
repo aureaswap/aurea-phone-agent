@@ -1190,6 +1190,55 @@ enum AureaNoticeInbox {
     }
 }
 
+/// Build 71 attachment ask chips: before sending a
+/// photo/file the user picks what to ask about it.
+/// Only the fixed choices below are accepted; free
+/// text never rides along, and nothing is sent until
+/// the existing preview send button is tapped.
+enum AureaAttachmentAsk {
+    static let heading = "何を聞きますか（準備中）"
+    static let imageQuestions = [
+        "何が写っているか教えて",
+        "写っている文字を読んで",
+        "気になるところを教えて",
+    ]
+    static let fileQuestions = [
+        "要約して",
+        "大事な点を教えて",
+        "次にやることを教えて",
+    ]
+    static func questions(isImage: Bool) -> [String] {
+        isImage ? imageQuestions : fileQuestions
+    }
+    static func defaultQuestion(isImage: Bool) -> String {
+        questions(isImage: isImage)[0]
+    }
+    /// A selection outside the fixed list (stale state
+    /// from the other kind) falls back to the default.
+    static func sanitized(_ picked: String?,
+                          isImage: Bool) -> String {
+        guard let picked,
+              questions(isImage: isImage)
+                  .contains(picked)
+        else { return defaultQuestion(isImage: isImage) }
+        return picked
+    }
+    static func historyLine(name: String, isImage: Bool,
+                            ask: String) -> String {
+        let q = sanitized(ask, isImage: isImage)
+        return (isImage && name == "画像")
+            ? "📷 画像を送信しました（\(q)）"
+            : "📎 \(name)（\(q)）"
+    }
+    /// The chosen ask rides at the end of the existing
+    /// server question; the body itself is unchanged.
+    static func serverQuestion(base: String, ask: String,
+                               isImage: Bool) -> String {
+        base + "\n聞きたいこと: "
+            + sanitized(ask, isImage: isImage)
+    }
+}
+
 enum AureaA11y {
     static let minTapTarget = 44.0
     static func bubbleLabel(mine: Bool, text: String)

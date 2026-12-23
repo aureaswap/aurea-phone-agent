@@ -150,15 +150,18 @@ final class AureaAgentEngine: ObservableObject {
     /// and its reply is appended; the file itself never leaves
     /// the phone. Images / non-text keep the honest local
     /// reply (content reading is still 準備中).
-    func attachment(name: String, isImage: Bool, textPreview: String?) {
+    func attachment(name: String, isImage: Bool,
+                    textPreview: String?, ask: String = "") {
         let reply = AureaChatReply.attachmentReply(
             name: name, isImage: isImage, textPreview: textPreview)
         AureaPhonePreferences.shared.appendHistory(
             fromUser: false, text: reply)
         if !running { status = "指示待ち" }
         guard let preview = textPreview, !preview.isEmpty else { return }
-        let question = AureaChatReply.attachmentServerQuestion(
-            name: name, textPreview: preview)
+        let question = AureaAttachmentAsk.serverQuestion(
+            base: AureaChatReply.attachmentServerQuestion(
+                name: name, textPreview: preview),
+            ask: ask, isImage: isImage)
         attachmentTyping = true; refreshTyping()
         let attachmentStartedAt = Date()
         let previous = attachmentTask

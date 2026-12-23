@@ -662,5 +662,39 @@ expectEqual(AureaNoticeInbox.decode(
 expectEqual(AureaNoticeInbox.decode("not json"), [])
 expectEqual(AureaNoticeInbox.decode(nil), [])
 
+// Build 71 attachment ask chips.
+expect(AureaAttachmentAsk.heading.contains("準備中"))
+expectEqual(AureaAttachmentAsk.questions(isImage: true).count, 3)
+expectEqual(AureaAttachmentAsk.questions(isImage: false).count, 3)
+expectEqual(AureaAttachmentAsk.defaultQuestion(isImage: true),
+            "何が写っているか教えて")
+expectEqual(AureaAttachmentAsk.defaultQuestion(isImage: false),
+            "要約して")
+expectEqual(AureaAttachmentAsk.sanitized(
+    "写っている文字を読んで", isImage: true),
+    "写っている文字を読んで")
+expectEqual(AureaAttachmentAsk.sanitized(
+    "要約して", isImage: true),
+    "何が写っているか教えて")
+expectEqual(AureaAttachmentAsk.sanitized(nil, isImage: false),
+            "要約して")
+expectEqual(AureaAttachmentAsk.sanitized("", isImage: false),
+            "要約して")
+expectEqual(AureaAttachmentAsk.historyLine(
+    name: "画像", isImage: true, ask: "気になるところを教えて"),
+    "📷 画像を送信しました（気になるところを教えて）")
+expectEqual(AureaAttachmentAsk.historyLine(
+    name: "memo.txt", isImage: false, ask: "大事な点を教えて"),
+    "📎 memo.txt（大事な点を教えて）")
+expect(AureaAttachmentAsk.serverQuestion(
+    base: "本文", ask: "次にやることを教えて",
+    isImage: false).contains("聞きたいこと: 次にやることを教えて"))
+expect(AureaAttachmentAsk.serverQuestion(
+    base: "本文", ask: "自由文", isImage: false)
+    .contains("聞きたいこと: 要約して"))
+expect(!AureaAttachmentAsk.serverQuestion(
+    base: "本文", ask: "自由文", isImage: false)
+    .contains("自由文"))
+
 finish("AureaChatUxTests")
 

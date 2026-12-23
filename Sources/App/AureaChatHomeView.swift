@@ -90,6 +90,8 @@ struct AureaChatHomeView: View {
     }
     @State private var pendingAttachments: [PendingAttachment] = []
     @State private var showAttachmentPreview = false
+    // Build 71: what to ask about the attachment.
+    @State private var attachmentAsk = ""
     @State private var pendingExtraCount = 0
     @State private var showBroadcast = false
     // Build 66: connect-card entrance sheet.
@@ -1722,6 +1724,29 @@ struct AureaChatHomeView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.ink2)
                 }
+                if let first = pendingAttachments.first {
+                    Text(AureaAttachmentAsk.heading)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                    ForEach(AureaAttachmentAsk.questions(
+                        isImage: first.isImage), id: \.self) {
+                        q in
+                        Button(q) { attachmentAsk = q }
+                            .font(.subheadline)
+                            .frame(maxWidth: .infinity,
+                                   minHeight: 44,
+                                   alignment: .leading)
+                            .foregroundStyle(
+                                AureaAttachmentAsk.sanitized(
+                                    attachmentAsk,
+                                    isImage: first.isImage)
+                                    == q
+                                    ? Aurea.goldDeep
+                                    : Theme.ink2)
+                            .accessibilityIdentifier(
+                                "attachment-ask")
+                    }
+                }
                 Button(AureaAttachmentPreview.sendLabel) {
                     sendPendingAttachments()
                 }
@@ -1730,6 +1755,7 @@ struct AureaChatHomeView: View {
                 .accessibilityIdentifier("attachment-send")
                 Button(AureaAttachmentPreview.cancelLabel) {
                     pendingAttachments = []
+                    attachmentAsk = ""
                     showAttachmentPreview = false
                 }
                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -1746,7 +1772,9 @@ struct AureaChatHomeView: View {
 
     private func sendPendingAttachments() {
         let items = pendingAttachments
+        let ask = attachmentAsk
         pendingAttachments = []
+        attachmentAsk = ""
         showAttachmentPreview = false
         if pendingExtraCount > 0 {
             engine.attachmentNotice(
@@ -1754,13 +1782,11 @@ struct AureaChatHomeView: View {
         }
         pendingExtraCount = 0
         for item in items {
-            if item.isImage, item.name == "画像" {
-                prefs.appendHistory(
-                    fromUser: true, text: "📷 画像を送信しました")
-            } else {
-                prefs.appendHistory(
-                    fromUser: true, text: "📎 \(item.name)")
-            }
+            prefs.appendHistory(
+                fromUser: true,
+                text: AureaAttachmentAsk.historyLine(
+                    name: item.name, isImage: item.isImage,
+                    ask: ask))
             if !AureaAttachmentPreview.canSend(bytes: item.size) {
                 engine.attachmentNotice(
                     AureaChatReply.attachmentTooLargeReply(
@@ -1770,7 +1796,8 @@ struct AureaChatHomeView: View {
             if let image = item.image { attachedImage = image }
             engine.attachment(name: item.name,
                               isImage: item.isImage,
-                              textPreview: item.textPreview)
+                              textPreview: item.textPreview,
+                              ask: ask)
         }
     }
 
