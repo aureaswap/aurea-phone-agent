@@ -347,6 +347,10 @@ final class AureaPhonePreferences: ObservableObject {
     /// on-device; push delivery is still preparing.
     @Published private(set) var notices:
         [AureaNoticeInbox.Entry]
+    /// Build 83: /fork branch snapshots of the chat
+    /// history (redacted, on-device only).
+    @Published private(set) var chatBranches:
+        [[AureaChatHistory.Entry]]
 
     private let defaults: UserDefaults
     private static let personaKey = "aurea.voicePersona"
@@ -356,6 +360,7 @@ final class AureaPhonePreferences: ObservableObject {
     private static let memoryKey = "aurea.memoryNotes"
     private static let workLogKey = "aurea.workLog"
     private static let noticeKey = "aurea.noticeInbox"
+    private static let branchKey = "aurea.chatBranches"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -378,6 +383,8 @@ final class AureaPhonePreferences: ObservableObject {
             defaults.string(forKey: Self.workLogKey))
         notices = AureaNoticeInbox.decode(
             defaults.string(forKey: Self.noticeKey))
+        chatBranches = AureaChatBranch.decodeBranches(
+            defaults.string(forKey: Self.branchKey))
     }
 
     private func recordWork(kind: String,
@@ -526,6 +533,39 @@ final class AureaPhonePreferences: ObservableObject {
 
     func clearHistory() {
         history = []
+        chatBranches = []
         defaults.set("", forKey: Self.historyKey)
+        defaults.set("", forKey: Self.branchKey)
+    }
+
+    /// Build 83 /fork: snapshot the current history as
+    /// a branch (on-device only) and keep chatting from
+    /// here. Returns the stored branch count.
+    @discardableResult
+    func forkHistory() -> Int {
+        chatBranches = AureaChatBranch.fork(
+            history: history, branches: chatBranches)
+        defaults.set(
+            AureaChatBranch.encodeBranches(chatBranches),
+            forKey: Self.branchKey)
+        return chatBranches.count
+    }
+
+    /// Build 83 /rewind: restore the newest branch
+    /// snapshot, or drop the last exchange when there
+    /// is no branch. History and branches persist
+    /// together so a relaunch keeps the same state.
+    @discardableResult
+    func rewindHistory() -> AureaChatBranch.RewindResult {
+        let outcome = AureaChatBranch.rewind(
+            history: history, branches: chatBranches)
+        history = outcome.history
+        chatBranches = outcome.branches
+        defaults.set(AureaChatHistory.encode(history),
+                     forKey: Self.historyKey)
+        defaults.set(
+            AureaChatBranch.encodeBranches(chatBranches),
+            forKey: Self.branchKey)
+        return outcome.result
     }
 }

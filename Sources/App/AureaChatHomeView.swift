@@ -57,6 +57,9 @@ struct AureaChatHomeView: View {
     // link sheets. The last three are 準備中: nothing is sent
     // externally and no real recording or connection happens.
     @State private var quoteText: String?
+    // Build 83: slash-command usage / running hint
+    // shown above the composer.
+    @State private var slashHint = ""
     @State private var reactions: [String: String] = [:]
     @State private var showVoiceMemo = false
     @State private var showSharedSpace = false
@@ -169,6 +172,8 @@ struct AureaChatHomeView: View {
             if !engine.queuedGoals.isEmpty { queueBar }
             if !engine.offlineQueued.isEmpty { offlineBar }
             if quoteText != nil { quoteBar }
+            slashSuggestions
+            if !slashHint.isEmpty { slashHintBar }
             composer
             bottomNav
         }
@@ -1865,6 +1870,98 @@ struct AureaChatHomeView: View {
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 6)
     }
 
+    /// Build 83: typing "/" in the composer lists the
+    /// seven slash commands with descriptions. Tapping
+    /// one fills the composer; sending runs it.
+    /// /browser is labelled 準備中 here too.
+    @ViewBuilder
+    private var slashSuggestions: some View {
+        let items = AureaSlashCommands.suggestions(for: draft)
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(items, id: \.rawValue) { command in
+                    Button {
+                        draft = command.composerText
+                        slashHint = ""
+                        composerFocused = true
+                    } label: {
+                        HStack(alignment: .top, spacing: 10) {
+                            VStack(alignment: .leading,
+                                   spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text(command.name)
+                                        .font(.subheadline
+                                            .weight(.bold))
+                                        .foregroundStyle(
+                                            Theme.ink)
+                                    Text(command.title)
+                                        .font(.subheadline)
+                                        .foregroundStyle(
+                                            Theme.ink)
+                                    if let label =
+                                        command.preparingLabel {
+                                        Text(label)
+                                            .font(.caption2
+                                                .weight(.bold))
+                                            .padding(
+                                                .horizontal, 6)
+                                            .padding(
+                                                .vertical, 2)
+                                            .background(
+                                                Theme.key,
+                                                in: Capsule())
+                                            .foregroundStyle(
+                                                Theme.ink2)
+                                    }
+                                }
+                                Text(command.detail)
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.ink2)
+                                    .multilineTextAlignment(
+                                        .leading)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: .infinity,
+                               minHeight: CGFloat(
+                                   AureaA11y.minTapTarget),
+                               alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier(
+                        "slash-suggestion-\(command.rawValue)")
+                    .accessibilityLabel(
+                        "\(command.name) \(command.title)。\(command.detail)")
+                    if command != items.last {
+                        Divider().overlay(Theme.hairline)
+                            .padding(.leading, 12)
+                    }
+                }
+            }
+            .background(Theme.surface,
+                        in: RoundedRectangle(
+                            cornerRadius: 16,
+                            style: .continuous))
+            .overlay(RoundedRectangle(
+                        cornerRadius: 16,
+                        style: .continuous)
+                .strokeBorder(Theme.hairline,
+                              lineWidth: 0.5))
+            .padding(.horizontal, 12).padding(.top, 8)
+        }
+    }
+
+    private var slashHintBar: some View {
+        Text(slashHint)
+            .font(.caption)
+            .foregroundStyle(Theme.ink2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16).padding(.top, 6)
+            .accessibilityIdentifier("slash-hint")
+    }
+
     private func handlePickedFile(
         _ result: Result<[URL], Error>) {
         // Build 29: cancelling the picker is silent, exactly
@@ -2077,6 +2174,89 @@ struct AureaChatHomeView: View {
     }
 
     private func sendGoal(_ goal: String) {
+        // Build 83 slash commands. Unknown slash words
+        // fall through to normal chat below.
+        if let parsed = AureaSlashCommands.parse(goal) {
+            slashHint = ""
+            switch parsed.command {
+            case .swarm, .teamwork, .boost:
+                // Sent through the existing chat path as
+                // an instruction; history keeps what the
+                // user typed.
+                guard let instruction =
+                    AureaSlashCommands.instruction(
+                        for: parsed) else {
+                    draft = parsed.command.composerText
+                    slashHint = parsed.command.usageHint
+                    composerFocused = true
+                    return
+                }
+                let quote = quoteText
+                quoteText = nil
+                prefs.appendHistory(
+                    fromUser: true,
+                    text: AureaChatUx.quoteHistoryText(
+                        quote: quote, newText: goal))
+                conversationTurns = 0
+                composerFocused = false
+                engine.start(session: session,
+                             goal: instruction)
+                return
+            case .fork:
+                guard !engine.running else {
+                    draft = parsed.command.composerText
+                    slashHint =
+                        AureaSlashCommands.runningNotice
+                    return
+                }
+                quoteText = nil
+                // Snapshot first, so /rewind returns to
+                // exactly the pre-fork conversation.
+                let count = prefs.forkHistory()
+                prefs.appendHistory(fromUser: true,
+                                    text: goal)
+                prefs.appendHistory(
+                    fromUser: false,
+                    text: AureaChatBranch.forkNotice(
+                        branchCount: count))
+                composerFocused = false
+                return
+            case .rewind:
+                guard !engine.running else {
+                    draft = parsed.command.composerText
+                    slashHint =
+                        AureaSlashCommands.runningNotice
+                    return
+                }
+                quoteText = nil
+                let result = prefs.rewindHistory()
+                prefs.appendHistory(
+                    fromUser: false,
+                    text: AureaChatBranch.rewindNotice(
+                        result))
+                composerFocused = false
+                return
+            case .browser:
+                // Preparing: labelled, nothing executed
+                // or sent.
+                quoteText = nil
+                prefs.appendHistory(fromUser: true,
+                                    text: goal)
+                prefs.appendHistory(
+                    fromUser: false,
+                    text: AureaSlashCommands
+                        .browserPreparingNotice)
+                composerFocused = false
+                return
+            case .voice:
+                // Existing voice input, same as the mic
+                // button.
+                quoteText = nil
+                composerFocused = false
+                talk()
+                return
+            }
+        }
         // Quote reply (build 30): the quote is context in the
         // history only. Intent is judged on the new text alone
         // (AureaChatUx.intent), so quoting an old operation
