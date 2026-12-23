@@ -893,6 +893,94 @@ enum AureaMemoryNotes {
     }
 }
 
+/// Build 68 browser AI path: iOS does not allow drawing
+/// over other apps or listing installed apps, so the
+/// shortest allowed route is Safari share -> AUREA Dive.
+/// The share extension saves only the shared URL / selected
+/// text into the app group; the app turns it into a draft
+/// question the user reviews before sending. Nothing is
+/// sent automatically.
+enum AureaSharedInbox {
+    static let appGroup = "group.gg.neighbor.advpilot"
+    static let inboxKey = "aurea.sharedInbox"
+    static let askScheme = "aurea"
+    static let askHost = "ask"
+    static let menuLabel = "ブラウザでAIを使う（準備中）"
+    static let maxTextLength = 300
+    static let overlayNote =
+        "iPhoneでは、他のアプリの上にAIを表示することは"
+        + "iOSの仕様でできません。その代わり、Safariの共有"
+        + "ボタンからAUREA Diveを選ぶと、開いているページ"
+        + "について質問できます。"
+    static let appRecognitionNote =
+        "入っているアプリの一覧取得もiOSの仕様でできません。"
+        + "認識できるのは、共有されたページのURL・選択した"
+        + "文字と、画面共有で許可した画面だけです。"
+    static let howTo =
+        "Safariでページを開く → 共有ボタン → AUREA Dive → "
+        + "このアプリに戻ると質問が入力欄に入ります。"
+        + "内容を確認して送信してください。"
+    static func isAskURL(_ url: URL) -> Bool {
+        url.scheme == askScheme && url.host == askHost
+    }
+    static func recognizedSource(url: String?,
+                                 text: String?) -> String {
+        if let url, let host = URL(string: url)?.host,
+           !host.isEmpty {
+            return host
+        }
+        let trimmed = (text ?? "").trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "共有された内容"
+            : "共有されたテキスト"
+    }
+    static func question(url: String?,
+                         text: String?) -> String? {
+        let cleanURL = (url ?? "").trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        let cleanText = String(
+            AureaSecretRedactor.redact(text ?? "")
+                .trimmingCharacters(
+                    in: .whitespacesAndNewlines)
+                .prefix(maxTextLength))
+        if !cleanURL.isEmpty && !cleanText.isEmpty {
+            return "このページについて教えて: \(cleanURL)\n"
+                + "選んだ部分: \(cleanText)"
+        }
+        if !cleanURL.isEmpty {
+            return "このページについて教えて: \(cleanURL)"
+        }
+        if !cleanText.isEmpty {
+            return "これについて教えて: \(cleanText)"
+        }
+        return nil
+    }
+    static func encode(url: String?,
+                       text: String?) -> String? {
+        guard question(url: url, text: text) != nil
+        else { return nil }
+        var dict: [String: String] = [:]
+        if let url, !url.isEmpty { dict["url"] = url }
+        if let text, !text.isEmpty {
+            dict["text"] = String(
+                AureaSecretRedactor.redact(text)
+                    .prefix(maxTextLength))
+        }
+        guard let data = try? JSONSerialization.data(
+            withJSONObject: dict),
+              let out = String(data: data, encoding: .utf8)
+        else { return nil }
+        return out
+    }
+    static func decodeQuestion(_ raw: String?) -> String? {
+        guard let raw, let data = raw.data(using: .utf8),
+              let dict = try? JSONSerialization.jsonObject(
+                with: data) as? [String: String]
+        else { return nil }
+        return question(url: dict["url"], text: dict["text"])
+    }
+}
+
 enum AureaA11y {
     static let minTapTarget = 44.0
     static func bubbleLabel(mine: Bool, text: String)

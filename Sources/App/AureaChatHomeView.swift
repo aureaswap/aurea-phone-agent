@@ -71,6 +71,8 @@ struct AureaChatHomeView: View {
     @State private var showMemory = false
     @State private var memoryDraft = ""
     @State private var confirmClearMemory = false
+    // Build 68: browser share guide sheet.
+    @State private var showBrowserGuide = false
     // Build 52: picked attachments wait here for the
     // pre-send preview; cancel is silent.
     struct PendingAttachment {
@@ -140,6 +142,15 @@ struct AureaChatHomeView: View {
         .sheet(isPresented: $showPhonePcLink) { phonePcLinkSheet }
         .sheet(isPresented: $showSummary) { summarySheet }
         .sheet(isPresented: $showMemory) { memorySheet }
+        .sheet(isPresented: $showBrowserGuide) {
+            browserGuideSheet
+        }
+        .onAppear { consumeSharedInbox() }
+        .onOpenURL { url in
+            if AureaSharedInbox.isAskURL(url) {
+                consumeSharedInbox()
+            }
+        }
         .sheet(isPresented: $showBroadcast) {
             AureaBroadcastShareView { showBroadcast = false }
         }
@@ -443,6 +454,66 @@ struct AureaChatHomeView: View {
             }
             Button("やめる", role: .cancel) {}
         }
+    }
+
+    // MARK: - Build 68 browser share (preparing)
+
+    /// Safari share saves URL/text in the app group; on
+    /// open it becomes a draft question for review. It is
+    /// never sent automatically.
+    private func consumeSharedInbox() {
+        let defaults = UserDefaults(
+            suiteName: AureaSharedInbox.appGroup)
+        let raw = defaults?.string(
+            forKey: AureaSharedInbox.inboxKey)
+        guard let question =
+            AureaSharedInbox.decodeQuestion(raw)
+        else { return }
+        defaults?.removeObject(
+            forKey: AureaSharedInbox.inboxKey)
+        if draft.trimmingCharacters(
+            in: .whitespacesAndNewlines).isEmpty {
+            draft = question
+            composerFocused = true
+        }
+    }
+
+    private var browserGuideSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    Image(systemName: "safari")
+                        .foregroundStyle(Aurea.gold)
+                    Text("ブラウザでAIを使う")
+                        .font(.headline)
+                        .foregroundStyle(Theme.ink)
+                    Text("準備中")
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Aurea.gold.opacity(0.25),
+                                    in: Capsule())
+                        .foregroundStyle(Theme.ink)
+                }
+                Text(AureaSharedInbox.howTo)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.ink)
+                Text(AureaSharedInbox.overlayNote)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                Text(AureaSharedInbox.appRecognitionNote)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                Button("閉じる") { showBrowserGuide = false }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(Theme.ink2)
+            }
+            .padding(20)
+        }
+        .background(Theme.paper)
+        .presentationDetents([.height(420)])
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("browser-guide-sheet")
     }
 
     // MARK: - Build 41 search
@@ -1305,6 +1376,10 @@ struct AureaChatHomeView: View {
                 Button("アフィリエイトコードのプレゼント", systemImage: "gift.fill") { showGift = true }
                 Button("連携カード（準備中）",
                        systemImage: "link") { showConnectGuide = true }
+                Button(AureaSharedInbox.menuLabel,
+                       systemImage: "safari") {
+                    showBrowserGuide = true
+                }
             } label: {
                 Image(systemName: "plus")
                     .font(.body.weight(.bold))

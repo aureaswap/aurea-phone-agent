@@ -522,4 +522,32 @@ expectEqual(AureaMemoryNotes.decode(
 expectEqual(AureaMemoryNotes.decode("not json"), [])
 expectEqual(AureaMemoryNotes.decode(nil), [])
 
+// Build 68 browser share inbox.
+expect(AureaSharedInbox.isAskURL(
+    URL(string: "aurea://ask")!))
+expect(!AureaSharedInbox.isAskURL(
+    URL(string: "aurea://auth-callback")!))
+expectEqual(AureaSharedInbox.recognizedSource(
+    url: "https://example.com/page", text: nil),
+    "example.com")
+expectEqual(AureaSharedInbox.recognizedSource(
+    url: nil, text: "hello"), "共有されたテキスト")
+expect(AureaSharedInbox.question(
+    url: "https://example.com/page", text: nil)?
+    .contains("このページについて教えて") == true)
+expect(AureaSharedInbox.question(
+    url: "https://example.com/page", text: "selected")?
+    .contains("選んだ部分: selected") == true)
+expect(AureaSharedInbox.question(url: nil, text: nil)
+    == nil)
+expectEqual(AureaSharedInbox.decodeQuestion(
+    AureaSharedInbox.encode(
+        url: "https://example.com/page", text: nil)),
+    "このページについて教えて: https://example.com/page")
+expect(AureaSharedInbox.decodeQuestion("not json") == nil)
+expect(AureaSharedInbox.overlayNote.contains("iOSの仕様"))
+expect(AureaSharedInbox.appRecognitionNote
+    .contains("一覧取得もiOSの仕様"))
+expect(AureaSharedInbox.menuLabel.contains("準備中"))
+
 finish("AureaChatUxTests")
