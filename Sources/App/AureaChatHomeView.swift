@@ -80,6 +80,8 @@ struct AureaChatHomeView: View {
     @State private var showAttachmentPreview = false
     @State private var pendingExtraCount = 0
     @State private var showBroadcast = false
+    // Build 66: connect-card entrance sheet.
+    @State private var showConnectGuide = false
     // Build 64 partner-card form: local state only. The
     // password never enters chat/history and is cleared
     // when the card changes or emergency stop engages.
@@ -128,6 +130,7 @@ struct AureaChatHomeView: View {
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showMenu) { menuSheet }
         .sheet(isPresented: $showGift) { giftSheet }
+        .sheet(isPresented: $showConnectGuide) { connectGuideSheet }
         .sheet(isPresented: $showVoiceMemo) { voiceMemoSheet }
         .sheet(isPresented: $showSharedSpace) { sharedSpaceSheet }
         .sheet(isPresented: $showPhonePcLink) { phonePcLinkSheet }
@@ -537,7 +540,7 @@ struct AureaChatHomeView: View {
                 .font(.title3.weight(.bold)).foregroundStyle(Theme.ink)
             Text(session.prepared
                  ? "下の入力欄に指示を書くか、電話ボタンで音声で話してください。送信・購入・削除・署名の前には必ず承認カードが出ます。"
-                 : "まず「準備して待機する」を押してください（基板接続＋画面共有）。そのあと、下の入力欄や音声で指示できます。")
+                 : "開いてすぐ話しかけられます。画面を見せたいときは「準備して待機する」を押して画面共有を始めてください。下の入力欄や音声で指示できます。")
                 .font(.subheadline).foregroundStyle(Theme.ink2)
             if !session.prepared && !active {
                 Button("準備して待機する", action: primary)
@@ -1200,6 +1203,8 @@ struct AureaChatHomeView: View {
                 Button("詳細・履歴", systemImage: "clock.arrow.circlepath", action: openDetails)
                 Button("承認と安全・ログイン", systemImage: "shield.lefthalf.filled", action: openSettings)
                 Button("アフィリエイトコードのプレゼント", systemImage: "gift.fill") { showGift = true }
+                Button("連携カード（準備中）",
+                       systemImage: "link") { showConnectGuide = true }
             } label: {
                 Image(systemName: "plus")
                     .font(.body.weight(.bold))
@@ -1474,6 +1479,9 @@ struct AureaChatHomeView: View {
                     Button("スマホPC連動（準備中）") {
                         showMenu = false; showPhonePcLink = true
                     }
+                    Button("連携カード（準備中）") {
+                        showMenu = false; showConnectGuide = true
+                    }
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -1489,35 +1497,74 @@ struct AureaChatHomeView: View {
     }
 
     private var giftSheet: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                Image(systemName: "gift.fill")
-                    .font(.title2).foregroundStyle(Aurea.gold)
-                Text("アフィリエイトコードをプレゼント")
-                    .font(.headline).foregroundStyle(Theme.ink)
-                Text("準備中")
-                    .font(.caption2.weight(.bold))
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Aurea.warn.opacity(0.18), in: Capsule())
-                    .foregroundStyle(Aurea.warn)
-            }
-            Text("あなたの紹介コードを友だちにプレゼントできる機能を準備中です。コードの発行が始まったら、ここからそのまま共有できるようになります。")
-                .font(.subheadline).foregroundStyle(Theme.ink2)
-            Link(destination: URL(string: "https://aureaagent.com")!) {
-                Label("aureaagent.com を開く", systemImage: "arrow.up.right.square")
+        // 2026-12-23: sign-in + own affiliate code / agent
+        // email (準備中). Real values only after sign-in;
+        // see AureaAccountView / AureaAccountClient.
+        AureaAccountView { showGift = false }
+    }
+
+    /// Build 66 connect-card entrance: explains how to
+    /// ask, example buttons only fill the draft (nothing
+    /// is sent until the user sends it). Real connection
+    /// state comes from the server card; preparing cards
+    /// stay disabled there. Passwords never go via chat.
+    private var connectGuideSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
+                    Image(systemName: "link")
+                        .font(.title2).foregroundStyle(Aurea.gold)
+                    Text("連携カード").font(.headline)
+                        .foregroundStyle(Theme.ink)
+                    Text("準備中")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Aurea.warn.opacity(0.18),
+                                    in: Capsule())
+                        .foregroundStyle(Aurea.warn)
+                }
+                Text("連携したいサービスをチャットで言うと、"
+                    + "連携カードが出ます。カードの状態"
+                    + "（利用可能／準備中）はサーバーの"
+                    + "実際の状態で表示し、準備中のものは"
+                    + "押せません。")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.ink2)
+                Text("例をタップすると入力欄に入ります。"
+                    + "送信はあなたが押したときだけです。")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                ForEach(["Gmailを連携して",
+                         "Googleカレンダーを連携して",
+                         "連携できるサービスを教えて"],
+                        id: \.self) { example in
+                    Button(example) {
+                        draft = example
+                        showConnectGuide = false
+                        composerFocused = true
+                    }
+                    .frame(maxWidth: .infinity,
+                           minHeight: 44)
+                    .buttonStyle(
+                        InstrumentKey(fill: Theme.hero))
                     .font(.subheadline.bold())
+                }
+                Text("パスワードはチャットに入力しないで"
+                    + "ください。必要な場合はカード内の"
+                    + "安全な入力欄だけを使います。")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                Button("閉じる") { showConnectGuide = false }
                     .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(Theme.ink2)
             }
-            .buttonStyle(InstrumentKey(fill: Theme.hero))
-            Button("閉じる") { showGift = false }
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .foregroundStyle(Theme.ink2)
-            Spacer(minLength: 0)
+            .padding(20)
         }
-        .padding(20)
         .background(Theme.paper)
-        .presentationDetents([.height(320)])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("connect-guide-sheet")
     }
 
     // MARK: - Build 30 preparing sheets (no external send)

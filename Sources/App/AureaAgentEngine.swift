@@ -220,7 +220,7 @@ final class AureaAgentEngine: ObservableObject {
             return
         }
         guard session.prepared else {
-            append("先にホームで「準備して待機する」を押して、基板接続と画面共有を始めてください。")
+            append("先にホームで「準備して待機する」を押して、画面共有を始めてください。")
             return
         }
         // Re-running the same goal after a failure reuses the intent key,
