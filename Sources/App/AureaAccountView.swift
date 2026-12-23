@@ -34,13 +34,6 @@ struct AureaAccountView: View {
                     Text("あなたのアフィリエイトコードと"
                         + "エージェントメール")
                         .font(.headline).foregroundStyle(Theme.ink)
-                    Text("準備中")
-                        .font(.caption2.weight(.bold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Aurea.warn.opacity(0.18),
-                                    in: Capsule())
-                        .foregroundStyle(Aurea.warn)
                 }
 
                 if signedIn {
@@ -78,9 +71,9 @@ struct AureaAccountView: View {
 
     private var signInSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("サインインすると、あなた本人の招待コードと"
+            Text(AureaAffiliateFinish.signInGuide
                 + "エージェントメールアドレス"
-                + "（名前@aureamail.com）を表示します。")
+                + "（名前@aureamail.com）も表示します。")
                 .font(.subheadline).foregroundStyle(Theme.ink2)
             TextField("メールアドレス", text: $email)
                 .textContentType(.emailAddress)

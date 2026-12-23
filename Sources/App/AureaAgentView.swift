@@ -169,7 +169,7 @@ struct AureaAgentView: View {
                         signedIn = false
                     }
                 } else {
-                    Text("未ログイン（課金なし・準備中）")
+                    Text("未ログイン（課金なし）")
                     Link("aureaagent.com でログインする",
                          destination: URL(string: "https://aureaagent.com/signin")!)
                     SecureField("ログイン情報を貼り付け", text: $tokenInput)
@@ -203,7 +203,7 @@ struct AureaAgentView: View {
                     .accessibilityIdentifier("perf-log-summary")
             }
         }
-        .navigationTitle("承認と安全・ログイン（準備中）")
+        .navigationTitle("承認と安全・ログイン")
         .confirmationDialog(
             "承認をOFFにしますか？",
             isPresented: Binding(get: { confirmCategory != nil },

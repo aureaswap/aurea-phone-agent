@@ -52,7 +52,6 @@ struct AureaChatHomeView: View {
     @State private var showSharedSpace = false
     @State private var showPhonePcLink = false
     @State private var voiceMemoStartedAt: Date?
-    @State private var voiceMemoDurations: [Double] = []
     @State private var voiceMemoNotice = ""
     // Build 76: real on-device voice memo (record +
     // on-device transcription, audio deleted after).
@@ -2320,6 +2319,12 @@ struct AureaChatHomeView: View {
                 }
                 .pickerStyle(.menu)
                 .accessibilityIdentifier("shared-scope")
+                Text(AureaSharedSpaceFinish
+                    .scopeExplanation(sharedScope))
+                    .font(.footnote).foregroundStyle(Theme.ink2)
+                Text(AureaSharedSpaceFinish
+                    .secretExclusionNotice)
+                    .font(.footnote).foregroundStyle(Theme.ink2)
                 TextField("提案（例: 来週の空き時間を合わせたい）",
                           text: $sharedDraft, axis: .vertical)
                     .lineLimit(2...4)
@@ -2329,12 +2334,22 @@ struct AureaChatHomeView: View {
                           systemImage: "lock.fill")
                         .font(.footnote).foregroundStyle(Theme.stop)
                 }
-                Toggle("内容を確認して承認する",
+                Toggle(AureaSharedSpaceFinish.consentLabel,
                        isOn: $sharedApproved)
                     .font(.subheadline)
                 Button("提案を記録する（外部送信なし・準備中）") {
-                    sharedNotice =
-                        "提案をこの画面に記録しました（共有範囲: \(sharedScope.label)）。外部送信はしていません（準備中）。"
+                    if let next = AureaSharedSpaceFinish
+                        .recording(sharedProposals,
+                                   text: sharedDraft,
+                                   scope: sharedScope,
+                                   consented: sharedApproved) {
+                        sharedProposals = next
+                        sharedNotice =
+                            "提案をこのiPhoneに記録しました（共有範囲: \(sharedScope.label)）。外部送信はしていません（準備中）。取り消しもできます。"
+                    } else {
+                        sharedNotice =
+                            "記録できませんでした。同意と内容を確認してください（秘密情報は記録しません）。"
+                    }
                     sharedDraft = ""
                     sharedApproved = false
                 }
@@ -2346,6 +2361,38 @@ struct AureaChatHomeView: View {
                 if !sharedNotice.isEmpty {
                     Text(sharedNotice)
                         .font(.subheadline).foregroundStyle(Theme.ink2)
+                }
+                if !sharedProposals.isEmpty {
+                    Text("記録した提案: \(sharedProposals.count)件（このiPhoneの中だけ）")
+                        .font(.footnote).foregroundStyle(Theme.ink2)
+                    ForEach(Array(sharedProposals.enumerated()),
+                            id: \.offset) { index, proposal in
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading,
+                                   spacing: 2) {
+                                Text(AureaSecretRedactor
+                                    .redact(proposal.text))
+                                    .font(.subheadline)
+                                    .foregroundStyle(Theme.ink)
+                                Text("共有範囲: \(proposal.scope.label)")
+                                    .font(.footnote)
+                                    .foregroundStyle(Theme.ink2)
+                            }
+                            Spacer(minLength: 0)
+                            Button(AureaSharedSpaceFinish
+                                .revokeLabel) {
+                                sharedProposals =
+                                    AureaSharedSpaceFinish
+                                    .revoking(sharedProposals,
+                                              at: index)
+                                sharedNotice =
+                                    "提案を取り消しました。同意も終わりました。"
+                            }
+                            .font(.footnote)
+                            .frame(minHeight: 44)
+                            .foregroundStyle(Theme.stop)
+                        }
+                    }
                 }
                 Button("閉じる") { showSharedSpace = false }
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -2381,6 +2428,32 @@ struct AureaChatHomeView: View {
                     .font(.subheadline).foregroundStyle(Theme.ink2)
                 Text(AureaPhonePcLink.preparingNotice)
                     .font(.footnote).foregroundStyle(Theme.ink2)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(AureaPhonePcFinish.connectionLabel(
+                        paired: pcPaired))
+                    Text(AureaPhonePcFinish.stopLabel(
+                        emergencyStopped:
+                            safety.emergencyStopped))
+                    Text(AureaPhonePcFinish.approvalLabel(
+                        approvedCount: pcApproved.count,
+                        totalCount:
+                            AureaPhonePcApprovalCard
+                            .cards.count))
+                }
+                .font(.footnote).foregroundStyle(Theme.ink2)
+                .accessibilityIdentifier("pc-status")
+                if pcPaired {
+                    Button(AureaPhonePcFinish.unpairLabel) {
+                        AureaKeychain.pcLinkToken = ""
+                        pcPaired = false
+                        pcNotice = AureaPhonePcFinish
+                            .unpairedNotice
+                    }
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(Theme.stop)
+                    .accessibilityIdentifier("pc-unpair")
+                }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("PCとつなぐ（同じWi-Fi）")
                         .font(.subheadline.bold())
@@ -2557,6 +2630,7 @@ struct AureaChatHomeView: View {
                    let token = object?["token"] as? String,
                    !token.isEmpty {
                     AureaKeychain.pcLinkToken = token
+                    pcPaired = true
                     pcPairCode = ""
                     pcNotice = "PCとつながりました。承認待ちと終わったときだけ通知します（準備中）。"
                 } else {

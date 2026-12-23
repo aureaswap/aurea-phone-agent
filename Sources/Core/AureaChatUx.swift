@@ -80,7 +80,7 @@ enum AureaChatUx {
     static let voiceMemoTooShortMessage =
         "短すぎるため音声メモを保存しませんでした。"
     static let voiceMemoPreparingLabel =
-        "音声メモを録る（端末内のみ・準備中）"
+        "音声メモを録る（端末内のみ）"
     // Build 35: sheet shows elapsed time and each kept take
     // as m:ss. Still length only, on-device, no audio/path.
     static func voiceMemoDurationLabel(seconds: Double)
@@ -90,7 +90,7 @@ enum AureaChatUx {
         return "\(total / 60):\(rest < 10 ? "0" : "")\(rest)"
     }
     static let voiceMemoOnDeviceNotice =
-        "このiPhoneの中だけに残ります。外部へ送信しません（準備中）。"
+        "このiPhoneの中だけに残ります。外部へ送信しません。"
 }
 
 /// Build 40 pin: one pinned message, shown at the top of

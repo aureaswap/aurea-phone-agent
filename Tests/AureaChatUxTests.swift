@@ -119,7 +119,7 @@ expectEqual(AureaChatUx.voiceMemoDurationLabel(seconds: 65), "1:05")
 expectEqual(AureaChatUx.voiceMemoDurationLabel(seconds: 600), "10:00")
 expectEqual(AureaChatUx.voiceMemoDurationLabel(seconds: -3), "0:00")
 expect(AureaChatUx.voiceMemoOnDeviceNotice.contains("外部へ送信しません"))
-expect(AureaChatUx.voiceMemoPreparingLabel.contains("準備中"))
+expect(!AureaChatUx.voiceMemoPreparingLabel.contains("準備中"))
 
 // Build 37 queue: order, cap, dedupe, dequeue, label
 var queue: [String] = []
@@ -829,6 +829,59 @@ expect(!AureaVideoAttach.confirmText(
     name: "clip.mp4", ask: "秘密の自由文")
     .contains("秘密の自由文"))
 expect(AureaVideoAttach.sendDisabledLabel.contains("準備中"))
+
+
+// Build 76: preparing items finished.
+expect(!AureaVoiceMemoReal.menuLabel.contains("準備中"))
+expect(AureaVoiceMemoReal.storageNotice.contains("消します"))
+expect(AureaVoiceMemoReal.canStart(micGranted: true,
+    speechGranted: true, onDeviceSupported: true))
+expect(!AureaVoiceMemoReal.canStart(micGranted: true,
+    speechGranted: true, onDeviceSupported: false))
+expect(!AureaVoiceMemoReal.canStart(micGranted: false,
+    speechGranted: true, onDeviceSupported: true))
+expectEqual(AureaVoiceMemoReal.startBlockNotice(
+    micGranted: true, speechGranted: true,
+    onDeviceSupported: false),
+    AureaVoiceMemoReal.onDeviceUnavailableNotice)
+expectEqual(AureaVoiceMemoReal.cleanedTranscript("  こんにちは "),
+            "こんにちは")
+expectEqual(AureaVoiceMemoReal.cleanedTranscript("   "), nil)
+expect(AureaVoiceMemoReal.shouldAutoStop(seconds: 120))
+expect(!AureaVoiceMemoReal.shouldAutoStop(seconds: 60))
+expect(!AureaConnectEntrance.menuLabel.contains("準備中"))
+expect(AureaConnectEntrance.entranceURL
+    .hasPrefix("https://aureaswap.com/"))
+expect(AureaConnectEntrance.stateNotice.contains("準備中"))
+expect(!AureaAffiliateFinish.menuLabel.contains("準備中"))
+expect(AureaSharedSpaceFinish.scopeExplanation(.freeTimeOnly)
+    .contains("空いている時間帯だけ"))
+expect(AureaSharedSpaceFinish.secretExclusionNotice
+    .contains("入りません"))
+let shared0: [AureaSharedSpaceFinish.Proposal] = []
+expectEqual(AureaSharedSpaceFinish.recording(shared0,
+    text: "来週合わせたい", scope: .freeTimeOnly,
+    consented: false), nil)
+expectEqual(AureaSharedSpaceFinish.recording(shared0,
+    text: "パスワードは1234", scope: .details,
+    consented: true), nil)
+let shared1 = AureaSharedSpaceFinish.recording(shared0,
+    text: "来週合わせたい", scope: .freeTimeOnly,
+    consented: true) ?? []
+expectEqual(shared1.count, 1)
+expectEqual(AureaSharedSpaceFinish.revoking(shared1, at: 0)
+    .count, 0)
+expectEqual(AureaSharedSpaceFinish.revoking(shared1, at: 9)
+    .count, 1)
+expect(AureaPhonePcFinish.connectionLabel(paired: true)
+    .contains("ペアリング済み"))
+expect(AureaPhonePcFinish.connectionLabel(paired: false)
+    .contains("まだ"))
+expect(AureaPhonePcFinish.stopLabel(emergencyStopped: true)
+    .contains("緊急停止中"))
+expectEqual(AureaPhonePcFinish.approvalLabel(
+    approvedCount: 2, totalCount: 4),
+    "承認カテゴリ: 2/4 件を承認中")
 
 finish("AureaChatUxTests")
 
