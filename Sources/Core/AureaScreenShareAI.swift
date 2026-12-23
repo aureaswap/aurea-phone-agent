@@ -1,4 +1,4 @@
-// AUREA Dive build 65: screen-share frame -> AI path.
+// AUREA Dive build 65/67: screen-share frame -> AI path.
 // Default OFF and 準備中. A frame may leave the phone only
 // when every gate passes: explicit consent toggle ON,
 // sharing active, emergency stop off, per-send approval
@@ -157,32 +157,65 @@ enum AureaScreenShareAI {
         "カード番号", "セキュリティコード",
     ]
 
+    /// Exact phrases from this app's own share sheet /
+    /// approval alert (build 67). The sheet itself warns
+    /// about password screens, so OCR of our own sheet
+    /// must not self-trigger. Only these exact phrases
+    /// are removed before checking; any other secret
+    /// word (a real password field, an OTP prompt, ...)
+    /// still blocks the send.
+    static let ownUIPhrases = [
+        "パスワードや認証コードの画面と判定したら送らず、"
+            + "フレームも消します",
+        "パスワードや認証コードの画面では送りません",
+        "パスワードや認証コードの画面の可能性があるため"
+            + "送らず、フレームを消しました",
+        "パスワードはチャットに入力しないでください",
+        "パスワードや支払い情報は共有できません",
+    ]
+
+    /// OCR text with whitespace removed and our own
+    /// warning phrases stripped (OCR line breaks vary).
+    static func strippingOwnUI(_ ocrText: String) -> String {
+        var text = ocrText.lowercased()
+            .filter { !$0.isWhitespace }
+        for phrase in ownUIPhrases {
+            let p = phrase.lowercased()
+                .filter { !$0.isWhitespace }
+            text = text.replacingOccurrences(of: p, with: "")
+        }
+        return text
+    }
+
     /// True when OCR text looks like a password / OTP /
     /// secret screen. Returns only a Bool; the text is
     /// never stored, logged or sent.
     static func isSecretScreen(ocrText: String) -> Bool {
-        let text = ocrText.lowercased()
-        if secretWords.contains(where: { text.contains($0) }) {
+        let text = strippingOwnUI(ocrText)
+        if secretWords.contains(where: {
+            text.contains($0.filter { !$0.isWhitespace })
+        }) {
             return true
         }
+        let raw = ocrText.lowercased()
         // Card-like grouped digits: 4-4-4-4 (spaces/dashes).
-        if text.range(
+        if raw.range(
             of: #"\b\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{4}\b"#,
             options: .regularExpression) != nil {
             return true
         }
         // Long hex secret (private-key shaped).
-        if text.range(
+        if raw.range(
             of: #"\b(0x)?[0-9a-f]{40,}\b"#,
             options: .regularExpression) != nil {
             return true
         }
         // Masked password dots next to a login-ish word.
-        if text.contains("●●●") || text.contains("•••") {
+        if raw.contains("●●●") || raw.contains("•••") {
             let loginWords = ["ログイン", "サインイン",
                               "login", "sign in"]
             if loginWords.contains(where: {
-                text.contains($0)
+                text.contains($0.filter { !$0.isWhitespace })
             }) {
                 return true
             }

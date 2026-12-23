@@ -74,6 +74,29 @@ expect(!AureaScreenShareAI.isSecretScreen(
     ocrText: "今日の天気は晴れです。ニュース一覧"))
 expect(!AureaScreenShareAI.isSecretScreen(
     ocrText: "Safari aureaswap.com AIチャット"))
+// Build 67: our own share-sheet warning must not
+// self-trigger, even with OCR line breaks.
+expect(!AureaScreenShareAI.isSecretScreen(
+    ocrText: "画面をAIに見せる（準備中）\n"
+        + "共有中の画面をAIへ送ることを許可する（既定OFF）\n"
+        + "パスワードや認証コードの\n"
+        + "画面と判定したら送らず、フレームも消します。\n"
+        + "今の画面をAIに聞く"))
+expect(!AureaScreenShareAI.isSecretScreen(
+    ocrText: "縮小した今の画面1枚だけをAIへ送ります。"
+        + "パスワードや認証コードの画面では送りません。"))
+// ...but a real secret field next to our warning
+// still blocks.
+expect(AureaScreenShareAI.isSecretScreen(
+    ocrText: "パスワードや認証コードの画面では送りません。\n"
+        + "パスワードを入力してください"))
+expect(AureaScreenShareAI.isSecretScreen(
+    ocrText: "パスワードや認証コードの画面では送りません\n"
+        + "認証コード 123456"))
+expect(AureaScreenShareAI.isSecretScreen(
+    ocrText: "Enter your verification code"))
+expect(AureaScreenShareAI.isSecretScreen(
+    ocrText: "4111 1111 1111 1111"))
 
 // Downscale plan: cap 720, keep aspect, never upscale.
 let big = AureaScreenShareAI.targetSize(
