@@ -985,6 +985,120 @@ enum AureaSharedInbox {
     }
 }
 
+
+/// Build 69 work log + undo: a visible, on-device list
+/// of recent local actions (memory add/remove/clear,
+/// pin changes). Only the latest memory change can be
+/// undone, and undo restores the exact prior notes.
+/// Nothing is sent anywhere; details are redacted
+/// before storage like chat history. Actions that
+/// already left the device are never listed as
+/// undoable.
+enum AureaWorkLog {
+    static let menuLabel = "作業履歴（準備中）"
+    static let title = "作業履歴"
+    static let maxCount = 30
+    static let emptyMessage =
+        "まだ作業履歴はありません。"
+    static let notice =
+        "このiPhoneの中だけに残ります。外部へ送信しません。"
+        + "取り消せるのは直近の記憶の変更だけです。"
+    static let undoLabel = "直近の変更を取り消す"
+    struct Entry: Equatable {
+        let kind: String
+        let detail: String
+        let payload: String
+        let at: Double
+    }
+    static func entry(kind: String, detail: String,
+                      payload: String = "",
+                      at: Double) -> Entry {
+        Entry(kind: kind,
+              detail: String(AureaSecretRedactor
+                  .redact(detail).prefix(120)),
+              payload: payload, at: at)
+    }
+    static func recording(_ entries: [Entry],
+                          _ new: Entry) -> [Entry] {
+        Array((entries + [new]).suffix(maxCount))
+    }
+    static func label(_ e: Entry) -> String {
+        switch e.kind {
+        case "memoryAdded":
+            return "記憶を追加: \(e.detail)"
+        case "memoryRemoved":
+            return "記憶を削除: \(e.detail)"
+        case "memoryCleared":
+            return "記憶を全部削除（\(e.detail)件）"
+        case "pinSet":
+            return "ピン留め: \(e.detail)"
+        case "pinCleared":
+            return "ピン留めを解除"
+        case "undone":
+            return "取り消し: \(e.detail)"
+        default:
+            return e.detail
+        }
+    }
+    static func canUndo(_ e: Entry?) -> Bool {
+        guard let e else { return false }
+        return ["memoryAdded", "memoryRemoved",
+                "memoryCleared"].contains(e.kind)
+    }
+    /// Notes after undoing `e`, or nil when the entry
+    /// is not undoable or no longer matches the notes.
+    static func notesAfterUndo(_ e: Entry,
+                               notes: [String])
+        -> [String]? {
+        switch e.kind {
+        case "memoryAdded":
+            guard notes.contains(e.detail) else {
+                return nil
+            }
+            return notes.filter { $0 != e.detail }
+        case "memoryRemoved":
+            guard !notes.contains(e.detail) else {
+                return nil
+            }
+            return AureaMemoryNotes.adding(notes,
+                                           e.detail)
+        case "memoryCleared":
+            return AureaMemoryNotes.decode(e.payload)
+        default:
+            return nil
+        }
+    }
+    static func encode(_ entries: [Entry]) -> String {
+        let rows: [[String: Any]] = entries
+            .suffix(maxCount).map {
+                ["kind": $0.kind, "detail": $0.detail,
+                 "payload": $0.payload, "at": $0.at]
+            }
+        guard let data = try? JSONSerialization.data(
+            withJSONObject: rows),
+              let text = String(data: data,
+                                encoding: .utf8)
+        else { return "[]" }
+        return text
+    }
+    static func decode(_ text: String?) -> [Entry] {
+        guard let text, let data = text.data(using: .utf8),
+              let rows = try? JSONSerialization
+                  .jsonObject(with: data)
+                  as? [[String: Any]]
+        else { return [] }
+        return Array(rows.compactMap { row in
+            guard let kind = row["kind"] as? String,
+                  let detail = row["detail"] as? String
+            else { return nil }
+            return entry(
+                kind: kind, detail: detail,
+                payload: row["payload"] as? String ?? "",
+                at: row["at"] as? Double ?? 0)
+        }.suffix(maxCount))
+    }
+}
+
 enum AureaA11y {
     static let minTapTarget = 44.0
     static func bubbleLabel(mine: Bool, text: String)

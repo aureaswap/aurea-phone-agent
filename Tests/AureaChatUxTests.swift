@@ -572,4 +572,51 @@ expect(AureaEmergencyClearLayout.isLargeEnough(
 expect(AureaEmergencyClearLayout.hint
     .contains("自動で再開しません"))
 
+
+// Build 69 work log + undo.
+expect(AureaWorkLog.menuLabel.contains("準備中"))
+expect(AureaWorkLog.notice.contains("外部へ送信しません"))
+expect(AureaWorkLog.notice.contains("直近の記憶の変更だけ"))
+let wlAdd = AureaWorkLog.entry(
+    kind: "memoryAdded", detail: "犬の名前はポチ", at: 1)
+expectEqual(AureaWorkLog.label(wlAdd),
+            "記憶を追加: 犬の名前はポチ")
+expect(AureaWorkLog.canUndo(wlAdd))
+expectEqual(AureaWorkLog.notesAfterUndo(
+    wlAdd, notes: ["犬の名前はポチ"]), [])
+expect(AureaWorkLog.notesAfterUndo(
+    wlAdd, notes: []) == nil)
+let wlRemove = AureaWorkLog.entry(
+    kind: "memoryRemoved", detail: "a", at: 2)
+expectEqual(AureaWorkLog.notesAfterUndo(
+    wlRemove, notes: ["b"]), ["b", "a"])
+expect(AureaWorkLog.notesAfterUndo(
+    wlRemove, notes: ["a"]) == nil)
+let wlClear = AureaWorkLog.entry(
+    kind: "memoryCleared", detail: "2",
+    payload: AureaMemoryNotes.encode(["a", "b"]), at: 3)
+expectEqual(AureaWorkLog.label(wlClear),
+            "記憶を全部削除（2件）")
+expectEqual(AureaWorkLog.notesAfterUndo(
+    wlClear, notes: []), ["a", "b"])
+let wlPin = AureaWorkLog.entry(
+    kind: "pinSet", detail: "x", at: 4)
+expect(!AureaWorkLog.canUndo(wlPin))
+expect(AureaWorkLog.notesAfterUndo(
+    wlPin, notes: []) == nil)
+expect(!AureaWorkLog.canUndo(nil))
+let wlMany = (1...35).map {
+    AureaWorkLog.entry(kind: "pinSet",
+                       detail: "n\($0)", at: Double($0))
+}
+expectEqual(wlMany.reduce([AureaWorkLog.Entry]()) {
+    AureaWorkLog.recording($0, $1)
+}.count, 30)
+expectEqual(AureaWorkLog.decode(
+    AureaWorkLog.encode([wlAdd, wlRemove])),
+    [wlAdd, wlRemove])
+expectEqual(AureaWorkLog.decode("not json"), [])
+expectEqual(AureaWorkLog.decode(nil), [])
+
 finish("AureaChatUxTests")
+

@@ -73,6 +73,9 @@ struct AureaChatHomeView: View {
     @State private var confirmClearMemory = false
     // Build 68: browser share guide sheet.
     @State private var showBrowserGuide = false
+    // Build 69: work log + undo sheet.
+    @State private var showWorkLog = false
+    @State private var confirmClearWorkLog = false
     // Build 52: picked attachments wait here for the
     // pre-send preview; cancel is silent.
     struct PendingAttachment {
@@ -144,6 +147,9 @@ struct AureaChatHomeView: View {
         .sheet(isPresented: $showMemory) { memorySheet }
         .sheet(isPresented: $showBrowserGuide) {
             browserGuideSheet
+        }
+        .sheet(isPresented: $showWorkLog) {
+            workLogSheet
         }
         .onAppear { consumeSharedInbox() }
         .onOpenURL { url in
@@ -514,6 +520,90 @@ struct AureaChatHomeView: View {
         .presentationDetents([.height(420)])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("browser-guide-sheet")
+    }
+
+
+    // MARK: - Build 69 work log + undo
+
+    private var workLogSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .foregroundStyle(Aurea.gold)
+                    Text(AureaWorkLog.title)
+                        .font(.headline)
+                        .foregroundStyle(Theme.ink)
+                    Text("準備中")
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Aurea.gold.opacity(0.25),
+                                    in: Capsule())
+                        .foregroundStyle(Theme.ink)
+                }
+                Text(AureaWorkLog.notice)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                if AureaWorkLog.canUndo(prefs.workLog.last) {
+                    Button(AureaWorkLog.undoLabel) {
+                        prefs.undoLastWork()
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity,
+                           minHeight: 44)
+                    .accessibilityIdentifier("worklog-undo")
+                }
+                if prefs.workLog.isEmpty {
+                    Text(AureaWorkLog.emptyMessage)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink2)
+                }
+                ForEach(Array(prefs.workLog.reversed()
+                    .enumerated()), id: \.offset) {
+                    _, entry in
+                    HStack(alignment: .top, spacing: 8) {
+                        Text(AureaWorkLog.label(entry))
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.ink)
+                            .frame(maxWidth: .infinity,
+                                   alignment: .leading)
+                        Text(Date(timeIntervalSince1970:
+                                      entry.at),
+                             style: .time)
+                            .font(.caption)
+                            .foregroundStyle(Theme.ink2)
+                    }
+                }
+                if !prefs.workLog.isEmpty {
+                    Button("履歴を消す") {
+                        confirmClearWorkLog = true
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .foregroundStyle(Theme.stop)
+                    .accessibilityIdentifier(
+                        "worklog-clear")
+                }
+                Button("閉じる") { showWorkLog = false }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(Theme.ink2)
+            }
+            .padding(20)
+        }
+        .background(Theme.paper)
+        .presentationDetents([.height(520)])
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("worklog-sheet")
+        .confirmationDialog(
+            "作業履歴を消しますか",
+            isPresented: $confirmClearWorkLog,
+            titleVisibility: .visible) {
+            Button("消す", role: .destructive) {
+                prefs.clearWorkLog()
+            }
+            Button("やめる", role: .cancel) {}
+        }
     }
 
     // MARK: - Build 41 search
@@ -1385,6 +1475,10 @@ struct AureaChatHomeView: View {
                 Button(AureaSharedInbox.menuLabel,
                        systemImage: "safari") {
                     showBrowserGuide = true
+                }
+                Button(AureaWorkLog.menuLabel,
+                       systemImage: "clock.arrow.circlepath") {
+                    showWorkLog = true
                 }
             } label: {
                 Image(systemName: "plus")

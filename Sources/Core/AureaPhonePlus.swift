@@ -339,6 +339,10 @@ final class AureaPhonePreferences: ObservableObject {
     /// Build 68: visible memory notes (redacted),
     /// on-device only; replies do not use them yet.
     @Published private(set) var memoryNotes: [String]
+    /// Build 69: visible work log (redacted),
+    /// on-device only; latest memory change undoable.
+    @Published private(set) var workLog:
+        [AureaWorkLog.Entry]
 
     private let defaults: UserDefaults
     private static let personaKey = "aurea.voicePersona"
@@ -346,6 +350,7 @@ final class AureaPhonePreferences: ObservableObject {
     private static let historyKey = "aurea.chatHistory"
     private static let pinKey = "aurea.pinnedText"
     private static let memoryKey = "aurea.memoryNotes"
+    private static let workLogKey = "aurea.workLog"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -364,31 +369,98 @@ final class AureaPhonePreferences: ObservableObject {
         pinnedText = (pin?.isEmpty == false) ? pin : nil
         memoryNotes = AureaMemoryNotes.decode(
             defaults.string(forKey: Self.memoryKey))
+        workLog = AureaWorkLog.decode(
+            defaults.string(forKey: Self.workLogKey))
+    }
+
+    private func recordWork(kind: String,
+                            detail: String,
+                            payload: String = "") {
+        workLog = AureaWorkLog.recording(
+            workLog,
+            AureaWorkLog.entry(
+                kind: kind, detail: detail,
+                payload: payload,
+                at: Date().timeIntervalSince1970))
+        defaults.set(AureaWorkLog.encode(workLog),
+                     forKey: Self.workLogKey)
+    }
+
+    /// Undo the latest entry when it is a memory
+    /// change. Returns false (and changes nothing)
+    /// otherwise. Undo itself is logged, not undoable.
+    @discardableResult
+    func undoLastWork() -> Bool {
+        guard let last = workLog.last,
+              AureaWorkLog.canUndo(last),
+              let restored = AureaWorkLog.notesAfterUndo(
+                  last, notes: memoryNotes)
+        else { return false }
+        memoryNotes = restored
+        defaults.set(AureaMemoryNotes.encode(memoryNotes),
+                     forKey: Self.memoryKey)
+        recordWork(kind: "undone",
+                   detail: AureaWorkLog.label(last))
+        return true
+    }
+
+    func clearWorkLog() {
+        workLog = []
+        defaults.set(AureaWorkLog.encode([]),
+                     forKey: Self.workLogKey)
     }
 
     func addMemoryNote(_ text: String) {
+        let before = memoryNotes
         memoryNotes = AureaMemoryNotes.adding(
             memoryNotes, text)
         defaults.set(AureaMemoryNotes.encode(memoryNotes),
                      forKey: Self.memoryKey)
+        if memoryNotes != before,
+           let added = memoryNotes.last {
+            recordWork(kind: "memoryAdded",
+                       detail: added)
+        }
     }
 
     func removeMemoryNote(at index: Int) {
+        guard memoryNotes.indices.contains(index)
+        else { return }
+        let removed = memoryNotes[index]
         memoryNotes = AureaMemoryNotes.removing(
             memoryNotes, at: index)
         defaults.set(AureaMemoryNotes.encode(memoryNotes),
                      forKey: Self.memoryKey)
+        recordWork(kind: "memoryRemoved",
+                   detail: removed)
     }
 
     func clearMemoryNotes() {
+        guard !memoryNotes.isEmpty else { return }
+        let snapshot = AureaMemoryNotes.encode(
+            memoryNotes)
+        let count = memoryNotes.count
         memoryNotes = []
         defaults.set(AureaMemoryNotes.encode([]),
                      forKey: Self.memoryKey)
+        recordWork(kind: "memoryCleared",
+                   detail: String(count),
+                   payload: snapshot)
     }
 
     func setPinnedText(_ text: String?) {
+        let before = pinnedText
         pinnedText = text.map { AureaChatPin.pinnedText($0) }
         defaults.set(pinnedText ?? "", forKey: Self.pinKey)
+        if pinnedText != before {
+            if let pinnedText {
+                recordWork(kind: "pinSet",
+                           detail: pinnedText)
+            } else {
+                recordWork(kind: "pinCleared",
+                           detail: "")
+            }
+        }
     }
 
     func setVoicePersona(_ persona: AureaVoicePersona) {
