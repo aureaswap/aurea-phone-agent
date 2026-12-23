@@ -1359,6 +1359,91 @@ enum AureaAttachmentAsk {
     }
 }
 
+/// Build 74: in-app credits + paid plans (preparing).
+/// The balance is shown only when the signed-in account
+/// returns a real value; nothing is fabricated. Buying
+/// (one-off credits and monthly plans) is not wired to
+/// any payment route yet, so every purchase entrance is
+/// disabled with the reason shown. Prices are USD only.
+enum AureaCreditsPlan {
+    static let menuLabel = "クレジット・有料プラン（準備中）"
+    static let title = "クレジット・有料プラン"
+    static let notice =
+        "アプリ内での購入は準備中です。"
+        + "いまはプランの内容と残高の確認だけできます。"
+    static let purchaseDisabledReason =
+        "購入は準備中です。決済はまだ行われません。"
+    static let signInMessage =
+        "サインインすると残高が見えます。"
+    static let linkMessage =
+        "アカウントの紐づけが終わると残高が見えます。"
+    static let unavailableMessage =
+        "残高を取得できませんでした。少し待ってから"
+        + "もう一度開いてください。"
+
+    struct Plan: Equatable {
+        let name: String
+        let priceUSD: Int
+        let credits: Int
+        var line: String {
+            "\(name) $\(priceUSD)/月で\(credits)クレジット"
+        }
+    }
+
+    static let plans: [Plan] = [
+        Plan(name: "Light", priceUSD: 9, credits: 10),
+        Plan(name: "Standard", priceUSD: 29, credits: 34),
+        Plan(name: "Pro", priceUSD: 79, credits: 100),
+    ]
+
+    enum BalanceState: Equatable {
+        case amount(Double)
+        case signInRequired
+        case linkRequired
+        case unavailable
+        var message: String {
+            switch self {
+            case .amount(let value):
+                return "残高: "
+                    + AureaCreditsPlan.format(value)
+                    + "クレジット"
+            case .signInRequired:
+                return AureaCreditsPlan.signInMessage
+            case .linkRequired:
+                return AureaCreditsPlan.linkMessage
+            case .unavailable:
+                return AureaCreditsPlan.unavailableMessage
+            }
+        }
+    }
+
+    /// Classify a credit_balance() reply. A balance is
+    /// shown only for a registered account with a real
+    /// numeric value; anything else stays an explicit
+    /// non-amount state.
+    static func classifyBalance(
+        signedIn: Bool, registered: Bool?,
+        balance: Double?) -> BalanceState {
+        if !signedIn { return .signInRequired }
+        if registered == false { return .linkRequired }
+        guard registered == true, let balance,
+              balance.isFinite, balance >= 0 else {
+            return .unavailable
+        }
+        return .amount(balance)
+    }
+
+    static func format(_ value: Double) -> String {
+        if value == value.rounded() {
+            return String(Int(value))
+        }
+        var text = String(format: "%.2f", value)
+        while text.hasSuffix("0") { text.removeLast() }
+        if text.hasSuffix(".") { text.removeLast() }
+        return text
+    }
+}
+
 enum AureaA11y {
     static let minTapTarget = 44.0
     static func bubbleLabel(mine: Bool, text: String)

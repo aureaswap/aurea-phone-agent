@@ -754,5 +754,44 @@ expect(AureaMemoryRecall.reply(
     .contains("伏せています"))
 expect(AureaMemoryRecall.notice.contains("準備中"))
 
+// Build 74 credits + paid plans (preparing).
+expectEqual(AureaCreditsPlan.plans.count, 3)
+expectEqual(AureaCreditsPlan.plans[0].line,
+            "Light $9/月で10クレジット")
+expectEqual(AureaCreditsPlan.plans[1].line,
+            "Standard $29/月で34クレジット")
+expectEqual(AureaCreditsPlan.plans[2].line,
+            "Pro $79/月で100クレジット")
+expect(AureaCreditsPlan.menuLabel.contains("準備中"))
+expect(AureaCreditsPlan.notice.contains("準備中"))
+expect(AureaCreditsPlan.purchaseDisabledReason
+    .contains("決済はまだ行われません"))
+expectEqual(AureaCreditsPlan.classifyBalance(
+    signedIn: false, registered: true, balance: 10),
+    .signInRequired)
+expectEqual(AureaCreditsPlan.classifyBalance(
+    signedIn: true, registered: false, balance: 10),
+    .linkRequired)
+expectEqual(AureaCreditsPlan.classifyBalance(
+    signedIn: true, registered: true, balance: 12.5),
+    .amount(12.5))
+expectEqual(AureaCreditsPlan.classifyBalance(
+    signedIn: true, registered: true, balance: nil),
+    .unavailable)
+expectEqual(AureaCreditsPlan.classifyBalance(
+    signedIn: true, registered: nil, balance: 3),
+    .unavailable)
+expectEqual(AureaCreditsPlan.classifyBalance(
+    signedIn: true, registered: true, balance: -1),
+    .unavailable)
+expectEqual(AureaCreditsPlan.BalanceState
+    .amount(10).message, "残高: 10クレジット")
+expectEqual(AureaCreditsPlan.BalanceState
+    .amount(12.50).message, "残高: 12.5クレジット")
+expect(AureaCreditsPlan.BalanceState
+    .signInRequired.message.contains("サインイン"))
+expect(!AureaCreditsPlan.plans.map(\.line)
+    .joined().contains("¥"))
+
 finish("AureaChatUxTests")
 

@@ -299,6 +299,27 @@ struct AureaAccountClient {
             signedIn: signedInFlag)
     }
 
+    /// Build 74: real credit balance for the signed-in
+    /// account (credit_balance RPC, same as the web).
+    /// Not signed in / not linked / unreadable replies
+    /// stay explicit non-amount states; no value is
+    /// invented and no purchase happens here.
+    func creditBalanceState()
+        async -> AureaCreditsPlan.BalanceState {
+        guard signedIn else {
+            return AureaCreditsPlan.classifyBalance(
+                signedIn: false, registered: nil,
+                balance: nil)
+        }
+        let json = await rpc("credit_balance", [:])
+        let balance = (json["balance"] as? NSNumber)?
+            .doubleValue
+        return AureaCreditsPlan.classifyBalance(
+            signedIn: true,
+            registered: json["registered"] as? Bool,
+            balance: balance)
+    }
+
     private func rpc(_ name: String, _ body: [String: Any])
         async -> [String: Any] {
         await post(

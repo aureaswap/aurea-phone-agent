@@ -79,6 +79,10 @@ struct AureaChatHomeView: View {
     // Build 70: notice inbox sheet.
     @State private var showNotices = false
     @State private var confirmClearNotices = false
+    // Build 74: credits + paid plans sheet (preparing).
+    @State private var showCredits = false
+    @State private var creditBalance:
+        AureaCreditsPlan.BalanceState? = nil
     // Build 52: picked attachments wait here for the
     // pre-send preview; cancel is silent.
     struct PendingAttachment {
@@ -158,6 +162,9 @@ struct AureaChatHomeView: View {
         }
         .sheet(isPresented: $showNotices) {
             noticeSheet
+        }
+        .sheet(isPresented: $showCredits) {
+            creditsSheet
         }
         .onAppear { consumeSharedInbox() }
         .onOpenURL { url in
@@ -702,6 +709,85 @@ struct AureaChatHomeView: View {
                 prefs.clearNotices()
             }
             Button("やめる", role: .cancel) {}
+        }
+    }
+
+    // MARK: - Build 74 credits + paid plans (preparing)
+
+    private var creditsSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    Image(systemName: "creditcard")
+                        .foregroundStyle(Aurea.gold)
+                    Text(AureaCreditsPlan.title)
+                        .font(.headline)
+                        .foregroundStyle(Theme.ink)
+                    Text("準備中")
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Aurea.gold.opacity(0.25),
+                                    in: Capsule())
+                        .foregroundStyle(Theme.ink)
+                }
+                Text(AureaCreditsPlan.notice)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                Text(creditBalance?.message
+                     ?? "残高を確認しています…")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityIdentifier(
+                        "credits-balance")
+                Divider()
+                Text("有料プラン（月額）")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Theme.ink)
+                ForEach(AureaCreditsPlan.plans,
+                        id: \.name) { plan in
+                    HStack(spacing: 8) {
+                        Text(plan.line)
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.ink)
+                            .frame(maxWidth: .infinity,
+                                   alignment: .leading)
+                        Button("加入する（準備中）") {}
+                            .font(.footnote.weight(.semibold))
+                            .frame(minHeight: 44)
+                            .disabled(true)
+                            .accessibilityIdentifier(
+                                "credits-plan-\(plan.name)")
+                    }
+                }
+                Divider()
+                Text("クレジットを単発で買う")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Theme.ink)
+                Button("クレジットを買う（準備中）") {}
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity,
+                           minHeight: 44)
+                    .disabled(true)
+                    .accessibilityIdentifier(
+                        "credits-buy-once")
+                Text(AureaCreditsPlan
+                    .purchaseDisabledReason)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                Button("閉じる") { showCredits = false }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(Theme.ink2)
+            }
+            .padding(20)
+        }
+        .background(Theme.paper)
+        .presentationDetents([.height(560)])
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("credits-sheet")
+        .task {
+            creditBalance = await AureaAccountClient()
+                .creditBalanceState()
         }
     }
 
@@ -1598,6 +1684,10 @@ struct AureaChatHomeView: View {
                         prefs.notices)),
                        systemImage: "bell") {
                     showNotices = true
+                }
+                Button(AureaCreditsPlan.menuLabel,
+                       systemImage: "creditcard") {
+                    showCredits = true
                 }
             } label: {
                 Image(systemName: "plus")
