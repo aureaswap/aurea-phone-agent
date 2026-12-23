@@ -41,7 +41,7 @@ enum AureaConnectRowState: Equatable {
 }
 
 enum AureaConnectCatalog {
-    static let title = "連携"
+    static let title = "コネクタ"
     static let browseTab = "探す"
     static let installedTab = "接続済み"
     static let siteBase = "https://aureaswap.com"

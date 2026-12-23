@@ -1287,3 +1287,17 @@ expect(AureaConnectCatalog.consentText
     .contains("パスワードはチャットに入力しない"))
 expectEqual(AureaConnectCatalog.completeLabel,
             "連携が完了した")
+
+// Build 84: connector brand logos (38 real marks).
+expectEqual(AureaConnectLogos.count, 38)
+expect(AureaConnectLogos.logo(for: "gmail") != nil)
+expect(AureaConnectLogos.logo(for: "youtube") != nil)
+expect(AureaConnectLogos.logo(for: "paypay") == nil)
+expect(AureaConnectLogos.byID.keys.allSatisfy { id in
+    AureaConnectCatalog.items.contains { $0.id == id }
+})
+expect(AureaConnectLogos.byID.values.allSatisfy {
+    $0.fillHex.hasPrefix("#") && $0.fillHex.count == 7
+        && !$0.pathData.isEmpty
+})
+expectEqual(AureaConnectCatalog.title, "コネクタ")

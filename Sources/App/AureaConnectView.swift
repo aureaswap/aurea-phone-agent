@@ -1,4 +1,5 @@
-// AUREA Dive build 82: 連携 (connect) screen.
+// AUREA Dive build 82/84: コネクタ (connectors)
+// screen; build 84 adds real brand logos (38).
 // Reference layout (title, 探す/接続済み tabs, group
 // headings, icon tile + name + desc + Connect /
 // ✓ Connected / 準備中 button, search) rebuilt in
@@ -187,20 +188,7 @@ struct AureaConnectView: View {
     private func tile(
         _ item: AureaConnectItem, size: CGFloat
     ) -> some View {
-        Text(item.mark)
-            .font(.system(size: size * 0.42, weight: .bold))
-            .foregroundStyle(Aurea.gold)
-            .frame(width: size, height: size)
-            .background(
-                Aurea.navy,
-                in: RoundedRectangle(
-                    cornerRadius: size * 0.25))
-            .overlay(
-                RoundedRectangle(
-                    cornerRadius: size * 0.25)
-                    .strokeBorder(
-                        Aurea.gold.opacity(0.55)))
-            .accessibilityHidden(true)
+        AureaConnectTile(item: item, size: size)
     }
 
     @ViewBuilder
@@ -274,21 +262,7 @@ private struct AureaConnectDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
-                    Text(item.mark)
-                        .font(.system(
-                            size: 26, weight: .bold))
-                        .foregroundStyle(Aurea.gold)
-                        .frame(width: 60, height: 60)
-                        .background(
-                            Aurea.navy,
-                            in: RoundedRectangle(
-                                cornerRadius: 15))
-                        .overlay(
-                            RoundedRectangle(
-                                cornerRadius: 15)
-                                .strokeBorder(
-                                    Aurea.gold
-                                        .opacity(0.55)))
+                    AureaConnectTile(item: item, size: 60)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.name)
                             .font(.headline)
