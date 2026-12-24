@@ -166,6 +166,9 @@ struct AureaChatHomeView: View {
     // Build 85: timeline / concierge / meeting /
     // dedicated 15 / language sheet (in-app).
     @State private var showAgentNext = false
+    // Build 101: unified hub (mail / phone / friend /
+    // AI reply drafts / research on one screen).
+    @State private var showUnifiedHub = false
     // Build 64 partner-card form: local state only. The
     // password never enters chat/history and is cleared
     // when the card changes or emergency stop engages.
@@ -241,6 +244,27 @@ struct AureaChatHomeView: View {
         }
         .sheet(isPresented: $showAgentNext) {
             AureaAgentNextView { showAgentNext = false }
+        }
+        .sheet(isPresented: $showUnifiedHub) {
+            AureaUnifiedHubView(
+                close: { showUnifiedHub = false },
+                openAccount: {
+                    hubSwitch { showGift = true }
+                },
+                openCredits: {
+                    hubSwitch { showCredits = true }
+                },
+                openSharedSpace: {
+                    hubSwitch { showSharedSpace = true }
+                },
+                openDraftInbox: {
+                    hubSwitch { showAgentNext = true }
+                },
+                research: { text in
+                    showUnifiedHub = false
+                    draft = text
+                    composerFocused = true
+                })
         }
         .sheet(item: $allInOneSection) { section in
             AureaAllInOneView(engine: engine,
@@ -1956,6 +1980,10 @@ struct AureaChatHomeView: View {
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 6) {
             Menu {
+                Button(AureaUnifiedHub.menuLabel,
+                       systemImage: "square.grid.2x2.fill") {
+                    showUnifiedHub = true
+                }
                 Button("写真・動画を送る", systemImage: "photo") { showPhotoPicker = true }
                 Button("ファイルを送る", systemImage: "doc") { showFilePicker = true }
                 Button(AureaVoiceMemoReal.menuLabel,
@@ -2671,6 +2699,14 @@ struct AureaChatHomeView: View {
                             onOther: { showMenu = true })
     }
 
+    /// Build 101: close the unified hub, then open
+    /// the card's existing surface.
+    private func hubSwitch(_ open: @escaping () -> Void) {
+        showUnifiedHub = false
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + 0.35) { open() }
+    }
+
     /// Close the current sheet, then open the next one.
     private func switchSheet(_ open: @escaping () -> Void) {
         showProfile = false
@@ -2726,6 +2762,9 @@ struct AureaChatHomeView: View {
                     }
                     Button("場所") {
                         switchSheet { showPlace = true }
+                    }
+                    Button(AureaUnifiedHub.menuLabel) {
+                        switchSheet { showUnifiedHub = true }
                     }
                     Button(AureaCreditsPlan.menuLabel) {
                         switchSheet { showCredits = true }
