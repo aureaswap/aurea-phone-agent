@@ -283,3 +283,36 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   waiting-frame changes. Preparing state kept, no
   announcement, no public distribution, no uninstall
   (overwrite only).
+
+## Build 97 (2026-12-24, preparing)
+- Connect catalog synced to the production
+  /connectors page as measured 2026-12-24:
+  102 items = 24 available / 24 key-connectable /
+  54 preparing (was 21 / 81). Key items show
+  キーで接続 and open /connectors, where the user's
+  own key is used in the connection test and is not
+  stored by AUREA. Profile row shows the real counts
+  and 利用可能 instead of a blanket 準備中.
+- Shared space (共同共有) wired to the live
+  agent-network backend (POST /api/agent-network,
+  enabled:true measured 2026-12-24): invite create /
+  redeem, connection list and revoke, proposal send
+  with explicit consent (sender_approved), received
+  proposal approve/reject, sent proposal cancel.
+  Signed-out sends nothing; secrets are refused on
+  device and by the server; emergency stop blocks
+  sending. The screen-share part inside the same
+  sheet stays 準備中.
+- Phone-PC link execution wired to the paired PC on
+  the same LAN: submit instruction (POST /tasks with
+  idempotency key), status (GET /status), approval
+  decide with fingerprint (POST /decide), and PC
+  emergency stop (POST /emergency-stop). The paired
+  address is remembered on device; unpairing clears
+  it. 準備中 stays until the real-device round trip
+  is verified; outside-the-LAN connection is still
+  preparing.
+- Version 97 (app, keyboard, widget, broadcast,
+  share). Preparing state kept for the app as a
+  whole, no announcement, no public distribution,
+  no uninstall (overwrite only).

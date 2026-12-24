@@ -1217,12 +1217,15 @@ expectEqual(AureaAgentPay.limitLine(limitUSD: nil),
 
 // Build 82: 連携 catalog screen (探す/接続済み,
 // category groups, search, on-device record only).
-expectEqual(AureaConnectCatalog.title, "連携")
+expectEqual(AureaConnectCatalog.title, "コネクタ")
 expectEqual(AureaConnectCatalog.browseTab, "探す")
 expectEqual(AureaConnectCatalog.installedTab, "接続済み")
 expectEqual(AureaConnectCatalog.items.count, 102)
-expectEqual(AureaConnectCatalog.availableCount, 21)
-expectEqual(AureaConnectCatalog.preparingCount, 81)
+expectEqual(AureaConnectCatalog.availableCount, 24)
+expectEqual(AureaConnectCatalog.keyCount, 24)
+expectEqual(AureaConnectCatalog.preparingCount, 54)
+expectEqual(AureaConnectCatalog.countsLine,
+            "利用可能24件・キーで接続24件・準備中54件")
 expectEqual(Set(AureaConnectCatalog.items.map(\.id)).count, 102)
 expectEqual(AureaConnectCatalog.categories.count, 10)
 expect(AureaConnectCatalog.categories
@@ -1235,8 +1238,13 @@ let connectX = AureaConnectCatalog.item(id: "x")!
 let connectGmail = AureaConnectCatalog.item(id: "gmail")!
 let connectPartner = AureaConnectCatalog.item(id: "partner")!
 expect(connectX.available)
-expect(!connectGmail.available)
+expectEqual(connectX.state, .available)
+expect(connectGmail.available)
+expectEqual(connectGmail.state, .key)
+expectEqual(connectGmail.pageURL,
+            "https://aureaswap.com/connectors")
 expect(!connectPartner.available)
+expectEqual(connectPartner.state, .preparing)
 expectEqual(connectX.pageURL,
             "https://aureaswap.com/settings")
 expectEqual(AureaConnectCatalog.rowState(
@@ -1244,7 +1252,12 @@ expectEqual(AureaConnectCatalog.rowState(
 expectEqual(AureaConnectCatalog.rowState(
     connectX, connected: ["x"]), .connected)
 expectEqual(AureaConnectCatalog.rowState(
-    connectGmail, connected: ["gmail"]), .preparing)
+    connectGmail, connected: []), .key)
+expectEqual(AureaConnectCatalog.rowState(
+    connectGmail, connected: ["gmail"]), .connected)
+expectEqual(AureaConnectCatalog.rowState(
+    connectPartner, connected: ["partner"]),
+    .preparing)
 expectEqual(AureaConnectRowState.available.buttonLabel,
             "Connect")
 expectEqual(AureaConnectRowState.connected.buttonLabel,
@@ -1252,7 +1265,7 @@ expectEqual(AureaConnectRowState.connected.buttonLabel,
 expectEqual(AureaConnectRowState.preparing.buttonLabel,
             "準備中")
 expect(AureaConnectCatalog.canMarkConnected(connectX))
-expect(!AureaConnectCatalog.canMarkConnected(connectGmail))
+expect(AureaConnectCatalog.canMarkConnected(connectGmail))
 expect(!AureaConnectCatalog.canMarkConnected(connectPartner))
 expect(!AureaConnectCatalog.canComplete(
     connectX, consent: false, pageOpened: true))
@@ -1260,21 +1273,26 @@ expect(!AureaConnectCatalog.canComplete(
     connectX, consent: true, pageOpened: false))
 expect(AureaConnectCatalog.canComplete(
     connectX, consent: true, pageOpened: true))
-expect(!AureaConnectCatalog.canComplete(
+expect(AureaConnectCatalog.canComplete(
     connectGmail, consent: true, pageOpened: true))
+expect(!AureaConnectCatalog.canComplete(
+    connectPartner, consent: true, pageOpened: true))
 expectEqual(AureaConnectCatalog.updatedConnected(
     [], item: connectX, mark: true), ["x"])
 expectEqual(AureaConnectCatalog.updatedConnected(
     ["x"], item: connectX, mark: false), [])
 expectEqual(AureaConnectCatalog.updatedConnected(
-    [], item: connectGmail, mark: true), [])
+    [], item: connectGmail, mark: true), ["gmail"])
+expectEqual(AureaConnectCatalog.updatedConnected(
+    [], item: connectPartner, mark: true), [])
 expectEqual(AureaConnectCatalog.grouped(
     query: "", connectedOnly: false,
     connected: []).flatMap(\.items).count, 102)
 expectEqual(AureaConnectCatalog.grouped(
     query: "", connectedOnly: true,
-    connected: ["x", "gmail"]).flatMap(\.items)
-    .map(\.id), ["x"])
+    connected: ["x", "gmail", "partner"])
+    .flatMap(\.items).map(\.id).sorted(),
+    ["gmail", "x"])
 expect(AureaConnectCatalog.grouped(
     query: "YouTube", connectedOnly: false,
     connected: []).flatMap(\.items)
@@ -1306,3 +1324,75 @@ expect(AureaConnectLogos.byID.values.allSatisfy {
         && !$0.pathData.isEmpty
 })
 expectEqual(AureaConnectCatalog.title, "コネクタ")
+
+
+// Build 97: shared space live wiring + PC execution.
+expectEqual(AureaAgentNetwork.serverScope(.freeTimeOnly),
+            "freebusy")
+expectEqual(AureaAgentNetwork.serverScope(.titlesOnly),
+            "titles")
+expectEqual(AureaAgentNetwork.serverScope(.details),
+            "details")
+expect(AureaAgentNetwork.canSend(
+    signedIn: true, connectionId: "c1",
+    text: "来週合わせたい", consented: true,
+    emergencyStopped: false))
+expect(!AureaAgentNetwork.canSend(
+    signedIn: false, connectionId: "c1",
+    text: "来週合わせたい", consented: true,
+    emergencyStopped: false))
+expect(!AureaAgentNetwork.canSend(
+    signedIn: true, connectionId: nil,
+    text: "来週合わせたい", consented: true,
+    emergencyStopped: false))
+expect(!AureaAgentNetwork.canSend(
+    signedIn: true, connectionId: "c1",
+    text: "パスワードはこれ", consented: true,
+    emergencyStopped: false))
+expect(!AureaAgentNetwork.canSend(
+    signedIn: true, connectionId: "c1",
+    text: "来週合わせたい", consented: true,
+    emergencyStopped: true))
+expect(AureaAgentNetwork.inviteRedeemBody(code: "  ")
+       == nil)
+expectEqual(AureaAgentNetwork.proposalBody(
+    connectionId: "c1", text: "来週")["sender_approved"]
+    as? Bool, true)
+let mine97 = AureaAgentNetwork.parseMine([
+    "ok": true, "paused": false,
+    "connections": [[
+        "id": "c1", "status": "active",
+        "other_label": "相手", "my_scope": "freebusy"],
+       ["id": "c2", "status": "revoked",
+        "other_label": "x", "my_scope": "details"]],
+    "proposals": [[
+        "id": "p1", "status": "pending",
+        "direction": "received", "purpose": "予定の調整",
+        "payload": ["title": "空き時間の候補"]],
+       ["id": "p2", "status": "pending",
+        "direction": "sent", "purpose": "予定の調整",
+        "payload": [:]]]])
+expectEqual(mine97?.connections.count, 1)
+expectEqual(mine97?.received.count, 1)
+expectEqual(mine97?.sentPending.count, 1)
+expect(AureaAgentNetwork.parseMine(
+    ["ok": false]) == nil)
+expect(AureaPhonePcLink.canSubmit(
+    paired: true, instruction: "資料をまとめて",
+    emergencyStopped: false))
+expect(!AureaPhonePcLink.canSubmit(
+    paired: false, instruction: "資料をまとめて",
+    emergencyStopped: false))
+expect(!AureaPhonePcLink.canSubmit(
+    paired: true, instruction: "パスワードを送って",
+    emergencyStopped: false))
+expect(!AureaPhonePcLink.canSubmit(
+    paired: true, instruction: "資料をまとめて",
+    emergencyStopped: true))
+let waiting97 = AureaPhonePcLink.parseWaiting([
+    "waiting": [[
+        "task_id": "t1", "label": "計画の承認",
+        "fingerprint": "fp1", "diff": "a.txt"],
+       ["label": "idなし"]]])
+expectEqual(waiting97.count, 1)
+expectEqual(waiting97.first?.fingerprint, "fp1")

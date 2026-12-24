@@ -7,9 +7,8 @@
 // - Connect cards: the server cards are live; the sheet
 //   opens the production entrance and keeps available /
 //   preparing cards distinct (preparing stays disabled).
-// - Shared space: scope choice, consent and revoke are
-//   real on this phone; the external connection to the
-//   other AUREA is still preparing, nothing is sent.
+// - Shared space: wired to the live agent-network
+//   backend in build 97 (see AureaAgentNetwork).
 // - Phone-PC link: same-LAN pairing is real; status and
 //   unpairing are shown honestly, execution to a real PC
 //   is still unverified so preparing stays.
@@ -91,7 +90,7 @@ enum AureaConnectEntrance {
 }
 
 enum AureaSharedSpaceFinish {
-    static let menuLabel = "共同共有（準備中）"
+    static let menuLabel = "共同共有"
     static let secretExclusionNotice =
         "パスワード・カード番号・支払い情報・秘密鍵は"
         + "共有範囲に入りません。書かれていたら記録しません。"

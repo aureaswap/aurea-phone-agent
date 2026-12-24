@@ -54,10 +54,7 @@ struct AureaConnectView: View {
                 Text(AureaConnectCatalog.title)
                     .font(.title3.bold())
                     .foregroundStyle(Theme.ink)
-                Text("利用可能 "
-                    + "\(AureaConnectCatalog.availableCount)件"
-                    + "・準備中 "
-                    + "\(AureaConnectCatalog.preparingCount)件")
+                Text(AureaConnectCatalog.countsLine)
                     .font(.caption)
                     .foregroundStyle(Theme.ink2)
             }
@@ -197,7 +194,7 @@ struct AureaConnectView: View {
         _ state: AureaConnectRowState
     ) -> some View {
         switch state {
-        case .available:
+        case .available, .key:
             Button(state.buttonLabel) { selected = item }
                 .font(.caption.bold())
                 .foregroundStyle(.black)
@@ -323,7 +320,12 @@ private struct AureaConnectDetailView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 48)
             .foregroundStyle(Theme.stop)
-        case .available:
+        case .available, .key:
+            if state == .key {
+                Text(AureaConnectCatalog.keyNotice)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+            }
             Toggle(isOn: $consent) {
                 Text(AureaConnectCatalog.consentText)
                     .font(.footnote)

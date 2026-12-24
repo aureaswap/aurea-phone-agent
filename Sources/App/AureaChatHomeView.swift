@@ -94,11 +94,20 @@ struct AureaChatHomeView: View {
     @State private var sharedDraft = ""
     @State private var sharedApproved = false
     @State private var sharedNotice = ""
+    @State private var sharedMine:
+        AureaAgentNetwork.Mine?
+    @State private var sharedInviteCode = ""
+    @State private var sharedRedeemCode = ""
+    @State private var sharedBusy = false
     @State private var pcApproved: Set<String> = []
     @State private var pcNotice = ""
     @State private var pcAddress = ""
     @State private var pcPairCode = ""
     @State private var pcPairing = false
+    @State private var pcInstruction = ""
+    @State private var pcBusy = false
+    @State private var pcWaiting:
+        [AureaPhonePcLink.Waiting] = []
     // Build 41: in-conversation history search (on-device).
     @State private var showSearch = false
     @State private var searchQuery = ""
@@ -1934,7 +1943,7 @@ struct AureaChatHomeView: View {
                        systemImage: "brain.head.profile") {
                     showMemory = true
                 }
-                Button("共同共有・画面共有（準備中）",
+                Button("共同共有・画面共有",
                        systemImage: "person.2") { showSharedSpace = true }
                 Button("スマホPC連動（準備中）",
                        systemImage: "laptopcomputer.and.iphone") {
@@ -2546,7 +2555,7 @@ struct AureaChatHomeView: View {
                     Button(AureaVoiceMemoReal.menuLabel) {
                         showMenu = false; showVoiceMemo = true
                     }
-                    Button("共同共有・画面共有（準備中）") {
+                    Button("共同共有・画面共有") {
                         showMenu = false; showSharedSpace = true
                     }
                     Button("スマホPC連動（準備中）") {
@@ -2767,9 +2776,12 @@ struct AureaChatHomeView: View {
         }
     }
 
-    /// Shared space: default scope is free time only, secrets
-    /// are never proposed, and nothing leaves the phone
-    /// without approval (実接続は準備中).
+    /// Shared space (build 97): wired to the live
+    /// agent-network backend. Invite code -> the other
+    /// person approves -> connected; proposals are sent
+    /// only with this user's consent and decided by the
+    /// recipient. Screen share inside stays 準備中
+    /// (frame reply unverified on device).
     private var sharedSpaceSheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -2778,30 +2790,33 @@ struct AureaChatHomeView: View {
                         .foregroundStyle(Aurea.gold)
                     Text("共同共有").font(.headline)
                         .foregroundStyle(Theme.ink)
-                    Text("準備中")
+                    Text("利用可能")
                         .font(.caption2.weight(.bold))
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Aurea.warn.opacity(0.18),
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Theme.signal.opacity(0.18),
                                     in: Capsule())
+                        .foregroundStyle(Theme.signal)
+                }
+                Text(AureaAgentNetwork.liveNotice)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.ink2)
+                if !AureaKeychain.signedIn {
+                    Text(AureaAgentNetwork.signInNotice)
+                        .font(.subheadline.bold())
                         .foregroundStyle(Aurea.warn)
                 }
-                Text(AureaSharedSpace.preparingNotice)
-                    .font(.subheadline).foregroundStyle(Theme.ink2)
-                Button {
-                    showSharedSpace = false
-                    showBroadcast = true
-                } label: {
-                    Label("スマホの画面共有を始める",
-                          systemImage: "rectangle.on.rectangle")
+                if sharedMine?.paused == true
+                    || safety.emergencyStopped {
+                    Label("緊急停止中は送れません",
+                          systemImage: "octagon.fill")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Theme.stop)
                 }
-                .buttonStyle(InstrumentKey(fill: Theme.hero))
-                .font(.subheadline.bold())
-                .accessibilityIdentifier("shared-screen-share")
-                Text("画面共有は毎回あなたが開始します。共有した画面を見てAUREAが答えます。")
-                    .font(.footnote).foregroundStyle(Theme.ink2)
+                // Invite: create a code, or redeem one.
                 Picker("共有範囲", selection: $sharedScope) {
-                    ForEach(AureaSharedScope.allCases, id: \.self) {
-                        scope in
+                    ForEach(AureaSharedScope.allCases,
+                            id: \.self) { scope in
                         Text(scope.label).tag(scope)
                     }
                 }
@@ -2809,72 +2824,115 @@ struct AureaChatHomeView: View {
                 .accessibilityIdentifier("shared-scope")
                 Text(AureaSharedSpaceFinish
                     .scopeExplanation(sharedScope))
-                    .font(.footnote).foregroundStyle(Theme.ink2)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
                 Text(AureaSharedSpaceFinish
                     .secretExclusionNotice)
-                    .font(.footnote).foregroundStyle(Theme.ink2)
-                TextField("提案（例: 来週の空き時間を合わせたい）",
-                          text: $sharedDraft, axis: .vertical)
-                    .lineLimit(2...4)
-                    .textFieldStyle(.roundedBorder)
-                if AureaSharedSpace.containsSecret(sharedDraft) {
-                    Label("パスワードや支払い情報は共有できません",
-                          systemImage: "lock.fill")
-                        .font(.footnote).foregroundStyle(Theme.stop)
-                }
-                Toggle(AureaSharedSpaceFinish.consentLabel,
-                       isOn: $sharedApproved)
-                    .font(.subheadline)
-                Button("提案を記録する（外部送信なし・準備中）") {
-                    if let next = AureaSharedSpaceFinish
-                        .recording(sharedProposals,
-                                   text: sharedDraft,
-                                   scope: sharedScope,
-                                   consented: sharedApproved) {
-                        sharedProposals = next
-                        sharedNotice =
-                            "提案をこのiPhoneに記録しました（共有範囲: \(sharedScope.label)）。外部送信はしていません（準備中）。取り消しもできます。"
-                    } else {
-                        sharedNotice =
-                            "記録できませんでした。同意と内容を確認してください（秘密情報は記録しません）。"
-                    }
-                    sharedDraft = ""
-                    sharedApproved = false
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                Button(sharedBusy
+                       ? "発行しています…"
+                       : "招待コードを作る") {
+                    sharedInviteCreate()
                 }
                 .buttonStyle(InstrumentKey(fill: Theme.hero))
                 .font(.subheadline.bold())
-                .disabled(!AureaSharedSpace.canPropose(
-                    text: sharedDraft, approved: sharedApproved))
-                .accessibilityIdentifier("shared-propose")
-                if !sharedNotice.isEmpty {
-                    Text(sharedNotice)
-                        .font(.subheadline).foregroundStyle(Theme.ink2)
+                .disabled(sharedBusy
+                    || !AureaKeychain.signedIn
+                    || safety.emergencyStopped)
+                .accessibilityIdentifier("shared-invite")
+                if !sharedInviteCode.isEmpty {
+                    Text("招待コード: \(sharedInviteCode)")
+                        .font(.headline.monospaced())
+                        .foregroundStyle(Theme.ink)
+                        .textSelection(.enabled)
+                    Text("相手に渡して、相手が承認すると接続されます。コードは1回限りです。")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.ink2)
                 }
-                if !sharedProposals.isEmpty {
-                    Text("記録した提案: \(sharedProposals.count)件（このiPhoneの中だけ）")
-                        .font(.footnote).foregroundStyle(Theme.ink2)
-                    ForEach(Array(sharedProposals.enumerated()),
-                            id: \.offset) { index, proposal in
+                HStack(spacing: 8) {
+                    TextField("相手の招待コード",
+                              text: $sharedRedeemCode)
+                        .textFieldStyle(.roundedBorder)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier(
+                            "shared-redeem-code")
+                    Button("承認して接続") {
+                        sharedInviteRedeem()
+                    }
+                    .font(.subheadline.bold())
+                    .frame(minHeight: 44)
+                    .disabled(sharedBusy
+                        || AureaAgentNetwork
+                            .inviteRedeemBody(
+                                code: sharedRedeemCode)
+                            == nil)
+                    .accessibilityIdentifier(
+                        "shared-redeem")
+                }
+                // Connections and proposal send.
+                if let mine = sharedMine {
+                    if mine.connections.isEmpty {
+                        Text("まだ接続はありません。")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.ink2)
+                    }
+                    ForEach(mine.connections) { conn in
                         HStack(spacing: 8) {
                             VStack(alignment: .leading,
                                    spacing: 2) {
-                                Text(AureaSecretRedactor
-                                    .redact(proposal.text))
-                                    .font(.subheadline)
+                                Text("\(conn.otherLabel)さんのAUREAと接続中")
+                                    .font(.subheadline.bold())
                                     .foregroundStyle(Theme.ink)
-                                Text("共有範囲: \(proposal.scope.label)")
+                                Text("共有範囲: \(AureaAgentNetwork.scopeLabel(conn.myScope))")
                                     .font(.footnote)
                                     .foregroundStyle(Theme.ink2)
                             }
                             Spacer(minLength: 0)
-                            Button(AureaSharedSpaceFinish
-                                .revokeLabel) {
-                                sharedProposals =
-                                    AureaSharedSpaceFinish
-                                    .revoking(sharedProposals,
-                                              at: index)
-                                sharedNotice =
-                                    "提案を取り消しました。同意も終わりました。"
+                            Button("解除") {
+                                sharedRevoke(conn.id)
+                            }
+                            .font(.footnote)
+                            .frame(minHeight: 44)
+                            .foregroundStyle(Theme.stop)
+                        }
+                    }
+                    ForEach(mine.received) { proposal in
+                        VStack(alignment: .leading,
+                               spacing: 6) {
+                            Text("相手からの提案: \(proposal.purpose)")
+                                .font(.subheadline.bold())
+                                .foregroundStyle(Theme.ink)
+                            Text(proposal.shown)
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.ink2)
+                            HStack(spacing: 12) {
+                                Button("承認") {
+                                    sharedDecide(
+                                        proposal.id,
+                                        approve: true)
+                                }
+                                .font(.subheadline.bold())
+                                .frame(minHeight: 44)
+                                Button("却下") {
+                                    sharedDecide(
+                                        proposal.id,
+                                        approve: false)
+                                }
+                                .font(.subheadline)
+                                .frame(minHeight: 44)
+                                .foregroundStyle(Theme.stop)
+                            }
+                        }
+                    }
+                    ForEach(mine.sentPending) { proposal in
+                        HStack(spacing: 8) {
+                            Text("送った提案: \(proposal.purpose)（相手の承認待ち）")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.ink2)
+                            Spacer(minLength: 0)
+                            Button("取り消す") {
+                                sharedCancel(proposal.id)
                             }
                             .font(.footnote)
                             .frame(minHeight: 44)
@@ -2882,21 +2940,222 @@ struct AureaChatHomeView: View {
                         }
                     }
                 }
-                Button("閉じる") { showSharedSpace = false }
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                TextField("提案（例: 来週の空き時間を合わせたい）",
+                          text: $sharedDraft, axis: .vertical)
+                    .lineLimit(2...4)
+                    .textFieldStyle(.roundedBorder)
+                if AureaSharedSpace
+                    .containsSecret(sharedDraft) {
+                    Label("パスワードや支払い情報は共有できません",
+                          systemImage: "lock.fill")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.stop)
+                }
+                Toggle(AureaSharedSpaceFinish.consentLabel,
+                       isOn: $sharedApproved)
+                    .font(.subheadline)
+                Button(sharedBusy
+                       ? "送っています…"
+                       : "同意して提案を送る") {
+                    sharedSendProposal()
+                }
+                .buttonStyle(InstrumentKey(fill: Theme.hero))
+                .font(.subheadline.bold())
+                .disabled(sharedBusy
+                    || !AureaAgentNetwork.canSend(
+                        signedIn: AureaKeychain.signedIn,
+                        connectionId: sharedMine?
+                            .connections.first?.id,
+                        text: sharedDraft,
+                        consented: sharedApproved,
+                        emergencyStopped:
+                            safety.emergencyStopped))
+                .accessibilityIdentifier("shared-propose")
+                if sharedMine?.connections.isEmpty != false {
+                    Text("提案は接続相手がいる時に送れます。")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.ink2)
+                }
+                if !sharedNotice.isEmpty {
+                    Text(sharedNotice)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink2)
+                }
+                Divider()
+                HStack(spacing: 8) {
+                    Text("画面共有").font(.subheadline.bold())
+                        .foregroundStyle(Theme.ink)
+                    Text("準備中")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Aurea.warn.opacity(0.18),
+                                    in: Capsule())
+                        .foregroundStyle(Aurea.warn)
+                }
+                Button {
+                    showSharedSpace = false
+                    showBroadcast = true
+                } label: {
+                    Label("スマホの画面共有を始める",
+                          systemImage:
+                            "rectangle.on.rectangle")
+                }
+                .buttonStyle(InstrumentKey(fill: Theme.hero))
+                .font(.subheadline.bold())
+                .accessibilityIdentifier(
+                    "shared-screen-share")
+                Text("画面共有は毎回あなたが開始します。共有した画面を見てAUREAが答えます。")
+                    .font(.footnote)
                     .foregroundStyle(Theme.ink2)
+                Button("閉じる") {
+                    showSharedSpace = false
+                }
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(Theme.ink2)
             }
             .padding(20)
         }
         .background(Theme.paper)
-        .presentationDetents([.height(520)])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .onAppear { sharedRefresh() }
+    }
+
+    private func sharedRefresh() {
+        guard AureaKeychain.signedIn else { return }
+        Task { @MainActor in
+            let reply = await AureaServerClient()
+                .agentNetwork(["action": "mine"])
+            if let mine = AureaAgentNetwork
+                .parseMine(reply) {
+                sharedMine = mine
+            } else if let error = reply["error"]
+                as? String {
+                sharedNotice = AureaAgentNetwork
+                    .errorText(error)
+            }
+        }
+    }
+
+    private func sharedInviteCreate() {
+        sharedBusy = true
+        Task { @MainActor in
+            defer { sharedBusy = false }
+            let reply = await AureaServerClient()
+                .agentNetwork(AureaAgentNetwork
+                    .inviteCreateBody(scope: sharedScope))
+            if let code = reply["code"] as? String,
+               !code.isEmpty {
+                sharedInviteCode = code
+                sharedNotice =
+                    "招待コードを作りました。相手に渡してください。"
+            } else {
+                sharedNotice = AureaAgentNetwork
+                    .errorText(reply["error"]
+                        as? String ?? "")
+            }
+        }
+    }
+
+    private func sharedInviteRedeem() {
+        guard let body = AureaAgentNetwork
+            .inviteRedeemBody(code: sharedRedeemCode)
+        else { return }
+        sharedBusy = true
+        Task { @MainActor in
+            defer { sharedBusy = false }
+            let reply = await AureaServerClient()
+                .agentNetwork(body)
+            if reply["ok"] as? Bool == true {
+                sharedRedeemCode = ""
+                sharedNotice = "接続しました。"
+                sharedRefresh()
+            } else {
+                sharedNotice = AureaAgentNetwork
+                    .errorText(reply["error"]
+                        as? String ?? "")
+            }
+        }
+    }
+
+    private func sharedSendProposal() {
+        guard let connectionId = sharedMine?
+            .connections.first?.id else { return }
+        sharedBusy = true
+        Task { @MainActor in
+            defer { sharedBusy = false }
+            let reply = await AureaServerClient()
+                .agentNetwork(AureaAgentNetwork
+                    .proposalBody(
+                        connectionId: connectionId,
+                        text: sharedDraft))
+            if reply["ok"] as? Bool == true {
+                sharedDraft = ""
+                sharedApproved = false
+                sharedNotice =
+                    "提案を送りました。相手の承認待ちです。"
+                sharedRefresh()
+            } else {
+                sharedNotice = AureaAgentNetwork
+                    .errorText(reply["error"]
+                        as? String ?? "")
+            }
+        }
+    }
+
+    private func sharedDecide(
+        _ proposalId: String, approve: Bool
+    ) {
+        Task { @MainActor in
+            let reply = await AureaServerClient()
+                .agentNetwork([
+                    "action": "proposal_decide",
+                    "proposal_id": proposalId,
+                    "approve": approve])
+            sharedNotice = reply["ok"] as? Bool == true
+                ? (approve ? "承認しました。"
+                   : "却下しました。")
+                : AureaAgentNetwork.errorText(
+                    reply["error"] as? String ?? "")
+            sharedRefresh()
+        }
+    }
+
+    private func sharedCancel(_ proposalId: String) {
+        Task { @MainActor in
+            let reply = await AureaServerClient()
+                .agentNetwork([
+                    "action": "proposal_cancel",
+                    "proposal_id": proposalId])
+            sharedNotice = reply["ok"] as? Bool == true
+                ? "提案を取り消しました。"
+                : AureaAgentNetwork.errorText(
+                    reply["error"] as? String ?? "")
+            sharedRefresh()
+        }
+    }
+
+    private func sharedRevoke(_ connectionId: String) {
+        Task { @MainActor in
+            let reply = await AureaServerClient()
+                .agentNetwork([
+                    "action": "revoke",
+                    "connection_id": connectionId])
+            sharedNotice = reply["ok"] as? Bool == true
+                ? "接続を解除しました。"
+                : AureaAgentNetwork.errorText(
+                    reply["error"] as? String ?? "")
+            sharedRefresh()
+        }
     }
 
     /// Phone-PC link: send / purchase / delete / sign / share
     /// wait for approval on the phone, emergency stop blocks
     /// execution, notices are approval-waiting / ended only.
-    /// 実接続は準備中: approving here sends nothing to a PC.
+    /// Build 97: submit/status/decide/emergency-stop are
+    /// wired to the paired PC; 準備中 stays until the
+    /// real-device round trip is verified.
     private var phonePcLinkSheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -2933,6 +3192,10 @@ struct AureaChatHomeView: View {
                 if pcPaired {
                     Button(AureaPhonePcFinish.unpairLabel) {
                         AureaKeychain.pcLinkToken = ""
+                        UserDefaults.standard.removeObject(
+                            forKey: AureaPhonePcLink
+                                .addressStorageKey)
+                        pcWaiting = []
                         pcPaired = false
                         pcNotice = AureaPhonePcFinish
                             .unpairedNotice
@@ -2941,6 +3204,90 @@ struct AureaChatHomeView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .foregroundStyle(Theme.stop)
                     .accessibilityIdentifier("pc-unpair")
+                }
+                if pcPaired {
+                    VStack(alignment: .leading,
+                           spacing: 8) {
+                        Text("PCへ指示を送る（同じWi-Fi）")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(Theme.ink)
+                        TextField(
+                            "指示（例: 資料をまとめて）",
+                            text: $pcInstruction,
+                            axis: .vertical)
+                            .lineLimit(2...4)
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityIdentifier(
+                                "pc-instruction")
+                        Button(pcBusy
+                               ? "送っています…"
+                               : "PCへ送る") {
+                            pcSubmit()
+                        }
+                        .buttonStyle(
+                            InstrumentKey(fill: Theme.hero))
+                        .font(.subheadline.bold())
+                        .disabled(pcBusy
+                            || !AureaPhonePcLink.canSubmit(
+                                paired: pcPaired,
+                                instruction: pcInstruction,
+                                emergencyStopped:
+                                    safety
+                                    .emergencyStopped))
+                        .accessibilityIdentifier(
+                            "pc-submit")
+                        HStack(spacing: 12) {
+                            Button("PCの状態を見る") {
+                                pcRefreshStatus()
+                            }
+                            .font(.subheadline.bold())
+                            .frame(minHeight: 44)
+                            Button("PCを緊急停止") {
+                                pcEmergencyStop()
+                            }
+                            .font(.subheadline.bold())
+                            .frame(minHeight: 44)
+                            .foregroundStyle(Theme.stop)
+                        }
+                        ForEach(pcWaiting) { waiting in
+                            VStack(alignment: .leading,
+                                   spacing: 6) {
+                                Text("承認待ち: \(waiting.label)")
+                                    .font(.subheadline.bold())
+                                    .foregroundStyle(Theme.ink)
+                                if !waiting.diff.isEmpty {
+                                    Text(waiting.diff)
+                                        .font(.footnote)
+                                        .foregroundStyle(
+                                            Theme.ink2)
+                                }
+                                HStack(spacing: 12) {
+                                    Button("許可する") {
+                                        pcDecide(waiting,
+                                                 approve: true)
+                                    }
+                                    .font(.subheadline.bold())
+                                    .frame(minHeight: 44)
+                                    .disabled(
+                                        safety
+                                        .emergencyStopped)
+                                    Button("許可しない") {
+                                        pcDecide(waiting,
+                                                 approve: false)
+                                    }
+                                    .font(.subheadline)
+                                    .frame(minHeight: 44)
+                                    .foregroundStyle(Theme.stop)
+                                }
+                            }
+                            .padding(14)
+                            .background(
+                                Theme.surface,
+                                in: RoundedRectangle(
+                                    cornerRadius: 16,
+                                    style: .continuous))
+                        }
+                    }
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("PCとつなぐ（同じWi-Fi）")
@@ -3038,8 +3385,9 @@ struct AureaChatHomeView: View {
                                         ? Theme.stop : Aurea.warn)
                             Spacer(minLength: 0)
                             Button("実行") {
-                                pcNotice =
-                                    "「\(card.category)」は準備中のためPCへ送信していません。"
+                                pcNotice = pcPaired
+                                    ? "上の「PCへ指示を送る」から送ってください。「\(card.category)」の手順は、PCの計画がここへ戻って承認した時だけ実行します。"
+                                    : "先にPCとペアリングしてください。"
                             }
                             .disabled(!AureaPhonePcApprovalCard
                                 .canExecute(
@@ -3076,8 +3424,136 @@ struct AureaChatHomeView: View {
             .padding(20)
         }
         .background(Theme.paper)
-        .presentationDetents([.height(520)])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .onAppear {
+            if pcAddress.isEmpty {
+                pcAddress = UserDefaults.standard.string(
+                    forKey: AureaPhonePcLink
+                        .addressStorageKey) ?? ""
+            }
+            if pcPaired { pcRefreshStatus() }
+        }
+    }
+
+    /// Build 97 PC execution wiring: submit / status /
+    /// decide / emergency-stop against the paired PC on
+    /// the same LAN. The pairing token is read from the
+    /// Keychain here and sent only as a Bearer header to
+    /// the private-LAN address the user paired with.
+    private func pcRequest(
+        path: String, method: String,
+        body: String?
+    ) async -> [String: Any]? {
+        let stored = UserDefaults.standard.string(
+            forKey: AureaPhonePcLink.addressStorageKey)
+            ?? pcAddress
+        guard let base = AureaPhonePcLink
+            .normalizeAddress(stored),
+              let url = URL(string: base + path),
+              !AureaKeychain.pcLinkToken.isEmpty
+        else { return nil }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.timeoutInterval = 5
+        request.setValue(
+            "Bearer \(AureaKeychain.pcLinkToken)",
+            forHTTPHeaderField: "Authorization")
+        if let body {
+            request.setValue(
+                "application/json",
+                forHTTPHeaderField: "Content-Type")
+            request.httpBody = Data(body.utf8)
+        }
+        do {
+            let (data, response) = try await URLSession
+                .shared.data(for: request)
+            let status = (response as? HTTPURLResponse)?
+                .statusCode ?? 0
+            guard status == 200 else { return nil }
+            return (try? JSONSerialization
+                .jsonObject(with: data))
+                as? [String: Any]
+        } catch {
+            return nil
+        }
+    }
+
+    private func pcSubmit() {
+        pcBusy = true
+        Task { @MainActor in
+            defer { pcBusy = false }
+            let reply = await pcRequest(
+                path: "/tasks", method: "POST",
+                body: AureaPhonePcLink.submitBody(
+                    instruction: String(
+                        pcInstruction.prefix(500)),
+                    idempotencyKey:
+                        UUID().uuidString))
+            if reply?["ok"] as? Bool == true {
+                pcInstruction = ""
+                pcNotice =
+                    "PCへ送りました。計画と危険な手順は、ここで承認した時だけ実行します。"
+                pcRefreshStatus()
+            } else {
+                pcNotice =
+                    "PCへ届きませんでした。同じWi-Fiか、PC側で連動が起動しているか確認してください。"
+            }
+        }
+    }
+
+    private func pcRefreshStatus() {
+        Task { @MainActor in
+            guard let reply = await pcRequest(
+                path: "/status", method: "GET",
+                body: nil) else {
+                pcNotice =
+                    "PCの状態を取れませんでした。同じWi-Fiか確認してください。"
+                return
+            }
+            pcWaiting = AureaPhonePcLink
+                .parseWaiting(reply)
+            let counts = reply["counts"]
+                as? [String: Any] ?? [:]
+            pcNotice = AureaPhonePcLink.countsText(
+                waiting: counts["waiting"] as? Int ?? 0,
+                running: counts["running"] as? Int ?? 0,
+                done: counts["done"] as? Int ?? 0,
+                emergencyStopped: reply[
+                    "emergency_stopped"] as? Bool
+                    ?? false)
+        }
+    }
+
+    private func pcDecide(
+        _ waiting: AureaPhonePcLink.Waiting,
+        approve: Bool
+    ) {
+        Task { @MainActor in
+            let reply = await pcRequest(
+                path: "/decide", method: "POST",
+                body: AureaPhonePcLink.decideBody(
+                    taskId: waiting.id,
+                    approve: approve,
+                    fingerprint: waiting.fingerprint))
+            pcNotice = reply?["ok"] as? Bool == true
+                ? (approve ? "許可しました。"
+                   : "許可しませんでした。")
+                : "PCへ届きませんでした。もう一度どうぞ。"
+            pcRefreshStatus()
+        }
+    }
+
+    private func pcEmergencyStop() {
+        Task { @MainActor in
+            let reply = await pcRequest(
+                path: "/emergency-stop", method: "POST",
+                body: "{}")
+            pcNotice = reply?["ok"] as? Bool == true
+                ? "PCを緊急停止しました。解除しても止めた作業は自動で再開しません。"
+                : "PCへ届きませんでした。同じWi-Fiか確認してください。"
+            pcRefreshStatus()
+        }
     }
 
     /// Build 62: real same-LAN pairing attempt. Only a
@@ -3118,9 +3594,13 @@ struct AureaChatHomeView: View {
                    let token = object?["token"] as? String,
                    !token.isEmpty {
                     AureaKeychain.pcLinkToken = token
+                    UserDefaults.standard.set(
+                        pcAddress,
+                        forKey: AureaPhonePcLink
+                            .addressStorageKey)
                     pcPaired = true
                     pcPairCode = ""
-                    pcNotice = "PCとつながりました。承認待ちと終わったときだけ通知します（準備中）。"
+                    pcNotice = "PCとつながりました。上の欄から指示を送れます。通知は承認待ちと終わったときだけです。"
                 } else {
                     pcNotice = "つながりませんでした。PC画面の新しい6桁コードで試してください。"
                 }

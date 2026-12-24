@@ -439,8 +439,8 @@ struct AureaProfileReadableView: View {
         VStack(spacing: 0) {
             AureaReadableRow(icon: "square.grid.2x2.fill",
                              title: "連携アプリ",
-                             sub: "コネクタ102件",
-                             pill: "準備中",
+                             sub: "利用可能24・キー24・準備中54",
+                             pill: "利用可能", pillLive: true,
                              identifier: "profile-connect",
                              action: openConnect)
             divider

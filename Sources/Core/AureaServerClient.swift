@@ -231,6 +231,21 @@ struct AureaServerClient {
         return AureaChatCardReply.parse(reply)?.text
     }
 
+    /// Build 97 shared space: live agent-network backend.
+    /// Signed-in only; signed-out sends nothing. The JWT
+    /// is attached in postAbsolute and never logged.
+    func agentNetwork(
+        _ body: [String: Any]
+    ) async -> [String: Any] {
+        guard AureaKeychain.signedIn else {
+            return ["ok": false,
+                    "error": "not_signed_in"]
+        }
+        return await postAbsolute(
+            "https://aureaswap.com/api/agent-network",
+            body)
+    }
+
     func result(sessionId: String, steps: Int) async {
         _ = await post("/api/phone-agent/result",
                        ["session_id": sessionId, "steps": steps])

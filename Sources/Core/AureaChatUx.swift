@@ -183,10 +183,11 @@ enum AureaChatQueue {
     }
 }
 
-/// Shared space (共同共有画面, 準備中): list/plan/tasks with a
-/// per-person scope. Default scope shares free time only;
-/// passwords/payment details are never shared; nothing is sent
-/// externally without approval.
+/// Shared space (共同共有): per-person scope, wired to
+/// the live agent-network backend in build 97. Default
+/// scope shares free time only; passwords/payment
+/// details are never shared; nothing is sent externally
+/// without approval.
 enum AureaSharedScope: String, CaseIterable {
     case freeTimeOnly
     case titlesOnly
@@ -203,7 +204,7 @@ enum AureaSharedScope: String, CaseIterable {
 enum AureaSharedSpace {
     static let defaultScope = AureaSharedScope.freeTimeOnly
     static let preparingNotice =
-        "相手のAUREAとの実接続は準備中です。承認しても外部送信されず、提案はこの会話に記録されるだけです。"
+        "相手のAUREAとの実接続が使えます。同意して送った提案だけが相手へ届きます。"
     static func containsSecret(_ text: String) -> Bool {
         let t = text.lowercased()
         return ["パスワード", "password", "カード番号", "支払い情報",
@@ -231,7 +232,54 @@ enum AureaPhonePcLink {
         return !needsApproval(category: category) || approved
     }
     static let preparingNotice =
-        "スマホとPCの実接続は準備中です。承認してもPCへ送信されません。"
+        "ペアリング済みのPCへ、同じWi-Fiの中で指示を送れます。"
+        + "実機での一続き確認が終わるまで準備中です。"
+        + "外出先からの接続は準備中です。"
+    static let addressStorageKey = "aurea.pclink.address"
+
+    /// Build 97 execution wiring: an instruction may be
+    /// submitted only to a paired PC, with non-empty
+    /// secret-free text, while not emergency-stopped.
+    static func canSubmit(
+        paired: Bool, instruction: String,
+        emergencyStopped: Bool
+    ) -> Bool {
+        paired && !emergencyStopped
+            && !instruction.trimmingCharacters(
+                in: .whitespacesAndNewlines).isEmpty
+            && !AureaSharedSpace.containsSecret(
+                instruction)
+    }
+
+    struct Waiting: Equatable, Identifiable {
+        let id: String
+        let label: String
+        let fingerprint: String
+        let diff: String
+    }
+
+    /// Parse GET /status waiting rows (approval-waiting
+    /// plan/action with its fingerprint). Malformed
+    /// rows are dropped.
+    static func parseWaiting(
+        _ reply: [String: Any]
+    ) -> [Waiting] {
+        (reply["waiting"] as? [[String: Any]] ?? [])
+            .compactMap { row in
+                guard let id = row["task_id"]
+                    as? String, !id.isEmpty
+                else { return nil }
+                return Waiting(
+                    id: id,
+                    label: AureaSecretRedactor.redact(
+                        row["label"] as? String
+                            ?? "承認待ち"),
+                    fingerprint: row["fingerprint"]
+                        as? String ?? "",
+                    diff: diffPreview(
+                        row["diff"] as? String ?? ""))
+            }
+    }
     // Notices only when approval is waiting and when work ends.
     static let noticeKinds = ["承認待ち", "終わったとき"]
 
