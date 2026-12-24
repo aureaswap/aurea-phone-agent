@@ -97,6 +97,12 @@ struct AureaBroadcastShareView: View {
     @State private var showSendApproval = false
     @State private var lastSentAt: Date?
     @State private var lastSentHash: String?
+    @State private var aiBilling = ""
+    // Build 99: a frame frozen by the user's own tap, so
+    // returning from another app does not overwrite the
+    // screen they want to ask about within ~2 seconds.
+    @State private var frozenData: Data?
+    @State private var frozenAt: Date?
     var close: () -> Void
 
     var body: some View {
@@ -194,6 +200,47 @@ struct AureaBroadcastShareView: View {
                 Text(AureaScreenShareAI.consentNote)
                     .font(.footnote)
                     .foregroundStyle(Theme.ink2)
+                Text("他のアプリを見ながら聞くときは、"
+                     + "ショートカット「今の画面をAIに聞く"
+                     + "（準備中）」が使えます。ここで聞くときは、"
+                     + "戻る前の画面を固定してください。")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                HStack(spacing: 10) {
+                    Button("今の画面を固定する") {
+                        state.refresh()
+                        frozenData = state.frameData()
+                        frozenAt = frozenData == nil
+                            ? nil : Date()
+                        aiStatus = frozenData == nil
+                            ? AureaScreenShareAI.Decision
+                                .notSharing.label
+                            : "画面を固定しました。"
+                                + "質問を入れて聞いてください"
+                    }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier(
+                        "broadcast-ai-freeze")
+                    if frozenAt != nil {
+                        Button("固定を消す") {
+                            frozenData = nil
+                            frozenAt = nil
+                        }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier(
+                            "broadcast-ai-unfreeze")
+                    }
+                }
+                if let frozenAt {
+                    Text("固定した画面: "
+                         + frozenAt.formatted(
+                            date: .omitted, time: .standard)
+                         + "（5分以内に聞いてください）")
+                        .font(.caption)
+                        .foregroundStyle(Aurea.gold)
+                        .accessibilityIdentifier(
+                            "broadcast-ai-frozen-at")
+                }
                 TextField("AIへの質問（空なら画面の説明）",
                           text: $question)
                     .textFieldStyle(.roundedBorder)
@@ -225,6 +272,13 @@ struct AureaBroadcastShareView: View {
                         .foregroundStyle(Theme.ink)
                         .accessibilityIdentifier(
                             "broadcast-ai-reply")
+                }
+                if !aiBilling.isEmpty {
+                    Text(aiBilling)
+                        .font(.caption)
+                        .foregroundStyle(Theme.ink2)
+                        .accessibilityIdentifier(
+                            "broadcast-ai-billing")
                 }
                 Button("停止のしかた") {
                     showStopGuide = true
@@ -273,37 +327,63 @@ struct AureaBroadcastShareView: View {
     private func askAI(approved: Bool) async {
         guard !aiSending else { return }
         state.refresh()
-        guard let raw = state.frameData() else {
+        let frozen = frozenData
+        guard let raw = frozen ?? state.frameData() else {
             aiStatus = AureaScreenShareAI.Decision
                 .notSharing.label
             return
+        }
+        // Shared throttle/dedupe with the shortcut intent.
+        let defaults = UserDefaults.standard
+        if lastSentAt == nil,
+           defaults.object(
+            forKey: AureaScreenShareAI.lastSentAtKey) != nil {
+            lastSentAt = Date(timeIntervalSince1970:
+                defaults.double(
+                    forKey: AureaScreenShareAI.lastSentAtKey))
+            lastSentHash = defaults.string(
+                forKey: AureaScreenShareAI.lastSentHashKey)
         }
         aiSending = true
         defer { aiSending = false }
         let ocr = await Self.ocrText(raw)
         let secret = AureaScreenShareAI
             .isSecretScreen(ocrText: ocr)
-        if secret { state.deleteFrameFile() }
+        if secret {
+            state.deleteFrameFile()
+            frozenData = nil
+            frozenAt = nil
+        }
         let jpeg = Self.shrunkJPEG(raw) ?? raw
         let hash = AureaScreenShareAI.frameHash(jpeg)
         let decision = AureaScreenShareAI.decide(.init(
             consentOn: aiConsent,
-            sharing: state.phase == .sharing,
+            // A user-frozen frame may be asked about even
+            // after sharing stops; consent, approval,
+            // emergency stop and the secret check still
+            // gate it, and the frozen time is on screen.
+            sharing: state.phase == .sharing
+                || frozen != nil,
             emergencyStopped: safety.emergencyStopped,
             approvalRequired:
                 safety.approvalOn[.send] == true,
             approved: approved,
             secretScreen: secret,
-            frameAgeSeconds: state.frameUpdatedAt.map {
-                Date().timeIntervalSince($0)
-            },
+            frameAgeSeconds: frozen != nil
+                ? frozenAt.map {
+                    Date().timeIntervalSince($0) }
+                : state.frameUpdatedAt.map {
+                    Date().timeIntervalSince($0) },
             secondsSinceLastSend: lastSentAt.map {
                 Date().timeIntervalSince($0)
             },
             frameHash: hash,
             lastSentHash: lastSentHash,
             frameBytes: jpeg.count,
-            signedIn: AureaKeychain.signedIn))
+            signedIn: AureaKeychain.signedIn,
+            maxFrameAgeSeconds: frozen != nil
+                ? AureaScreenShareAI.maxFrozenAgeSeconds
+                : AureaScreenShareAI.maxFrameAgeSeconds))
         switch decision {
         case .needsApproval:
             showSendApproval = true
@@ -312,14 +392,24 @@ struct AureaBroadcastShareView: View {
             let reply = await AureaServerClient()
                 .screenShareAsk(question: question,
                                 jpeg: jpeg)
-            if let reply, !reply.isEmpty {
+            // The server's own charged / balance numbers,
+            // shown exactly; unknown is never shown as 0.
+            aiBilling = reply.billingLabel
+            if reply.ok {
                 lastSentAt = Date()
                 lastSentHash = hash
-                aiReply = reply
+                let defaults = UserDefaults.standard
+                defaults.set(lastSentAt!
+                    .timeIntervalSince1970,
+                    forKey: AureaScreenShareAI.lastSentAtKey)
+                defaults.set(hash,
+                    forKey: AureaScreenShareAI
+                        .lastSentHashKey)
+                aiReply = reply.text
                 aiStatus = "AIの返事です（画面は保存されません）"
             } else {
-                aiStatus = "まだAIへつながっていません（準備中）。"
-                    + "画面は送られていません"
+                aiReply = ""
+                aiStatus = reply.errorLabel
             }
         default:
             aiStatus = decision.label
@@ -336,7 +426,10 @@ struct AureaBroadcastShareView: View {
                   let image = CGImageSourceCreateImageAtIndex(
                     source, 0, nil) else { return "" }
             let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .fast
+            // Accurate: this OCR is the secret-screen
+            // gate, so missing a password label is the
+            // failure that matters.
+            request.recognitionLevel = .accurate
             request.recognitionLanguages = ["ja-JP", "en-US"]
             request.usesLanguageCorrection = false
             let handler = VNImageRequestHandler(

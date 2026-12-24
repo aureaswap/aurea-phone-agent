@@ -332,3 +332,26 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
 - Version 98 (app, keyboard, widget, broadcast,
   share). Preparing state kept, no announcement, no
   public distribution, no uninstall (overwrite only).
+
+## Build 99 (2026-12-24, preparing)
+- Screen share: ask from another app via the new
+  Shortcut "Ask AUREA about this screen" (background
+  AppIntent, same consent-default-OFF / emergency-stop /
+  approval / on-device OCR secret / throttle / dedupe /
+  signed-in gates; secret frames are deleted, never
+  sent). The share sheet gains "今の画面を固定する"
+  (freeze, ask within 5 minutes) so returning from
+  Safari does not overwrite the frame first.
+- The AI reply now shows the server's own charged /
+  balance credits exactly; an unreported amount reads
+  課金額は確認中 and is never shown as 0. Server errors
+  are labelled by kind instead of a blanket
+  "not sent" claim. Payload now carries only the
+  server-known fields. Secret-screen OCR is accurate
+  level with more secret words (card / My Number /
+  CVV / API key / authenticator).
+- Version 99 (app, keyboard, widget, broadcast,
+  share). Screen share stays 準備中 until the
+  real-device frame -> AI reply round trip is
+  verified. No announcement, no public distribution,
+  no uninstall (overwrite only).

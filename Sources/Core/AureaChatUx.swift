@@ -898,9 +898,11 @@ enum AureaBroadcastCopy {
         + "共有中の印です。パスワードや認証コードの画面では"
         + "いったん止めてください。"
     static let returnGuide =
-        "AIに戻るときはAUREA Diveを開き直してください。"
-        + "iOSでは他のアプリの上にAIを表示できないため、"
-        + "ブラウザの上から直接付けることはできません。"
+        "他のアプリを見ながら聞くときは、ショートカット"
+        + "「今の画面をAIに聞く（準備中）」を使ってください。"
+        + "AUREA Diveに戻って聞くときは、戻る前の画面が"
+        + "上書きされる前に「今の画面を固定する」を"
+        + "押してください。"
     static func nextActionLabel(_ phase: Phase) -> String {
         switch phase {
         case .notStarted:

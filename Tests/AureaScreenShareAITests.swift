@@ -131,5 +131,64 @@ expectEqual(emptyQ["question"] as? String,
             AureaScreenShareAI.defaultQuestion)
 expect(AureaScreenShareAI.consentLabel.contains("既定OFF"))
 expect(AureaScreenShareAI.title.contains("準備中"))
+// Build 99: payload carries only server-known fields.
+expect(payload["source"] == nil)
+// Frozen frame: explicit freeze widens only the age cap.
+expectEqual(AureaScreenShareAI.decide(.init(
+    consentOn: true, sharing: true,
+    emergencyStopped: false, approvalRequired: false,
+    approved: false, secretScreen: false,
+    frameAgeSeconds: 120, secondsSinceLastSend: 60,
+    frameHash: "a", lastSentHash: "b",
+    frameBytes: 1000, signedIn: true,
+    maxFrameAgeSeconds:
+        AureaScreenShareAI.maxFrozenAgeSeconds)), .ok)
+expectEqual(AureaScreenShareAI.decide(.init(
+    consentOn: true, sharing: true,
+    emergencyStopped: false, approvalRequired: false,
+    approved: false, secretScreen: false,
+    frameAgeSeconds: 301, secondsSinceLastSend: 60,
+    frameHash: "a", lastSentHash: "b",
+    frameBytes: 1000, signedIn: true,
+    maxFrameAgeSeconds:
+        AureaScreenShareAI.maxFrozenAgeSeconds)),
+    .staleFrame)
+// Secret words added in build 99.
+expect(AureaScreenShareAI.isSecretScreen(
+    ocrText: "クレジットカード 有効期限 12/28"))
+expect(AureaScreenShareAI.isSecretScreen(
+    ocrText: "マイナンバーカード"))
+expect(AureaScreenShareAI.isSecretScreen(
+    ocrText: "Enter CVV"))
+expect(!AureaScreenShareAI.isSecretScreen(
+    ocrText: "今日のニュースと天気予報"))
+// Reply parse: real charged/balance, unknown != 0.
+let okReply = AureaScreenShareAI.parseReply([
+    "ok": true, "text": "画面の説明",
+    "charged": 0.01, "charged_credits": 0.01,
+    "balance_credits": 2.5])
+expect(okReply.ok)
+expect(okReply.billingLabel.contains("課金 0.01クレジット"))
+expect(okReply.billingLabel.contains("残高 2.5クレジット"))
+let unknown = AureaScreenShareAI.parseReply([
+    "ok": true, "text": "説明", "charged": NSNull()])
+expect(unknown.charged == nil)
+expect(unknown.billingLabel.contains("確認中"))
+expect(!unknown.billingLabel.contains("課金 0"))
+let boolCharged = AureaScreenShareAI.parseReply([
+    "text": "説明", "charged": true])
+expect(boolCharged.charged == nil)
+let err = AureaScreenShareAI.parseReply([
+    "ok": false, "error": "not_signed_in", "charged": 0])
+expect(!err.ok)
+expect(err.billingLabel.contains("課金 0クレジット"))
+expect(err.errorLabel.contains("ログイン"))
+let prep = AureaScreenShareAI.parseReply([
+    "ok": false, "error": "ai_not_configured",
+    "charged": 0, "status": "preparing"])
+expect(prep.errorLabel.contains("準備中"))
+expectEqual(AureaScreenShareAI.creditText(1), "1")
+expectEqual(AureaScreenShareAI.creditText(0.01), "0.01")
+expectEqual(AureaScreenShareAI.creditText(2.5000), "2.5")
 
 finish("AureaScreenShareAITests")

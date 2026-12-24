@@ -5,7 +5,7 @@ import UIKit
 
 struct TalkToPilotIntent: AudioRecordingIntent, LiveActivityIntent {
     static let title: LocalizedStringResource = "Talk to AUREA"
-    static let description = IntentDescription("Talks to AUREA right on the screen you are looking at. If screen sharing is off, AUREA Dive prepares first.")
+    static let description = IntentDescription("Talks to AUREA right on the screen you are looking at. If screen sharing is off, AUREA AI prepares first.")
     // Dynamic starts in the background and keeps Open When Run out of the existing shortcut.
     static let supportedModes: IntentModes = .foreground(.dynamic)
 
@@ -67,6 +67,10 @@ struct PilotShortcuts: AppShortcutsProvider {
                     phrases: ["Talk to \(.applicationName)", "Ask \(.applicationName)"],
                     shortTitle: "Talk",
                     systemImageName: "mic.fill")
+        AppShortcut(intent: AskAureaScreenIntent(),
+                    phrases: ["Ask \(.applicationName) about this screen"],
+                    shortTitle: "Ask about this screen",
+                    systemImageName: "rectangle.on.rectangle")
     }
 }
 #endif

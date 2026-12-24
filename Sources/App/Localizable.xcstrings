@@ -3870,6 +3870,26 @@
           }
         }
       }
+    },
+    "Ask AUREA about this screen": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今の画面をAIに聞く（準備中）"
+          }
+        }
+      }
+    },
+    "Ask about this screen": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今の画面を聞く"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

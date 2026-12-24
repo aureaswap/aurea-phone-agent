@@ -221,14 +221,19 @@ struct AureaServerClient {
     /// secret-screen checks). Sends exactly one downscaled
     /// JPEG to the receiver; the frame is not stored or
     /// logged here. Returns reply text, or nil.
+    /// Build 99: returns the server's own text plus its
+    /// real charged / balance numbers (charged nil =
+    /// settlement unknown, never shown as 0).
     func screenShareAsk(question: String, jpeg: Data) async
-        -> String? {
-        guard AureaKeychain.signedIn else { return nil }
+        -> AureaScreenShareAI.Reply {
+        guard AureaKeychain.signedIn else {
+            return .init(error: "not_signed_in", charged: 0)
+        }
         let body = AureaScreenShareAI.payload(
             question: question, jpeg: jpeg)
         let reply = await postAbsolute(
             "https://aureaswap.com/api/screen-share/ask", body)
-        return AureaChatCardReply.parse(reply)?.text
+        return AureaScreenShareAI.parseReply(reply)
     }
 
     /// Build 97 shared space: live agent-network backend.

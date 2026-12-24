@@ -20,6 +20,16 @@
           }
         }
       }
+    },
+    "Ask ${applicationName} about this screen": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}で今の画面を聞く"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

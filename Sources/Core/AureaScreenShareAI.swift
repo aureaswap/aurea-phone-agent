@@ -1,4 +1,4 @@
-// AUREA Dive build 65/67: screen-share frame -> AI path.
+// AUREA Dive build 65/67/99: screen-share frame -> AI path.
 // Default OFF and 準備中. A frame may leave the phone only
 // when every gate passes: explicit consent toggle ON,
 // sharing active, emergency stop off, per-send approval
@@ -25,6 +25,14 @@ enum AureaScreenShareAI {
     static let maxFrameBytes = 350_000
     static let minIntervalSeconds = 15.0
     static let maxFrameAgeSeconds = 15.0
+    /// A frame the user explicitly froze in the sheet may
+    /// be asked about for up to 5 minutes; the frozen time
+    /// is shown, so an old screen is never sent by mistake.
+    static let maxFrozenAgeSeconds = 300.0
+    /// Shared sheet / shortcut throttle + dedupe state.
+    static let lastSentAtKey = "aurea.screenShareLastSentAt"
+    static let lastSentHashKey =
+        "aurea.screenShareLastSentHash"
 
     static let title = "画面をAIに見せる（準備中）"
     static let consentLabel =
@@ -94,6 +102,8 @@ enum AureaScreenShareAI {
         var lastSentHash: String?
         var frameBytes: Int
         var signedIn: Bool
+        var maxFrameAgeSeconds: Double =
+            AureaScreenShareAI.maxFrameAgeSeconds
     }
 
     /// Order matters: consent / stop / secret checks run
@@ -107,7 +117,7 @@ enum AureaScreenShareAI {
             return .needsApproval
         }
         guard let age = input.frameAgeSeconds,
-              age <= maxFrameAgeSeconds else {
+              age <= input.maxFrameAgeSeconds else {
             return .staleFrame
         }
         if let since = input.secondsSinceLastSend,
@@ -155,6 +165,10 @@ enum AureaScreenShareAI {
         "one-time code", "one time code", "otp",
         "private key", "seed phrase", "recovery phrase",
         "カード番号", "セキュリティコード",
+        "クレジットカード", "有効期限", "口座番号",
+        "マイナンバー", "運転免許", "ログインコード",
+        "アクセスキー", "cvv", "cvc", "api key", "apikey",
+        "two-factor", "authenticator",
     ]
 
     /// Exact phrases from this app's own share sheet /
@@ -239,7 +253,95 @@ enum AureaScreenShareAI {
                 + jpeg.base64EncodedString(),
             "image_approved": true,
             "consent": true,
-            "source": "ios_screen_share",
         ]
+    }
+
+    // MARK: Server reply (text + real charged / balance)
+
+    /// One /api/screen-share/ask answer. `charged` is the
+    /// server's own number: nil means the server did not
+    /// report an amount (settlement unknown) and must
+    /// never be displayed as 0. Entrance errors carry
+    /// charged 0 from the server.
+    struct Reply: Equatable {
+        var text: String = ""
+        var charged: Double?
+        var balance: Double?
+        var error: String = ""
+
+        var ok: Bool {
+            error.isEmpty && !text.trimmingCharacters(
+                in: .whitespacesAndNewlines).isEmpty
+        }
+
+        /// Exact server numbers only; nothing invented.
+        var billingLabel: String {
+            guard let charged else {
+                return "課金額は確認中です"
+                    + "（サーバーから金額が返っていません）"
+            }
+            var label = "課金 "
+                + AureaScreenShareAI.creditText(charged)
+                + "クレジット"
+            if let balance {
+                label += "／残高 "
+                    + AureaScreenShareAI.creditText(balance)
+                    + "クレジット"
+            }
+            return label
+        }
+
+        var errorLabel: String {
+            switch error {
+            case "not_signed_in", "not_registered":
+                return "ログインが必要なため、"
+                    + "まだ送れません（準備中）"
+            case "ai_not_configured", "ai_api_pending":
+                return "AIの受け皿は準備中です。"
+                    + "画面は課金されていません"
+            case "consent_required":
+                return "許可が確認できないため送りませんでした"
+            case "invalid_body", "body_too_large":
+                return "画面の形式が合わないため"
+                    + "送りませんでした"
+            case "ai_upstream_error", "ai_empty_response",
+                 "screen_share_unavailable", "network",
+                 "bad_response_502", "bad_response_503":
+                return "AIへつながりませんでした。"
+                    + "少し待ってからもう一度どうぞ"
+            case "":
+                return "返事がありませんでした（準備中）"
+            default:
+                return "まだAIへつながっていません（準備中）"
+            }
+        }
+    }
+
+    /// 0.01 -> "0.01", 1 -> "1", 2.5000 -> "2.5".
+    static func creditText(_ value: Double) -> String {
+        var text = String(format: "%.4f", value)
+        while text.hasSuffix("0") { text.removeLast() }
+        if text.hasSuffix(".") { text.removeLast() }
+        return text.isEmpty || text == "-0" ? "0" : text
+    }
+
+    private static func number(_ body: [String: Any],
+                               _ key: String) -> Double? {
+        guard let raw = body[key],
+              CFGetTypeID(raw as CFTypeRef)
+                != CFBooleanGetTypeID(),
+              let value = (raw as? NSNumber)?.doubleValue,
+              value.isFinite else { return nil }
+        return value
+    }
+
+    static func parseReply(_ body: [String: Any]) -> Reply {
+        Reply(
+            text: body["text"] as? String ?? "",
+            charged: number(body, "charged_credits")
+                ?? number(body, "charged"),
+            balance: number(body, "balance_credits")
+                ?? number(body, "balance"),
+            error: body["error"] as? String ?? "")
     }
 }
