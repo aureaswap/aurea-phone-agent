@@ -48,6 +48,14 @@ struct AureaAgentNextView: View {
                     Text(notice).font(.footnote)
                         .foregroundStyle(Theme.ink2)
                 }
+                // Build 90: realtime translation. Usable
+                // during the emergency stop (translation
+                // only; no device operation).
+                VStack(alignment: .leading, spacing: 10) {
+                    heading(AureaTranslate.title,
+                            icon: "character.bubble")
+                    AureaTranslateView()
+                }
                 TextField("内容を入力（秘密情報は入れない）",
                           text: $inputText, axis: .vertical)
                     .lineLimit(2...4)

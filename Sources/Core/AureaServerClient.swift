@@ -186,6 +186,46 @@ struct AureaServerClient {
         return AureaChatCardReply.parse(reply)
     }
 
+    /// Build 90 realtime translation. Same existing chat
+    /// endpoints as chat() (signed-in /api/ai/chat, else
+    /// /api/guest-chat); no new contract. Never gated by
+    /// the emergency stop, like ordinary conversation.
+    /// Only the text to translate is sent (secret-guarded
+    /// and redacted first); audio never leaves the phone.
+    func translate(text: String, fromCode: String,
+                   toCode: String) async -> String? {
+        if AureaTranslate.blockReason(
+            text: text, fromCode: fromCode,
+            toCode: toCode) != nil {
+            return nil
+        }
+        let prompt = AureaTranslate.prompt(
+            text: text, fromCode: fromCode, toCode: toCode)
+        if AureaKeychain.signedIn {
+            let body: [String: Any] = [
+                "feature": "chat", "tier": "standard",
+                "lang": AureaTranslate.lang(toCode).code,
+                "messages": [["role": "user",
+                              "content": prompt]],
+            ]
+            let reply = await postAbsolute(
+                "https://aureaswap.com/api/ai/chat", body)
+            if let cleaned = AureaTranslate.cleanedReply(
+                AureaChatCardReply.parse(reply)?.text) {
+                return cleaned
+            }
+        }
+        let body: [String: Any] = [
+            "q": prompt,
+            "lang": AureaTranslate.lang(toCode).code,
+            "ctx": "",
+        ]
+        let reply = await postAbsolute(
+            "https://aureaswap.com/api/guest-chat", body)
+        return AureaTranslate.cleanedReply(
+            AureaChatCardReply.parse(reply)?.text)
+    }
+
     /// Build 65 screen-share ask (準備中, consent default
     /// OFF). The caller must pass AureaScreenShareAI.decide()
     /// == .ok first (consent, approval, emergency stop and
