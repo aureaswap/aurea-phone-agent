@@ -89,3 +89,14 @@ expect(AureaTranslate.speechBlockNotice(
 expectEqual(AureaTranslate.speechBlockNotice(
     micGranted: true, speechGranted: true,
     onDeviceSupported: true, code: "en"), "")
+
+// Build 96: signed-in only; guest route never translates.
+expectEqual(AureaTranslate.blockReason(
+    text: "Where is the station?", fromCode: "en",
+    toCode: "ja", signedIn: false),
+    AureaTranslate.signInRequiredNotice)
+expect(AureaTranslate.signInRequiredNotice
+    .contains("ログインが必要です"))
+expectEqual(AureaTranslate.blockReason(
+    text: "Where is the station?", fromCode: "en",
+    toCode: "ja", signedIn: true), nil)

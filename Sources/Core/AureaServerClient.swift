@@ -186,42 +186,31 @@ struct AureaServerClient {
         return AureaChatCardReply.parse(reply)
     }
 
-    /// Build 90 realtime translation. Same existing chat
-    /// endpoints as chat() (signed-in /api/ai/chat, else
-    /// /api/guest-chat); no new contract. Never gated by
+    /// Build 90 realtime translation, signed-in only since
+    /// build 96 (the guest route returns guidance text, not
+    /// a translation; measured on Android). No new contract.
+    /// Never gated by
     /// the emergency stop, like ordinary conversation.
     /// Only the text to translate is sent (secret-guarded
     /// and redacted first); audio never leaves the phone.
     func translate(text: String, fromCode: String,
                    toCode: String) async -> String? {
+        guard AureaKeychain.signedIn else { return nil }
         if AureaTranslate.blockReason(
             text: text, fromCode: fromCode,
-            toCode: toCode) != nil {
+            toCode: toCode, signedIn: true) != nil {
             return nil
         }
         let prompt = AureaTranslate.prompt(
             text: text, fromCode: fromCode, toCode: toCode)
-        if AureaKeychain.signedIn {
-            let body: [String: Any] = [
-                "feature": "chat", "tier": "standard",
-                "lang": AureaTranslate.lang(toCode).code,
-                "messages": [["role": "user",
-                              "content": prompt]],
-            ]
-            let reply = await postAbsolute(
-                "https://aureaswap.com/api/ai/chat", body)
-            if let cleaned = AureaTranslate.cleanedReply(
-                AureaChatCardReply.parse(reply)?.text) {
-                return cleaned
-            }
-        }
         let body: [String: Any] = [
-            "q": prompt,
+            "feature": "chat", "tier": "standard",
             "lang": AureaTranslate.lang(toCode).code,
-            "ctx": "",
+            "messages": [["role": "user",
+                          "content": prompt]],
         ]
         let reply = await postAbsolute(
-            "https://aureaswap.com/api/guest-chat", body)
+            "https://aureaswap.com/api/ai/chat", body)
         return AureaTranslate.cleanedReply(
             AureaChatCardReply.parse(reply)?.text)
     }

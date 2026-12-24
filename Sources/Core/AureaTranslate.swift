@@ -3,8 +3,10 @@
 // Speech recognition runs on-device (requiresOnDevice-
 // Recognition) in the App layer; only the recognised text
 // is sent, to the existing AUREA chat endpoints
-// (aureaswap.com /api/ai/chat signed-in, /api/guest-chat
-// otherwise). No new paid contract or integration.
+// (aureaswap.com /api/ai/chat, signed-in only: the guest
+// route was measured on Android to return guidance text,
+// not a translation, so it is never used here). No new
+// paid contract or integration.
 // Translation stays usable during the emergency stop,
 // like ordinary conversation; it never operates the
 // device, sends, pays or books. AUREA is read オーリア.
@@ -19,6 +21,10 @@ enum AureaTranslate {
         + "（aureaswap.com）へ送ります。秘密情報は"
         + "話さない・入力しないでください。"
         + "緊急停止中でも翻訳だけは使えます。"
+    static let signInRequiredNotice =
+        "翻訳にはログインが必要です。"
+        + "プロフィールからサインインしてから"
+        + "もう一度どうぞ。"
     static let maxChars = 500
     static let maxTurns = 30
 
@@ -89,10 +95,15 @@ enum AureaTranslate {
     }
 
     /// Why a translation cannot run, or nil when it can.
-    /// Emergency stop never blocks translation.
+    /// Emergency stop never blocks translation. Signed-in
+    /// only (build 96): the guest route does not translate.
     static func blockReason(
-        text: String, fromCode: String, toCode: String
+        text: String, fromCode: String, toCode: String,
+        signedIn: Bool = true
     ) -> String? {
+        if !signedIn {
+            return signInRequiredNotice
+        }
         let clean = text.trimmingCharacters(
             in: .whitespacesAndNewlines)
         if clean.isEmpty {

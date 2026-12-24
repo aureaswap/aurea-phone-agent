@@ -396,7 +396,8 @@ struct AureaTranslateView: View {
         let from = who == .me ? myCode : partnerCode
         let to = who == .me ? partnerCode : myCode
         if let reason = AureaTranslate.blockReason(
-            text: text, fromCode: from, toCode: to) {
+            text: text, fromCode: from, toCode: to,
+            signedIn: AureaKeychain.signedIn) {
             notice = reason
             return
         }

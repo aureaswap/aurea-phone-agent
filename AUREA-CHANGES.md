@@ -266,3 +266,20 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   is 95 and its push also carries the build 94 files.
   Preparing state kept, no announcement, no public
   distribution, no uninstall (overwrite only).
+
+## Build 96 (2026-12-24, preparing)
+- Realtime translation is signed-in only: the guest route
+  was measured on Android to return guidance text instead
+  of a translation, so the iPhone guest fallback is
+  removed. Signed-out use sends nothing and shows
+  翻訳にはログインが必要です (Android parity).
+- Voice memo auto-stop fix: the 120-second auto-stop (and
+  recognition final/error) used to finish recording
+  without handing the transcript back, so nothing was
+  saved. It now goes through the same save path as a
+  manual stop.
+- Version 96 (app, keyboard, widget, broadcast, share).
+  Carries build 94 All-in and build 95 voice-entry /
+  waiting-frame changes. Preparing state kept, no
+  announcement, no public distribution, no uninstall
+  (overwrite only).

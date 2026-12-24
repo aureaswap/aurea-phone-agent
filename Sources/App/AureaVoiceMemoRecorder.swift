@@ -15,6 +15,11 @@ final class AureaVoiceMemoRecorder: ObservableObject {
     @Published private(set) var recording = false
     @Published private(set) var liveTranscript = ""
     @Published private(set) var notice = ""
+    /// Called when recording ends by itself (120s auto-stop
+    /// or recognition final/error) so the transcript is
+    /// saved exactly like a manual stop (build 96 fix:
+    /// auto-stop used to discard the transcript).
+    var onAutoFinish: ((String?, Double) -> Void)?
 
     private let engine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -109,7 +114,7 @@ final class AureaVoiceMemoRecorder: ObservableObject {
                         .bestTranscription.formattedString
                 }
                 if error != nil || (result?.isFinal ?? false) {
-                    if self.recording { self.finish() }
+                    if self.recording { self.autoFinish() }
                 }
             }
         }
@@ -117,7 +122,7 @@ final class AureaVoiceMemoRecorder: ObservableObject {
             try? await Task.sleep(
                 for: .seconds(AureaVoiceMemoReal.maxSeconds))
             guard let self, self.recording else { return }
-            self.finish()
+            self.autoFinish()
         }
         return true
     }
@@ -130,6 +135,11 @@ final class AureaVoiceMemoRecorder: ObservableObject {
             liveTranscript)
         finish()
         return (text, seconds)
+    }
+
+    private func autoFinish() {
+        let result = stop()
+        onAutoFinish?(result.transcript, result.seconds)
     }
 
     private func finish() {

@@ -2718,34 +2718,44 @@ struct AureaChatHomeView: View {
         .presentationDragIndicator(.visible)
     }
 
+    private func saveVoiceMemo(
+        transcript: String?, seconds: Double
+    ) {
+        voiceMemoStartedAt = nil
+        guard AureaChatUx.shouldSaveVoiceMemo(
+            seconds: seconds) else {
+            voiceMemoNotice =
+                AureaChatUx.voiceMemoTooShortMessage
+            return
+        }
+        guard let text = transcript else {
+            voiceMemoNotice = AureaVoiceMemoReal
+                .emptyTranscriptNotice
+            return
+        }
+        voiceMemoTranscripts.append(
+            (text: text, seconds: seconds))
+        if voiceMemoTranscripts.count
+            > AureaChatUx.voiceMemoMaxCount {
+            voiceMemoTranscripts.removeFirst(
+                voiceMemoTranscripts.count
+                    - AureaChatUx.voiceMemoMaxCount)
+        }
+        voiceMemoNotice =
+            "文字起こししました。音声は消しました。"
+            + "入力欄に入れるか、そのまま送信できます。"
+    }
+
     private func toggleVoiceMemo() {
         if voiceMemoRecorder.recording {
             let result = voiceMemoRecorder.stop()
-            voiceMemoStartedAt = nil
-            guard AureaChatUx.shouldSaveVoiceMemo(
-                seconds: result.seconds) else {
-                voiceMemoNotice =
-                    AureaChatUx.voiceMemoTooShortMessage
-                return
-            }
-            guard let text = result.transcript else {
-                voiceMemoNotice = AureaVoiceMemoReal
-                    .emptyTranscriptNotice
-                return
-            }
-            voiceMemoTranscripts.append(
-                (text: text, seconds: result.seconds))
-            if voiceMemoTranscripts.count
-                > AureaChatUx.voiceMemoMaxCount {
-                voiceMemoTranscripts.removeFirst(
-                    voiceMemoTranscripts.count
-                        - AureaChatUx.voiceMemoMaxCount)
-            }
-            voiceMemoNotice =
-                "文字起こししました。音声は消しました。"
-                + "入力欄に入れるか、そのまま送信できます。"
+            saveVoiceMemo(transcript: result.transcript,
+                          seconds: result.seconds)
         } else {
             voiceMemoNotice = ""
+            voiceMemoRecorder.onAutoFinish = { text, secs in
+                saveVoiceMemo(transcript: text, seconds: secs)
+            }
             Task { @MainActor in
                 if await voiceMemoRecorder.start() {
                     voiceMemoStartedAt = Date()
