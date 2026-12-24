@@ -291,8 +291,10 @@ struct AureaSellDeskView: View {
             Text("進み具合: "
                  + AureaMakeSellFlow.progress(
                     doneCount: flowDone)
-                 + "（\(AureaMakeSellFlow.percent(
-                    doneCount: flowDone))%）")
+                 + "（"
+                 + String(AureaMakeSellFlow.percent(
+                    doneCount: flowDone))
+                 + "%）")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.ink)
             ProgressView(
