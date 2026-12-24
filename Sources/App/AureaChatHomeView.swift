@@ -1731,14 +1731,17 @@ struct AureaChatHomeView: View {
                     engine.emergencyStop()
                     if active { primary() }
                 } label: {
+                    // Build 92: smaller visual capsule
+                    // (36pt) inside a 44pt tap target.
                     Label("緊急停止", systemImage: "octagon.fill")
                         .font(.caption.weight(.bold))
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 44)
-                        .background(Theme.stop.opacity(0.14), in: Capsule())
+                        .padding(.horizontal, 12)
+                        .frame(height: 36)
+                        .background(Theme.stop.opacity(0.18), in: Capsule())
                         .overlay(Capsule().strokeBorder(Theme.stop, lineWidth: 1))
                         .foregroundStyle(Theme.stop)
-                        .contentShape(Capsule())
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("emergency-stop")
               }

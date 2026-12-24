@@ -186,3 +186,12 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   distribution, no uninstall.
 
 <!-- build91 retrigger -->
+
+## Build 92 (2026-12-24, preparing)
+- Emergency stop button smaller: visual capsule 44pt ->
+  36pt high, horizontal padding 16 -> 12, slightly
+  stronger red fill for visibility. Tap target stays
+  44pt (outer frame + content shape). No confirm /
+  long-press existed and none was added; stopped-state
+  full-width clear bar (56pt) and work-state display
+  unchanged. Version 92 (all targets).
