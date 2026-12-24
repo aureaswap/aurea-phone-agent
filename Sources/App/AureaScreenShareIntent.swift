@@ -30,16 +30,13 @@ struct AskAureaScreenIntent: AppIntent {
         let container = FileManager.default.containerURL(
             forSecurityApplicationGroupIdentifier:
                 AureaBroadcastCopy.appGroup)
-        func dialog(_ text: String)
-            -> some IntentResult & ProvidesDialog {
-            .result(dialog: IntentDialog(stringLiteral: text))
-        }
         guard let container,
               let raw = try? Data(contentsOf: container
                 .appendingPathComponent("latest-frame.jpg"))
         else {
-            return dialog(AureaScreenShareAI.Decision
-                .notSharing.label)
+            return .result(dialog: IntentDialog(
+                stringLiteral: AureaScreenShareAI
+                    .Decision.notSharing.label))
         }
         let stateText = try? String(
             contentsOf: container.appendingPathComponent(
@@ -105,22 +102,25 @@ struct AskAureaScreenIntent: AppIntent {
             decision = decide(approved: true)
         }
         guard decision == .ok else {
-            return dialog(decision.label)
+            return .result(dialog: IntentDialog(
+                stringLiteral: decision.label))
         }
         let reply = await AureaServerClient()
             .screenShareAsk(question: "", jpeg: jpeg)
         guard reply.ok else {
-            return dialog(reply.errorLabel + "（"
-                + reply.billingLabel + "）")
+            return .result(dialog: IntentDialog(
+                stringLiteral: reply.errorLabel + "（"
+                    + reply.billingLabel + "）"))
         }
         defaults.set(Date().timeIntervalSince1970,
                      forKey: AureaScreenShareAI.lastSentAtKey)
         defaults.set(hash,
                      forKey: AureaScreenShareAI
                         .lastSentHashKey)
-        return dialog(reply.text + "\n（準備中・"
-            + reply.billingLabel
-            + "・画面は保存されません）")
+        return .result(dialog: IntentDialog(
+            stringLiteral: reply.text + "\n（準備中・"
+                + reply.billingLabel
+                + "・画面は保存されません）"))
     }
 }
 #endif

@@ -227,7 +227,7 @@ struct AureaServerClient {
     func screenShareAsk(question: String, jpeg: Data) async
         -> AureaScreenShareAI.Reply {
         guard AureaKeychain.signedIn else {
-            return .init(error: "not_signed_in", charged: 0)
+            return .init(charged: 0, error: "not_signed_in")
         }
         let body = AureaScreenShareAI.payload(
             question: question, jpeg: jpeg)

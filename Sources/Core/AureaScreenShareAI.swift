@@ -327,9 +327,8 @@ enum AureaScreenShareAI {
 
     private static func number(_ body: [String: Any],
                                _ key: String) -> Double? {
-        guard let raw = body[key],
-              CFGetTypeID(raw as CFTypeRef)
-                != CFBooleanGetTypeID(),
+        guard let raw = body[key] as? NSObject,
+              CFGetTypeID(raw) != CFBooleanGetTypeID(),
               let value = (raw as? NSNumber)?.doubleValue,
               value.isFinite else { return nil }
         return value
