@@ -21,6 +21,7 @@ struct AureaAgentNextView: View {
     @State private var smsDraft: AureaAgentNext.SmsDraft?
     @State private var draftText = ""
     @State private var language = "ja"
+    @State private var inbox: [AureaDraftInbox.Item] = []
 
     private let defaults = UserDefaults.standard
     private var nowMs: Int64 {
@@ -69,6 +70,7 @@ struct AureaAgentNextView: View {
                         .accessibilityIdentifier(
                             "agent-next-draft")
                 }
+                inboxSection
                 dedicatedSection
                 languageSection
                 Button("閉じる") { close() }
@@ -227,7 +229,17 @@ struct AureaAgentNextView: View {
                     emergencyStopped: safety.emergencyStopped) {
                     smsDraft = draft
                     inputText = ""
-                    notice = "承認待ちの下書きを作りました。"
+                    if let next = AureaDraftInbox.add(
+                        items: inbox, kind: .sms,
+                        title: "SMS返信", body: draft.body,
+                        emergencyStopped:
+                            safety.emergencyStopped,
+                        nowMs: nowMs) {
+                        inbox = next
+                    }
+                    notice = "承認待ちの下書きを作り、"
+                        + "下書き受け皿に入れました。"
+                    save()
                 } else {
                     notice = "下書きを作れませんでした"
                         + "（秘密情報・空欄・緊急停止を確認）。"
@@ -250,6 +262,16 @@ struct AureaAgentNextView: View {
                         detail: inputText) {
                         draftText = draft.text
                         inputText = ""
+                        if let next = AureaDraftInbox.add(
+                            items: inbox, kind: .life,
+                            title: cat.label, body: draft.text,
+                            emergencyStopped:
+                                safety.emergencyStopped,
+                            nowMs: nowMs) {
+                            inbox = next
+                        }
+                        notice = "下書き受け皿に入れました。"
+                        save()
                     } else {
                         notice = "下書きを作れませんでした"
                             + "（内容・秘密情報を確認）。"
@@ -275,10 +297,59 @@ struct AureaAgentNextView: View {
                     notes: inputText, privateQuestion: "") {
                     draftText = draft.text
                     inputText = ""
+                    if let next = AureaDraftInbox.add(
+                        items: inbox, kind: .meeting,
+                        title: "会議議事録", body: draft.text,
+                        emergencyStopped:
+                            safety.emergencyStopped,
+                        nowMs: nowMs) {
+                        inbox = next
+                    }
+                    notice = "下書き受け皿に入れました。"
+                    save()
                 } else {
                     notice = "作れませんでした"
                         + "（同意・内容・秘密情報を確認）。"
                 }
+            }
+        }
+    }
+
+    private var inboxSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            heading(AureaDraftInbox.title,
+                    icon: "tray.full")
+            Text(AureaDraftInbox.note)
+                .font(.footnote).foregroundStyle(Theme.ink2)
+            Text(AureaDraftInbox.summary(inbox))
+                .font(.footnote).foregroundStyle(Theme.ink)
+            Text(AureaDraftInbox.lines(inbox))
+                .font(.footnote).foregroundStyle(Theme.ink)
+            if let waiting = AureaDraftInbox
+                .latestWaiting(inbox) {
+                actionButton(
+                    "最新の承認待ちを承認する（実行は準備中）",
+                    enabled: !safety.emergencyStopped,
+                    id: "inbox-approve") {
+                    inbox = AureaDraftInbox.decide(
+                        items: inbox, id: waiting.id,
+                        approve: true,
+                        emergencyStopped:
+                            safety.emergencyStopped)
+                    notice = "承認済みにしました。送信・予約・"
+                        + "決済は準備中のため実行されていません。"
+                    save()
+                }
+                Button("最新の承認待ちを却下する") {
+                    inbox = AureaDraftInbox.decide(
+                        items: inbox, id: waiting.id,
+                        approve: false,
+                        emergencyStopped:
+                            safety.emergencyStopped)
+                    save()
+                }
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(Theme.stop)
             }
         }
     }
@@ -331,6 +402,10 @@ struct AureaAgentNextView: View {
                 forKey: "aurea.agentNext.episodes"))
         consent = defaults.bool(
             forKey: "aurea.agentNext.consent")
+        inbox = AureaDraftInbox.expire(
+            items: AureaDraftInbox.decode(defaults.string(
+                forKey: AureaDraftInbox.defaultsKey)),
+            nowMs: nowMs)
         language = AureaAgentNext.normalizeLang(
             defaults.string(
                 forKey: AureaAgentNext.languageDefaultsKey))
@@ -345,6 +420,8 @@ struct AureaAgentNextView: View {
             forKey: "aurea.agentNext.episodes")
         defaults.set(consent,
                      forKey: "aurea.agentNext.consent")
+        defaults.set(AureaDraftInbox.encode(inbox),
+                     forKey: AureaDraftInbox.defaultsKey)
     }
 }
 #endif
