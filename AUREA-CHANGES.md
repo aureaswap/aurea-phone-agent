@@ -458,3 +458,7 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   Real-device widget placement / tap-to-talk and the
   screen-share round trip stay unverified until the
   device test is done.
+
+- Build 106 retrigger: Actions run 130 was cancelled
+  in the runner queue (no steps ran, 0 artifacts);
+  retriggering the same build 106 tree.
