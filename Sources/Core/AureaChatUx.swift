@@ -1424,6 +1424,11 @@ enum AureaAttachmentAsk {
 /// and nothing is charged; the sheet must never claim
 /// the video was read.
 enum AureaVideoAttach {
+    // Build 100: wired to /api/attach-read mode=video.
+    // Still frames are extracted on device (max 6); the
+    // video file and its audio never leave the phone and
+    // there is no transcript. Preparing stays until the
+    // real-device round trip is verified.
     static let heading = "動画について何を聞きますか（準備中）"
     static let questions = [
         "要約して",
@@ -1431,14 +1436,57 @@ enum AureaVideoAttach {
         "写っている文字を読んで",
     ]
     static let defaultQuestion = "要約して"
-    static let sendDisabledLabel =
-        "準備中のためまだ送りません"
+    static let sendLabel = "場面の画像を送って読み取る"
+    static let signInLabel =
+        "ログインすると読み取れます（準備中）"
     static let notice =
-        "動画の中身の読み取りは準備中です。"
-        + "この動画はまだ送信されず、"
-        + "クレジットもかかりません。"
-        + "パスワードや認証コードが写った動画は、"
-        + "読み取りが始まっても送らないでください。"
+        "動画ファイルと音声は送りません。"
+        + "このiPhoneで取り出した場面の画像を最大6枚だけ、"
+        + "読み取りのために送ります。"
+        + "音声の文字起こしはしません。"
+        + "読み取りでクレジットがかかる場合があります"
+        + "（消費は返事の下に表示します）。"
+        + "パスワードや認証コードが写った動画は"
+        + "送らないでください。"
+    static let maxFrames = 6
+    static let maxDurationSeconds = 180.0
+    static let maxFrameURLChars = 280_000
+    static let honestyNote =
+        "※動画の場面の画像だけから読んでいます"
+        + "（音声は聞いていません）。"
+    static let failedNotice =
+        "動画の場面を読み取れませんでした。"
+        + "もう一度試すか、短い動画でどうぞ。"
+    static let tooLongNotice =
+        "3分を超える動画はまだ読み取れません。"
+        + "短い動画で試してください。送信していません。"
+
+    /// Evenly spaced frame positions as duration
+    /// fractions, avoiding the very ends.
+    static func frameFractions(
+        durationSeconds: Double
+    ) -> [Double] {
+        guard durationSeconds > 0 else { return [0] }
+        let count: Int
+        switch durationSeconds {
+        case ..<3: count = 2
+        case ..<10: count = 3
+        case ..<30: count = 4
+        default: count = maxFrames
+        }
+        return (0..<count).map {
+            (2.0 * Double($0) + 1.0) / (2.0 * Double(count))
+        }
+    }
+
+    static func durationOk(_ seconds: Double) -> Bool {
+        seconds > 0 && seconds <= maxDurationSeconds
+    }
+
+    static func frameURLok(_ url: String) -> Bool {
+        url.hasPrefix("data:image/jpeg;base64,")
+            && url.count <= maxFrameURLChars
+    }
 
     static func isVideoFile(name: String) -> Bool {
         let ext = (name as NSString).pathExtension
@@ -1460,6 +1508,30 @@ enum AureaVideoAttach {
                             ask: String) -> String {
         "「\(name)」\n聞きたいこと: "
             + sanitized(ask) + "\n" + notice
+    }
+}
+
+/// Build 100: image attachment reading (Android v125
+/// parity). Signed-in + per-send consent in the preview
+/// sheet; only a downscaled JPEG is sent, the original
+/// file and EXIF never leave the phone.
+enum AureaImageAttach {
+    static let sendLabel = "画像を送って読み取る"
+    static let notice =
+        "画像を小さくして読み取りのために送ります。"
+        + "元のファイルは送りません。"
+        + "読み取りでクレジットがかかる場合があります"
+        + "（消費は返事の下に表示します）。"
+        + "パスワードや認証コードが写った画像は"
+        + "送らないでください。"
+    static let failedNotice =
+        "画像を読み取れませんでした。"
+        + "もう一度試してください。"
+    static let maxURLChars = 500_000
+
+    static func imageURLok(_ url: String) -> Bool {
+        url.hasPrefix("data:image/jpeg;base64,")
+            && url.count <= maxURLChars
     }
 }
 

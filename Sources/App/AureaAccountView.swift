@@ -24,6 +24,10 @@ struct AureaAccountView: View {
         .preparing
     @State private var bindInput = ""
     @State private var copied = ""
+    // Build 100: show 確認中 until the first refresh
+    // lands, instead of flashing a false 準備中.
+    @State private var loaded = false
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         ScrollView {
@@ -37,8 +41,14 @@ struct AureaAccountView: View {
                 }
 
                 if signedIn {
-                    affiliateSection
-                    mailSection
+                    if loaded {
+                        affiliateSection
+                        mailSection
+                    } else {
+                        Text("確認中…")
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.ink2)
+                    }
                     Button("サインアウト") {
                         client.signOut()
                         signedIn = false
@@ -93,14 +103,14 @@ struct AureaAccountView: View {
             .buttonStyle(InstrumentKey(fill: Theme.hero))
             .font(.subheadline.bold())
             .accessibilityIdentifier("account-signin")
-            Button("Googleでサインイン（準備中）") {
+            Button("Googleでサインイン") {
                 signInGoogle()
             }
             .disabled(busy)
             .frame(maxWidth: .infinity, minHeight: 44)
             .foregroundStyle(Theme.ink2)
             .accessibilityIdentifier("account-google")
-            Button("メールにコードを送る（準備中）") {
+            Button("メールにコードを送る") {
                 Task { await requestCode() }
             }
             .disabled(busy)
@@ -228,13 +238,27 @@ struct AureaAccountView: View {
         signedIn = client.signedIn
         affiliate = await client.affiliateState()
         mail = await client.mailState()
+        loaded = true
     }
 
-    /// Google sign-in is preparing in this build: the
-    /// button only explains that, nothing is opened.
+    /// Build 100: Google sign-in opens the backend
+    /// authorize page (google provider enabled, measured
+    /// 2026-12-24); the aurea://auth-callback return is
+    /// handled in the home view and the token goes
+    /// straight to the Keychain. If the redirect is not
+    /// allowlisted yet the browser lands on the web site
+    /// and email sign-in remains the working route.
     private func signInGoogle() {
-        notice = "Googleサインインは準備中です。"
-            + "メールでのサインインを使ってください。"
+        guard let url = client.googleAuthorizeURL else {
+            notice = "Googleサインインを開けませんでした。"
+                + "メールでのサインインも使えます。"
+            return
+        }
+        notice = "ブラウザでGoogleサインインを"
+            + "進めてください。終わるとこのアプリに"
+            + "戻ります。戻らない場合はメールでの"
+            + "サインインを使ってください。"
+        openURL(url)
     }
 
     private func signInPassword() async {

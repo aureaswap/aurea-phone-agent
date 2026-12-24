@@ -251,6 +251,65 @@ struct AureaServerClient {
             body)
     }
 
+    /// Build 100 image reading via production
+    /// /api/attach-read (describe). Signed-in only; the
+    /// caller shows the per-send consent first. Returns
+    /// the server's text + real charged/balance.
+    func attachRead(
+        imageDataURL: String, question: String
+    ) async -> AureaScreenShareAI.Reply {
+        guard AureaKeychain.signedIn else {
+            return .init(charged: 0, error: "not_signed_in")
+        }
+        guard AureaImageAttach.imageURLok(imageDataURL)
+        else {
+            return .init(charged: 0, error: "invalid_body")
+        }
+        let body: [String: Any] = [
+            "consent": true,
+            "image_approved": true,
+            "mode": "describe",
+            "image_data_url": imageDataURL,
+            "question": String(
+                AureaSecretRedactor.redact(question)
+                    .prefix(500)),
+        ]
+        let reply = await postAbsolute(
+            "https://aureaswap.com/api/attach-read", body)
+        return AureaScreenShareAI.parseReply(reply)
+    }
+
+    /// Build 100 video reading: on-device still frames
+    /// only (max 6 JPEGs), mode=video. The video file
+    /// and audio never leave the phone.
+    func videoRead(
+        frameDataURLs: [String], question: String,
+        durationSeconds: Double
+    ) async -> AureaScreenShareAI.Reply {
+        guard AureaKeychain.signedIn else {
+            return .init(charged: 0, error: "not_signed_in")
+        }
+        let frames = frameDataURLs
+            .filter { AureaVideoAttach.frameURLok($0) }
+            .prefix(AureaVideoAttach.maxFrames)
+        guard !frames.isEmpty,
+              AureaVideoAttach.durationOk(durationSeconds)
+        else {
+            return .init(charged: 0, error: "invalid_body")
+        }
+        let body: [String: Any] = [
+            "consent": true,
+            "video_approved": true,
+            "mode": "video",
+            "image_data_urls": Array(frames),
+            "duration_seconds": durationSeconds,
+            "question": AureaVideoAttach.sanitized(question),
+        ]
+        let reply = await postAbsolute(
+            "https://aureaswap.com/api/attach-read", body)
+        return AureaScreenShareAI.parseReply(reply)
+    }
+
     func result(sessionId: String, steps: Int) async {
         _ = await post("/api/phone-agent/result",
                        ["session_id": sessionId, "steps": steps])

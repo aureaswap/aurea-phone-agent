@@ -894,10 +894,11 @@ expectEqual(AureaVideoAttach.sanitized(nil),
             AureaVideoAttach.defaultQuestion)
 expectEqual(AureaVideoAttach.sanitized(""),
             AureaVideoAttach.defaultQuestion)
-expect(AureaVideoAttach.notice.contains("準備中"))
-expect(AureaVideoAttach.notice.contains("まだ送信されず"))
 expect(AureaVideoAttach.notice
-    .contains("クレジットもかかりません"))
+    .contains("動画ファイルと音声は送りません"))
+expect(AureaVideoAttach.notice.contains("最大6枚"))
+expect(AureaVideoAttach.notice
+    .contains("クレジットがかかる場合"))
 expect(AureaVideoAttach.confirmText(
     name: "clip.mp4", ask: "写っている文字を読んで")
     .contains("clip.mp4"))
@@ -907,7 +908,20 @@ expect(AureaVideoAttach.confirmText(
 expect(!AureaVideoAttach.confirmText(
     name: "clip.mp4", ask: "秘密の自由文")
     .contains("秘密の自由文"))
-expect(AureaVideoAttach.sendDisabledLabel.contains("準備中"))
+expect(AureaVideoAttach.sendLabel.contains("読み取る"))
+expectEqual(AureaVideoAttach.frameFractions(
+    durationSeconds: 60).count, 6)
+expectEqual(AureaVideoAttach.frameFractions(
+    durationSeconds: 2).count, 2)
+expectEqual(AureaVideoAttach.frameFractions(
+    durationSeconds: 0), [0])
+expect(AureaVideoAttach.durationOk(180))
+expect(!AureaVideoAttach.durationOk(181))
+expect(AureaVideoAttach.frameURLok(
+    "data:image/jpeg;base64,/9j/abc"))
+expect(!AureaVideoAttach.frameURLok(
+    "data:image/png;base64,abc"))
+expect(AureaImageAttach.notice.contains("元のファイルは送りません"))
 
 
 // Build 76: preparing items finished.
@@ -1407,3 +1421,15 @@ let waiting97 = AureaPhonePcLink.parseWaiting([
        ["label": "idなし"]]])
 expectEqual(waiting97.count, 1)
 expectEqual(waiting97.first?.fingerprint, "fp1")
+
+// Build 100: voice memo transcripts persist on device.
+let stored100 = AureaVoiceMemoReal.encodeStored([
+    .init(text: "買い物メモ", seconds: 12),
+    .init(text: "次の予定", seconds: 5),
+])
+let decoded100 = AureaVoiceMemoReal.decodeStored(stored100)
+expectEqual(decoded100.count, 2)
+expectEqual(decoded100.first?.text, "買い物メモ")
+expectEqual(decoded100.last?.seconds, 5)
+expect(AureaVoiceMemoReal.decodeStored(nil).isEmpty)
+expect(AureaVoiceMemoReal.decodeStored("壊れた行").isEmpty)

@@ -73,6 +73,49 @@ enum AureaVoiceMemoReal {
     static func shouldAutoStop(seconds: Double) -> Bool {
         seconds >= maxSeconds
     }
+
+    // Build 100: transcripts survive relaunch, stored
+    // on this iPhone only (secret-redacted, capped).
+    // Audio is still deleted right after transcription.
+    static let storageKey = "aurea.voiceMemoTranscripts"
+    static let maxStored = 20
+    static let storedNotice =
+        "文字起こしはこのiPhoneの中だけに保存されます"
+        + "（最大20件）。音声は保存しません。"
+
+    struct StoredMemo: Equatable {
+        var text: String
+        var seconds: Double
+    }
+
+    static func encodeStored(
+        _ memos: [StoredMemo]
+    ) -> String {
+        memos.suffix(maxStored).map {
+            String(Int($0.seconds.rounded())) + "\t"
+                + AureaSecretRedactor.redact($0.text)
+                    .replacingOccurrences(
+                        of: "\n", with: " ")
+                    .replacingOccurrences(
+                        of: "\t", with: " ")
+        }.joined(separator: "\n")
+    }
+
+    static func decodeStored(
+        _ raw: String?
+    ) -> [StoredMemo] {
+        guard let raw, !raw.isEmpty else { return [] }
+        return raw.split(separator: "\n").compactMap {
+            line in
+            let parts = line.split(
+                separator: "\t", maxSplits: 1)
+            guard parts.count == 2,
+                  let secs = Double(parts[0]),
+                  !parts[1].isEmpty else { return nil }
+            return StoredMemo(
+                text: String(parts[1]), seconds: secs)
+        }.suffix(maxStored).map { $0 }
+    }
 }
 
 enum AureaConnectEntrance {

@@ -19,6 +19,7 @@
 import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
+import AVFoundation
 
 struct AureaChatHomeView: View {
     @ObservedObject var session: PilotSession
@@ -61,6 +62,7 @@ struct AureaChatHomeView: View {
     @State private var showProfile = false
     @State private var showPlace = false
     @State private var showGift = false
+    @State private var accountNotice = ""
     @State private var showPhotoPicker = false
     @State private var showFilePicker = false
     @State private var pickedPhoto: PhotosPickerItem?
@@ -145,8 +147,11 @@ struct AureaChatHomeView: View {
         let size: Int
         let textPreview: String?
         let image: Image?
-        // Build 75: video entrance (preparing, not sent).
         var isVideo: Bool = false
+        // Build 100: picked media kept in memory only so
+        // image/video reading can downscale / extract
+        // frames on device at send time. Never persisted.
+        var mediaData: Data? = nil
     }
     @State private var pendingAttachments: [PendingAttachment] = []
     @State private var showAttachmentPreview = false
@@ -247,7 +252,24 @@ struct AureaChatHomeView: View {
         .onOpenURL { url in
             if AureaSharedInbox.isAskURL(url) {
                 consumeSharedInbox()
+            } else if url.scheme == "aurea",
+                      url.host == "auth-callback" {
+                // Build 100: Google sign-in callback. The
+                // token goes straight to the Keychain and
+                // is never shown or logged.
+                let error = AureaAccountClient()
+                    .completeGoogleSignIn(callback: url)
+                accountNotice = error
+                    ?? "Googleでサインインしました。"
+                showGift = error == nil
             }
+        }
+        .alert("サインイン", isPresented: Binding(
+            get: { !accountNotice.isEmpty },
+            set: { if !$0 { accountNotice = "" } })) {
+            Button("OK") { accountNotice = "" }
+        } message: {
+            Text(accountNotice)
         }
         .sheet(isPresented: $showBroadcast) {
             AureaBroadcastShareView { showBroadcast = false }
@@ -270,14 +292,15 @@ struct AureaChatHomeView: View {
                 let isVideo = item.supportedContentTypes
                     .contains { $0.conforms(to: .movie) }
                 if isVideo, let data {
-                    // Build 75: video entrance only. The
-                    // preview sheet shows the fixed question
-                    // chips and the pre-send confirmation;
-                    // nothing is sent or charged (preparing).
+                    // Build 100: video frames are extracted
+                    // on device after per-send consent in
+                    // the preview sheet (preparing label
+                    // stays until device-verified).
                     pendingAttachments = [PendingAttachment(
                         name: "動画", isImage: false,
                         size: data.count, textPreview: nil,
-                        image: nil, isVideo: true)]
+                        image: nil, isVideo: true,
+                        mediaData: data)]
                     pendingExtraCount = 0
                     showAttachmentPreview = true
                 } else if let data, let ui = UIImage(data: data) {
@@ -286,7 +309,8 @@ struct AureaChatHomeView: View {
                     pendingAttachments = [PendingAttachment(
                         name: "画像", isImage: true,
                         size: data.count, textPreview: nil,
-                        image: Image(uiImage: ui))]
+                        image: Image(uiImage: ui),
+                        mediaData: data)]
                     pendingExtraCount = 0
                     showAttachmentPreview = true
                 } else {
@@ -402,8 +426,8 @@ struct AureaChatHomeView: View {
                         Text(profile.name)
                             .font(.system(.headline, design: .rounded, weight: .heavy))
                             .lineLimit(1)
+                            .truncationMode(.tail)
                             .minimumScaleFactor(0.8)
-                            .fixedSize(horizontal: true, vertical: false)
                             .layoutPriority(1)
                             .accessibilityIdentifier(
                                 "agent-name-heading")
@@ -414,6 +438,7 @@ struct AureaChatHomeView: View {
                             .font(.caption2.weight(.bold))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
+                            .layoutPriority(2)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(Aurea.warn.opacity(0.18), in: Capsule())
                             .foregroundStyle(Aurea.warn)
@@ -2182,10 +2207,20 @@ struct AureaChatHomeView: View {
                 .contains(ext)
             var preview: String?
             var image: Image?
+            var mediaData: Data?
+            let isVideoFile = AureaVideoAttach.isVideoFile(
+                name: name)
             if isImage, size <= AureaChatReply.maxAttachmentBytes,
                let data = try? Data(contentsOf: url),
                let ui = UIImage(data: data) {
                 image = Image(uiImage: ui)
+                mediaData = data
+            } else if isVideoFile,
+                      size <= AureaChatReply.maxAttachmentBytes {
+                mediaData = try? Data(contentsOf: url)
+            }
+            if isImage, image != nil {
+                // handled above
             } else if ["txt", "md", "csv", "json", "log"].contains(ext),
                       size <= AureaChatReply.maxAttachmentBytes,
                       let text = try? String(contentsOf: url,
@@ -2198,8 +2233,7 @@ struct AureaChatHomeView: View {
             items.append(PendingAttachment(
                 name: name, isImage: isImage, size: size,
                 textPreview: preview, image: image,
-                isVideo: AureaVideoAttach.isVideoFile(
-                    name: name)))
+                isVideo: isVideoFile, mediaData: mediaData))
         }
         pendingAttachments = items
         showAttachmentPreview = !items.isEmpty
@@ -2280,18 +2314,33 @@ struct AureaChatHomeView: View {
                             .foregroundStyle(Theme.ink2)
                             .accessibilityIdentifier(
                                 "video-confirm")
+                    } else if first.isImage {
+                        Text(AureaImageAttach.notice)
+                            .font(.footnote)
+                            .foregroundStyle(Theme.ink2)
+                            .accessibilityIdentifier(
+                                "image-confirm")
                     }
                 }
                 let hasVideo = pendingAttachments
                     .contains { $0.isVideo }
-                Button(hasVideo
-                       ? AureaVideoAttach.sendDisabledLabel
-                       : AureaAttachmentPreview.sendLabel) {
+                let hasImage = pendingAttachments
+                    .contains { $0.isImage }
+                let needsLogin = (hasVideo || hasImage)
+                    && !AureaKeychain.signedIn
+                Button(needsLogin
+                       ? AureaVideoAttach.signInLabel
+                       : hasVideo
+                           ? AureaVideoAttach.sendLabel
+                           : hasImage
+                               ? AureaImageAttach.sendLabel
+                               : AureaAttachmentPreview
+                                   .sendLabel) {
                     sendPendingAttachments()
                 }
                 .font(.subheadline.bold())
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .disabled(hasVideo)
+                .disabled(needsLogin)
                 .accessibilityIdentifier("attachment-send")
                 Button(AureaAttachmentPreview.cancelLabel) {
                     pendingAttachments = []
@@ -2311,8 +2360,23 @@ struct AureaChatHomeView: View {
     }
 
     private func sendPendingAttachments() {
-        // Build 75: video reading is preparing; never send.
-        if pendingAttachments.contains(where: { $0.isVideo }) {
+        // Build 100: image/video reading is wired. The
+        // preview sheet above is the per-send consent;
+        // signed-out media never reaches here (disabled).
+        if let media = pendingAttachments.first(where: {
+            $0.isVideo || $0.isImage
+        }), media.mediaData != nil {
+            let ask = attachmentAsk
+            pendingAttachments = []
+            attachmentAsk = ""
+            showAttachmentPreview = false
+            pendingExtraCount = 0
+            prefs.appendHistory(
+                fromUser: true,
+                text: AureaAttachmentAsk.historyLine(
+                    name: media.name,
+                    isImage: media.isImage, ask: ask))
+            sendMediaRead(media, ask: ask)
             return
         }
         let items = pendingAttachments
@@ -2342,6 +2406,138 @@ struct AureaChatHomeView: View {
                               isImage: item.isImage,
                               textPreview: item.textPreview,
                               ask: ask)
+        }
+    }
+
+    /// Downscaled JPEG data URL (original + EXIF stay).
+    private func jpegDataURL(
+        _ image: UIImage, maxSide: CGFloat,
+        maxChars: Int
+    ) -> String? {
+        let scale = min(1, maxSide
+            / max(image.size.width, image.size.height))
+        let size = CGSize(
+            width: max(1, image.size.width * scale),
+            height: max(1, image.size.height * scale))
+        let renderer = UIGraphicsImageRenderer(size: size)
+        let scaled = renderer.image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
+        for quality in [0.7, 0.55, 0.4, 0.3] {
+            guard let data = scaled.jpegData(
+                compressionQuality: quality) else { continue }
+            let url = "data:image/jpeg;base64,"
+                + data.base64EncodedString()
+            if url.count <= maxChars { return url }
+        }
+        return nil
+    }
+
+    /// Extract still frames on device via AVAsset.
+    private func videoFrames(
+        data: Data
+    ) async -> (frames: [String], seconds: Double) {
+        let tmp = FileManager.default.temporaryDirectory
+            .appendingPathComponent(
+                "aurea-video-\(UUID().uuidString).mov")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        guard (try? data.write(to: tmp)) != nil else {
+            return ([], 0)
+        }
+        let asset = AVURLAsset(url: tmp)
+        let duration = (try? await asset.load(.duration))
+            .map { CMTimeGetSeconds($0) } ?? 0
+        guard duration > 0 else { return ([], 0) }
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(
+            width: 720, height: 720)
+        var frames: [String] = []
+        for fraction in AureaVideoAttach.frameFractions(
+            durationSeconds: duration) {
+            let time = CMTime(
+                seconds: duration * fraction,
+                preferredTimescale: 600)
+            guard let cg = try? await generator.image(
+                at: time).image else { continue }
+            if let url = jpegDataURL(
+                UIImage(cgImage: cg), maxSide: 720,
+                maxChars: AureaVideoAttach.maxFrameURLChars),
+               AureaVideoAttach.frameURLok(url) {
+                frames.append(url)
+            }
+            if frames.count >= AureaVideoAttach.maxFrames {
+                break
+            }
+        }
+        return (frames, duration)
+    }
+
+    private func sendMediaRead(
+        _ media: PendingAttachment, ask: String
+    ) {
+        Task { @MainActor in
+            let client = AureaServerClient()
+            let reply: AureaScreenShareAI.Reply
+            if media.isVideo, let data = media.mediaData {
+                let extracted = await videoFrames(data: data)
+                if extracted.seconds
+                    > AureaVideoAttach.maxDurationSeconds {
+                    prefs.appendHistory(
+                        fromUser: false,
+                        text: AureaVideoAttach.tooLongNotice)
+                    return
+                }
+                guard !extracted.frames.isEmpty else {
+                    prefs.appendHistory(
+                        fromUser: false,
+                        text: AureaVideoAttach.failedNotice)
+                    return
+                }
+                reply = await client.videoRead(
+                    frameDataURLs: extracted.frames,
+                    question: ask,
+                    durationSeconds: extracted.seconds)
+                if reply.ok {
+                    prefs.appendHistory(
+                        fromUser: false,
+                        text: AureaSecretRedactor.redact(
+                            reply.text)
+                            + "\n" + reply.billingLabel
+                            + "\n"
+                            + AureaVideoAttach.honestyNote)
+                    return
+                }
+            } else if let data = media.mediaData,
+                      let ui = UIImage(data: data),
+                      let url = jpegDataURL(
+                        ui, maxSide: 1024,
+                        maxChars: AureaImageAttach
+                            .maxURLChars) {
+                reply = await client.attachRead(
+                    imageDataURL: url,
+                    question: ask.isEmpty
+                        ? "この画像について教えて" : ask)
+                if reply.ok {
+                    prefs.appendHistory(
+                        fromUser: false,
+                        text: AureaSecretRedactor.redact(
+                            reply.text)
+                            + "\n" + reply.billingLabel)
+                    return
+                }
+            } else {
+                prefs.appendHistory(
+                    fromUser: false,
+                    text: media.isVideo
+                        ? AureaVideoAttach.failedNotice
+                        : AureaImageAttach.failedNotice)
+                return
+            }
+            prefs.appendHistory(
+                fromUser: false,
+                text: reply.errorLabel + "\n"
+                    + reply.billingLabel)
         }
     }
 
@@ -2645,6 +2841,8 @@ struct AureaChatHomeView: View {
                 }
                 Text(AureaVoiceMemoReal.storageNotice)
                     .font(.subheadline).foregroundStyle(Theme.ink2)
+                Text(AureaVoiceMemoReal.storedNotice)
+                    .font(.footnote).foregroundStyle(Theme.ink2)
                 Button(voiceMemoRecorder.recording
                        ? "止めて文字にする"
                        : AureaVoiceMemoReal.menuLabel) {
@@ -2677,7 +2875,7 @@ struct AureaChatHomeView: View {
                         .font(.subheadline).foregroundStyle(Theme.ink2)
                 }
                 if !voiceMemoTranscripts.isEmpty {
-                    Text("文字起こし: \(voiceMemoTranscripts.count)件（この画面の中だけ）")
+                    Text("文字起こし: \(voiceMemoTranscripts.count)件（このiPhoneの中だけ）")
                         .font(.footnote).foregroundStyle(Theme.ink2)
                     ForEach(Array(voiceMemoTranscripts.enumerated()),
                             id: \.offset) { index, item in
@@ -2694,6 +2892,7 @@ struct AureaChatHomeView: View {
                                 Button("消す") {
                                     voiceMemoTranscripts
                                         .remove(at: index)
+                                    persistVoiceMemos()
                                 }
                                 .font(.footnote)
                                 .foregroundStyle(Theme.ink2)
@@ -2725,6 +2924,7 @@ struct AureaChatHomeView: View {
         .background(Theme.paper)
         .presentationDetents([.height(480)])
         .presentationDragIndicator(.visible)
+        .onAppear { loadVoiceMemos() }
     }
 
     private func saveVoiceMemo(
@@ -2743,16 +2943,35 @@ struct AureaChatHomeView: View {
             return
         }
         voiceMemoTranscripts.append(
-            (text: text, seconds: seconds))
+            (text: AureaSecretRedactor.redact(text),
+             seconds: seconds))
         if voiceMemoTranscripts.count
             > AureaChatUx.voiceMemoMaxCount {
             voiceMemoTranscripts.removeFirst(
                 voiceMemoTranscripts.count
                     - AureaChatUx.voiceMemoMaxCount)
         }
+        persistVoiceMemos()
         voiceMemoNotice =
             "文字起こししました。音声は消しました。"
             + "入力欄に入れるか、そのまま送信できます。"
+    }
+
+    private func persistVoiceMemos() {
+        UserDefaults.standard.set(
+            AureaVoiceMemoReal.encodeStored(
+                voiceMemoTranscripts.map {
+                    .init(text: $0.text, seconds: $0.seconds)
+                }),
+            forKey: AureaVoiceMemoReal.storageKey)
+    }
+
+    private func loadVoiceMemos() {
+        guard voiceMemoTranscripts.isEmpty else { return }
+        voiceMemoTranscripts = AureaVoiceMemoReal
+            .decodeStored(UserDefaults.standard.string(
+                forKey: AureaVoiceMemoReal.storageKey))
+            .map { (text: $0.text, seconds: $0.seconds) }
     }
 
     private func toggleVoiceMemo() {
