@@ -1773,7 +1773,7 @@ struct AureaChatHomeView: View {
                        systemImage: "brain.head.profile") {
                     showMemory = true
                 }
-                Button("共同共有（準備中）",
+                Button("共同共有・画面共有（準備中）",
                        systemImage: "person.2") { showSharedSpace = true }
                 Button("スマホPC連動（準備中）",
                        systemImage: "laptopcomputer.and.iphone") {
@@ -2344,7 +2344,7 @@ struct AureaChatHomeView: View {
                     Button(AureaVoiceMemoReal.menuLabel) {
                         showMenu = false; showVoiceMemo = true
                     }
-                    Button("共同共有（準備中）") {
+                    Button("共同共有・画面共有（準備中）") {
                         showMenu = false; showSharedSpace = true
                     }
                     Button("スマホPC連動（準備中）") {
@@ -2574,6 +2574,18 @@ struct AureaChatHomeView: View {
                 }
                 Text(AureaSharedSpace.preparingNotice)
                     .font(.subheadline).foregroundStyle(Theme.ink2)
+                Button {
+                    showSharedSpace = false
+                    showBroadcast = true
+                } label: {
+                    Label("スマホの画面共有を始める",
+                          systemImage: "rectangle.on.rectangle")
+                }
+                .buttonStyle(InstrumentKey(fill: Theme.hero))
+                .font(.subheadline.bold())
+                .accessibilityIdentifier("shared-screen-share")
+                Text("画面共有は毎回あなたが開始します。共有した画面を見てAUREAが答えます。")
+                    .font(.footnote).foregroundStyle(Theme.ink2)
                 Picker("共有範囲", selection: $sharedScope) {
                     ForEach(AureaSharedScope.allCases, id: \.self) {
                         scope in
