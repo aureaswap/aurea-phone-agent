@@ -223,6 +223,8 @@ struct AureaProfileReadableView: View {
             let client = AureaAccountClient()
             weeklyFree = await client.weeklyFreeState()
             creditBalance = await client.creditBalanceState()
+            AureaQuickTalkCache.save(
+                weekly: weeklyFree, balance: creditBalance)
         }
     }
 
@@ -291,32 +293,36 @@ struct AureaProfileReadableView: View {
     private var planCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("現在のプラン")
+                Text("プラン")
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Theme.ink2)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 0)
-                Text("無料プラン")
+                Text(weeklyFree?.usedPct.map {
+                        "\($0)%使用済み"
+                    } ?? "無料プラン")
                     .font(.system(size: 19, weight: .heavy))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             }
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("週1無料枠")
+                Text("無料プラン")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
-                Text("毎週リセット")
+                Text(weeklyFree?.resetDateLabel.map {
+                        "1週間の上限は\($0)にリセットされます"
+                    } ?? "1週間の上限は毎週月曜00:00 UTCにリセット")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Theme.ink2)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 0)
-                if let remaining = weeklyFree?.remainingPct {
-                    Text("残り \(remaining)%")
+                if let used = weeklyFree?.usedPct {
+                    Text("\(used)%使用済み")
                         .font(.system(size: 22, weight: .heavy))
                         .foregroundStyle(AureaReadable.gold)
                         .lineLimit(1)
@@ -346,7 +352,7 @@ struct AureaProfileReadableView: View {
                 .accessibilityIdentifier("profile-weekly-bar")
             } else {
                 Text(weeklyFree?.message
-                     ?? "今週の無料枠を確認しています…")
+                     ?? "無料プランを確認しています…")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.ink2)
                     .lineLimit(2)
@@ -363,7 +369,7 @@ struct AureaProfileReadableView: View {
             }
             Button(action: openCredits) {
                 HStack(spacing: 8) {
-                    Text("プランをアップグレード")
+                    Text("アップグレード")
                         .font(.system(size: 16, weight: .heavy))
                         .lineLimit(1)
                         .fixedSize(horizontal: true,
@@ -413,9 +419,9 @@ struct AureaProfileReadableView: View {
     private var creditSub: String {
         switch creditBalance {
         case .amount(let value):
-            return "残高 "
+            return "追加のクレジット　残り"
                 + AureaCreditsPlan.format(value)
-                + "クレジット"
+                + "クレジット・有効期限なし"
         case .signInRequired:
             return "残高はサインイン後に表示"
         case .linkRequired:
@@ -427,7 +433,7 @@ struct AureaProfileReadableView: View {
 
     private var creditCard: some View {
         AureaReadableRow(icon: "creditcard.fill",
-                         title: "クレジット", sub: creditSub,
+                         title: "ウォレット", sub: creditSub,
                          pill: "準備中",
                          identifier: "profile-credits",
                          action: openCredits)
@@ -437,16 +443,16 @@ struct AureaProfileReadableView: View {
 
     private var menuCard: some View {
         VStack(spacing: 0) {
-            AureaReadableRow(icon: "gearshape.fill",
-                             title: "AIサービス設定",
-                             sub: "連携25・キー27・準備中50／保管庫・LINE",
+            AureaReadableRow(icon: "powerplug.fill",
+                             title: "コネクター",
+                             sub: "AIサービス設定・連携アプリ",
                              pill: "利用可能", pillLive: true,
                              identifier: "profile-connect",
                              action: openConnect)
             divider
-            AureaReadableRow(icon: "envelope.fill",
-                             title: "エージェントメール",
-                             sub: "専用アドレスで送受信",
+            AureaReadableRow(icon: "message.fill",
+                             title: "メッセージチャネル",
+                             sub: "エージェントメール・LINE",
                              pill: "利用可能", pillLive: true,
                              identifier: "profile-mail",
                              action: openAccount)
@@ -465,18 +471,29 @@ struct AureaProfileReadableView: View {
                              action: openSkills)
             divider
             AureaReadableRow(icon: "desktopcomputer",
-                             title: "PC連動",
-                             sub: "スマホで承認、PCで実行",
+                             title: "デバイス",
+                             sub: "スマホPC連動・画面共有（準備中）",
                              pill: "準備中",
                              identifier: "profile-pc-link",
                              action: openPcLink)
             divider
-            AureaReadableRow(icon: "rectangle.on.rectangle",
-                             title: "画面共有",
-                             sub: "同じ画面を見て相談",
-                             pill: "準備中",
-                             identifier: "profile-shared",
-                             action: openSharedSpace)
+            AureaReadableRow(icon: "key.fill",
+                             title: "セキュアな認証情報ストレージ",
+                             sub: "パスワード保管庫（端末内）",
+                             identifier: "profile-vault",
+                             action: openConnect)
+            divider
+            AureaReadableRow(icon: "hand.raised.fill",
+                             title: "アクセス許可",
+                             sub: "操作承認・緊急停止・安全設定",
+                             identifier: "profile-permissions",
+                             action: openAccount)
+            divider
+            AureaReadableRow(icon: "bell.fill",
+                             title: "通知",
+                             sub: "お知らせ・承認待ち",
+                             identifier: "profile-notify",
+                             action: openAccount)
             divider
             AureaReadableRow(icon: "globe",
                              title: "リアルタイム翻訳",
@@ -576,3 +593,26 @@ struct AureaPlaceReadableView: View {
     }
 }
 #endif
+
+/// Widget cache (preparing, 2026-12-24): only real fetched
+/// values, shared with the widget via the App Group, with a
+/// timestamp. No value = no number on the widget.
+enum AureaQuickTalkCache {
+    static func save(
+        weekly: AureaCreditsPlan.WeeklyFreeState?,
+        balance: AureaCreditsPlan.BalanceState?) {
+        guard let defaults = UserDefaults(
+            suiteName: "group.gg.neighbor.advpilot")
+        else { return }
+        if let used = weekly?.usedPct,
+           case .amount(let value)? = balance,
+           value.isFinite, value >= 0 {
+            defaults.set(used, forKey: "quickTalkUsedPct")
+            defaults.set(weekly?.resetDateLabel ?? "",
+                         forKey: "quickTalkResetLabel")
+            defaults.set(value, forKey: "quickTalkBalance")
+            defaults.set(Date().timeIntervalSince1970,
+                         forKey: "quickTalkUpdatedAt")
+        }
+    }
+}

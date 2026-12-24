@@ -64,8 +64,10 @@ struct PilotShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: TalkToPilotIntent(),
                     // The first phrase names the library shortcut made from it: SetupLabels.talkShortcutNames looks for it.
-                    phrases: ["Talk to \(.applicationName)", "Ask \(.applicationName)"],
-                    shortTitle: "Talk",
+                    phrases: ["Talk to \(.applicationName)", "Ask \(.applicationName)",
+                              "\(.applicationName) と話す",
+                              "\(.applicationName) に話しかける"],
+                    shortTitle: "AUREAと話す",
                     systemImageName: "mic.fill")
         AppShortcut(intent: AskAureaScreenIntent(),
                     phrases: ["Ask \(.applicationName) about this screen",

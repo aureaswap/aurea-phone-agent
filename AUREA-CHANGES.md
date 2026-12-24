@@ -429,3 +429,32 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
 - Build 104 retrigger: Actions run 127 was cancelled
   in the runner queue (no steps ran); retriggering the
   same build 104 tree.
+
+## Build 105 (2026-12-24, preparing)
+- Screen-share secret check folds full-width wording
+  and digits. Version 105 (app, keyboard, widget,
+  broadcast, share).
+
+## Build 106 (2026-12-25, preparing)
+- Quick-talk entry points: home-screen widgets
+  (small/medium/large), lock-screen accessory widgets
+  and a Control Center / Lock Screen control, all
+  opening aurea://talk into the existing talk entry.
+  Japanese App Shortcut phrases added. Side-button
+  long-press replacement and always-on floating button
+  are not possible with official iOS means (Action
+  Button shortcut + Live Activity are the routes).
+- Free-plan card: plan name + percent used, weekly
+  reset date, extra credits remaining (no expiry),
+  upgrade link (preparing), and the settings list
+  rows (connectors / devices / wallet / secure
+  credential storage / permissions / message channels
+  / notifications and more). Widget shows only the
+  App Group cache written after a real fetch (24h
+  freshness); no conversation text in the widget.
+- Version 106 (app, keyboard, widget, broadcast,
+  share). Preparing state kept, no announcement, no
+  public distribution, no uninstall (overwrite only).
+  Real-device widget placement / tap-to-talk and the
+  screen-share round trip stay unverified until the
+  device test is done.

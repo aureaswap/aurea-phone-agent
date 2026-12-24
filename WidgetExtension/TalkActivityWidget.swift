@@ -105,5 +105,9 @@ struct TalkActivityWidget: Widget {
 
 @main
 struct AdvPilotWidgets: WidgetBundle {
-    var body: some Widget { TalkActivityWidget() }
+    var body: some Widget {
+        TalkActivityWidget()
+        QuickTalkWidget()
+        QuickTalkControl()
+    }
 }

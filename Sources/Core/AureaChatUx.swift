@@ -1695,6 +1695,25 @@ enum AureaCreditsPlan {
             }
             return nil
         }
+        var usedPct: Int? {
+            if case .usage(let used, _, _) = self {
+                return used
+            }
+            return nil
+        }
+        /// "12月28日" from a real reset timestamp, else nil.
+        var resetDateLabel: String? {
+            guard case .usage(_, _, let resetAt) = self,
+                  let resetAt else { return nil }
+            let parts = resetAt.split(
+                whereSeparator: { !$0.isNumber })
+            guard parts.count >= 3,
+                  let month = Int(parts[1]),
+                  let day = Int(parts[2]),
+                  (1...12).contains(month),
+                  (1...31).contains(day) else { return nil }
+            return "\(month)月\(day)日"
+        }
         var remainingPct: Int? {
             if case .usage(_, let remaining, _) = self {
                 return remaining

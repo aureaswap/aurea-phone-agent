@@ -274,7 +274,11 @@ struct AureaChatHomeView: View {
         }
         .onAppear { consumeSharedInbox() }
         .onOpenURL { url in
-            if AureaSharedInbox.isAskURL(url) {
+            if url.scheme == "aurea", url.host == "talk" {
+                // すぐ話す (preparing): widget / control /
+                // lock-screen entry lands on the one mic path.
+                talk()
+            } else if AureaSharedInbox.isAskURL(url) {
                 consumeSharedInbox()
             } else if url.scheme == "aurea",
                       url.host == "auth-callback" {
