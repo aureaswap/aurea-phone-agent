@@ -247,13 +247,33 @@ enum AureaScreenShareAI {
         "パスワードや支払い情報は共有できません",
     ]
 
+    /// Build 105: full-width Latin/digits (ｐａｓｓｗｏｒｄ,
+    /// ４１１１…) evaded the check; fold them to half-width
+    /// before matching (spaced Japanese was already covered
+    /// by whitespace removal).
+    static func foldingFullWidth(_ text: String) -> String {
+        var out = ""
+        out.reserveCapacity(text.count)
+        for scalar in text.unicodeScalars {
+            if scalar.value >= 0xFF01, scalar.value <= 0xFF5E,
+               let folded = UnicodeScalar(scalar.value - 0xFEE0) {
+                out.unicodeScalars.append(folded)
+            } else if scalar.value == 0x3000 {
+                out.append(" ")
+            } else {
+                out.unicodeScalars.append(scalar)
+            }
+        }
+        return out
+    }
+
     /// OCR text with whitespace removed and our own
     /// warning phrases stripped (OCR line breaks vary).
     static func strippingOwnUI(_ ocrText: String) -> String {
-        var text = ocrText.lowercased()
+        var text = foldingFullWidth(ocrText).lowercased()
             .filter { !$0.isWhitespace }
         for phrase in ownUIPhrases {
-            let p = phrase.lowercased()
+            let p = foldingFullWidth(phrase).lowercased()
                 .filter { !$0.isWhitespace }
             text = text.replacingOccurrences(of: p, with: "")
         }
@@ -270,11 +290,18 @@ enum AureaScreenShareAI {
         }) {
             return true
         }
-        let raw = ocrText.lowercased()
+        let raw = foldingFullWidth(ocrText).lowercased()
         // Card-like grouped digits: 4-4-4-4 (spaces/dashes).
         if raw.range(
             of: #"\b\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{4}\b"#,
             options: .regularExpression) != nil {
+            return true
+        }
+        // Build 105: full-width / spaced card digits
+        // collapse to 16 consecutive digits once folded
+        // and whitespace-stripped.
+        if text.range(
+            of: #"\d{16}"#, options: .regularExpression) != nil {
             return true
         }
         // Long hex secret (private-key shaped).

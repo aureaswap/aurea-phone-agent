@@ -98,6 +98,16 @@ expect(AureaScreenShareAI.isSecretScreen(
 expect(AureaScreenShareAI.isSecretScreen(
     ocrText: "4111 1111 1111 1111"))
 
+// Build 105: full-width / spaced secret wording blocks.
+expect(AureaScreenShareAI.isSecretScreen(
+    ocrText: "ｐａｓｓｗｏｒｄを入力"))
+expect(AureaScreenShareAI.isSecretScreen(
+    ocrText: "パ ス ワ ー ド"))
+expect(AureaScreenShareAI.isSecretScreen(
+    ocrText: "４１１１ １１１１ １１１１ １１１１"))
+expect(!AureaScreenShareAI.isSecretScreen(
+    ocrText: "今日の天気は晴れです。ニュース一覧"))
+
 // Downscale plan: cap 720, keep aspect, never upscale.
 let big = AureaScreenShareAI.targetSize(
     width: 1170, height: 2532)
