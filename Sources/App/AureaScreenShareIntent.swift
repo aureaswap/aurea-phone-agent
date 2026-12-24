@@ -15,11 +15,7 @@ import Foundation
 struct AskAureaScreenIntent: AppIntent {
     static let title: LocalizedStringResource =
         "Ask AUREA about this screen"
-    static let description = IntentDescription(
-        "Asks AUREA AI about the screen being shared, "
-        + "without leaving the app you are looking at. "
-        + "Preparing: consent is OFF by default and "
-        + "password or code screens are never sent.")
+    static let description = IntentDescription("Asks AUREA AI about the screen being shared, without leaving the app you are looking at. Preparing: consent is OFF by default and password or code screens are never sent.")
     // Background only: the point is staying in the other
     // app while asking about its screen.
     static let supportedModes: IntentModes = [.background]
