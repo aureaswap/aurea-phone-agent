@@ -4,15 +4,16 @@
 // headings, icon tile + name + desc + Connect /
 // ✓ Connected / 準備中 button, search) rebuilt in
 // AUREA navy + gold + green; no copied assets.
-// Connected is an on-device record only: consent ->
-// open the official page -> the user taps
-// 連携が完了した. Preparing items stay disabled.
+// Build 102: settings are in-app only (no web page
+// route). Connected is an on-device record only:
+// consent (+ the user's key in the secure field for
+// key items, never stored) -> このスマホで有効化する.
+// Preparing items stay disabled.
 #if !LAB_PAD
 import SwiftUI
 
 struct AureaConnectView: View {
     var close: () -> Void
-    @Environment(\.openURL) private var openURL
     @State private var tab = 0 // 0 探す / 1 接続済み
     @State private var query = ""
     @State private var connected: Set<String> = []
@@ -243,17 +244,16 @@ struct AureaConnectView: View {
     }
 }
 
-/// Detail sheet: できること, consent, open the
-/// official page, then the user records completion
-/// themselves. Disconnect removes the record.
+/// Detail sheet: できること, consent, in-app
+/// enabling (key items: secure key field, never
+/// stored). Disconnect removes the record.
 private struct AureaConnectDetailView: View {
     let item: AureaConnectItem
     let state: AureaConnectRowState
     var mark: (Bool) -> Void
-    @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     @State private var consent = false
-    @State private var pageOpened = false
+    @State private var keyText = ""
 
     var body: some View {
         ScrollView {
@@ -294,6 +294,13 @@ private struct AureaConnectDetailView: View {
             "connect-detail-\(item.id)")
     }
 
+    private var canEnable: Bool {
+        AureaConnectCatalog.canEnableInApp(
+            item, consent: consent,
+            keyEntered: AureaConnectCatalog
+                .keyLooksValid(keyText))
+    }
+
     @ViewBuilder
     private var actions: some View {
         switch state {
@@ -325,6 +332,23 @@ private struct AureaConnectDetailView: View {
                 Text(AureaConnectCatalog.keyNotice)
                     .font(.footnote)
                     .foregroundStyle(Theme.ink2)
+                SecureField(
+                    AureaConnectCatalog.keyFieldLabel,
+                    text: $keyText)
+                    .font(.subheadline)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 48)
+                    .background(
+                        Theme.surface,
+                        in: RoundedRectangle(
+                            cornerRadius: 10))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(Theme.hairline))
+                    .accessibilityIdentifier(
+                        "connect-key-field")
             }
             Toggle(isOn: $consent) {
                 Text(AureaConnectCatalog.consentText)
@@ -332,19 +356,8 @@ private struct AureaConnectDetailView: View {
                     .foregroundStyle(Theme.ink)
             }
             .tint(Theme.signal)
-            Button(AureaConnectCatalog.openPageLabel) {
-                if let raw = item.pageURL,
-                   let url = URL(string: raw) {
-                    pageOpened = true
-                    openURL(url)
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .buttonStyle(InstrumentKey(fill: Theme.hero))
-            .font(.subheadline.bold())
-            .disabled(!consent)
-            .opacity(consent ? 1 : 0.45)
             Button(AureaConnectCatalog.completeLabel) {
+                keyText = ""
                 mark(true)
                 dismiss()
             }
@@ -354,16 +367,15 @@ private struct AureaConnectDetailView: View {
             .background(
                 Theme.signal,
                 in: RoundedRectangle(cornerRadius: 10))
-            .disabled(!AureaConnectCatalog.canComplete(
-                item, consent: consent,
-                pageOpened: pageOpened))
-            .opacity(AureaConnectCatalog.canComplete(
-                item, consent: consent,
-                pageOpened: pageOpened) ? 1 : 0.45)
-            if !pageOpened {
-                Text("先に同意して連携ページを開き、"
-                    + "手続きが終わったら"
-                    + "「連携が完了した」を押してください。")
+            .disabled(!canEnable)
+            .opacity(canEnable ? 1 : 0.45)
+            if !canEnable {
+                Text(state == .key
+                    ? "同意して、キーを安全な入力欄に"
+                        + "入れてください。キーは"
+                        + "保存されません。"
+                    : "同意すると、このスマホの中で"
+                        + "有効化できます。")
                     .font(.footnote)
                     .foregroundStyle(Theme.ink2)
             }

@@ -355,3 +355,29 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   real-device frame -> AI reply round trip is
   verified. No announcement, no public distribution,
   no uninstall (overwrite only).
+
+## Build 102 (2026-12-24, preparing)
+- AI service settings inside the smartphone AI
+  (user order 2026-12-24): one in-app entrance
+  (AIサービス設定) for connectors, the password
+  vault and the LINE remote. No web page is opened
+  to configure anything; explanation pages stay,
+  settings are phone-only. The LINE status probe
+  (GET /api/line/status, receiver API) is the only
+  network call; LINE stays 準備中 (503 preparing
+  measured) and execution is never claimed live.
+- Connector catalog resynced to production
+  2026-12-24: 102 items = 25 available / 27 key /
+  50 preparing (vault available; Amazon, Uber Eats
+  and Indeed key-connectable). Detail sheet now
+  enables in-app after consent; key items use a
+  secure key field that is never stored.
+- Vault card: 準備中, default all OFF, auto-save /
+  auto-fill toggles stored on device, sync toggle
+  disabled while preparing, emergency-stop and
+  recovery notices shown.
+- Version 102 (app, keyboard, widget, broadcast,
+  share). Build 101 was the unified hub, already
+  pushed. Preparing state kept, no announcement,
+  no public distribution, no uninstall
+  (overwrite only).

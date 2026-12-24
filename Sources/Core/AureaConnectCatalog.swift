@@ -3,16 +3,19 @@
 // group headings, icon tile + name + desc + state
 // button, search), rebuilt in AUREA navy/gold/green
 // with no copied assets. Catalog data mirrors the
-// production /connectors page as measured 2026-12-24
-// (102 items: 24 available / 24 key-connectable /
-// 54 preparing). Key items open /connectors, where the
-// user's own key is used in the connection test and
-// is not stored by AUREA.
-// "Connected" here is an on-device record only: the
-// user opens the official page after consenting and
-// taps 連携が完了した themselves; nothing is marked
-// connected automatically, and preparing items can
-// never be marked connected.
+// production as measured 2026-12-24 (102 items:
+// 25 available / 27 key-connectable / 50 preparing;
+// vault became available, Amazon / Uber Eats /
+// Indeed became key-connectable).
+// Build 102 (user order 2026-12-24): settings live
+// inside the smartphone AI only. No item sends the
+// user to a web page to configure it; the detail
+// sheet enables / records the connection in-app
+// after consent (key items also need the user's
+// own key entered in the secure field, which is
+// never stored). "Connected" is an on-device
+// record only; nothing is marked connected
+// automatically, and preparing items never can.
 import Foundation
 
 struct AureaConnectItem: Identifiable, Equatable {
@@ -59,22 +62,23 @@ enum AureaConnectCatalog {
     static let storageKey = "aurea.connect.connectedIDs"
     static let recordNotice =
         "接続済みの表示はこのiPhoneの中だけの記録です。"
-        + "実際の連携状態は連携ページ側で確認してください。"
+        + "設定・解除はこのスマホAIの中で行います。"
     static let consentText =
-        "連携ページで本人が手続きすることに同意します。"
-        + "パスワードはチャットに入力しないでください。"
+        "このスマホAIの中で連携を有効化することに"
+        + "同意します。パスワードはチャットに"
+        + "入力しないでください。"
     static let completeLabel =
-        "連携が完了した"
-    static let openPageLabel =
-        "連携ページを開く"
+        "このスマホで有効化する"
+    static let keyFieldLabel =
+        "キー／トークン（保存されません）"
     static let disconnectLabel = "解除する"
     static let preparingNotice =
         "この連携は準備中です。"
         + "まだ接続できません。"
     static let keyNotice =
-        "キー入力で接続できます。連携ページの接続テストで、"
-        + "あなたのキー／トークンを使って公式APIへつなげます。"
-        + "キーはAUREAに保存されません。"
+        "キー入力で接続できます。キーはこの画面の"
+        + "安全な入力欄に入れてください。"
+        + "入力したキーは保存されません。"
 
     static let items: [AureaConnectItem] =
         itemsPart1 + itemsPart2 + itemsPart3 + itemsPart4
@@ -174,8 +178,8 @@ enum AureaConnectCatalog {
               desc: "航空券・マイルの連携", category: "お店・旅行・移動",
               state: .preparing, path: nil),
         AureaConnectItem(id: "ubereats", name: "Uber Eats", mark: "U",
-              desc: "出前の注文の下調べ", category: "お店・旅行・移動",
-              state: .preparing, path: nil),
+              desc: "加盟店APIキーで店舗を確認", category: "お店・旅行・移動",
+              state: .key, path: "/connectors"),
         AureaConnectItem(id: "demaecan", name: "出前館", mark: "出",
               desc: "出前の注文の下調べ", category: "お店・旅行・移動",
               state: .preparing, path: nil),
@@ -234,8 +238,8 @@ enum AureaConnectCatalog {
               desc: "求人探し・応募の下調べ", category: "住まい・仕事探し",
               state: .preparing, path: nil),
         AureaConnectItem(id: "indeed", name: "Indeed", mark: "I",
-              desc: "求人探し・応募の下調べ", category: "住まい・仕事探し",
-              state: .preparing, path: nil),
+              desc: "パートナーAPIキーで求人を検索", category: "住まい・仕事探し",
+              state: .key, path: "/connectors"),
         AureaConnectItem(id: "townwork", name: "タウンワーク", mark: "タ",
               desc: "求人探し・応募の下調べ", category: "住まい・仕事探し",
               state: .preparing, path: nil),
@@ -304,7 +308,7 @@ enum AureaConnectCatalog {
               state: .preparing, path: "/ai-phone-agent"),
         AureaConnectItem(id: "vault", name: "パスワード保管庫", mark: "🔒",
               desc: "暗号化して端末間で同期（既定OFF）", category: "AUREA",
-              state: .preparing, path: "/settings"),
+              state: .available, path: "/settings"),
         AureaConnectItem(id: "agentnetwork", name: "相手のAUREAとの実接続", mark: "⇄",
               desc: "招待・承認・空き時間だけ共有", category: "AUREA",
               state: .available, path: "/ai-agent-workspace"),
@@ -369,8 +373,8 @@ enum AureaConnectCatalog {
               desc: "楽天サービスの連携", category: "買い物・生活",
               state: .key, path: "/connectors"),
         AureaConnectItem(id: "amazon", name: "Amazon", mark: "a",
-              desc: "注文・出品の連携", category: "買い物・生活",
-              state: .preparing, path: nil),
+              desc: "出品者向けAPIキーで連携", category: "買い物・生活",
+              state: .key, path: "/connectors"),
         AureaConnectItem(id: "mercari", name: "メルカリ", mark: "m",
               desc: "出品・購入の連携", category: "買い物・生活",
               state: .preparing, path: nil),
@@ -407,7 +411,7 @@ enum AureaConnectCatalog {
         items.filter { $0.state == .preparing }.count
     }
     static let countsLine =
-        "利用可能24件・キーで接続24件・準備中54件"
+        "利用可能25件・キーで接続27件・準備中50件"
 
     /// Categories in first-appearance order.
     static var categories: [String] {
@@ -431,22 +435,31 @@ enum AureaConnectCatalog {
         return item.state == .key ? .key : .available
     }
 
-    /// Only connectable items (available or key) with an
-    /// official page can be recorded as connected;
-    /// preparing never can.
+    /// Only connectable items (available or key) can
+    /// be recorded as connected; preparing never can.
     static func canMarkConnected(
         _ item: AureaConnectItem
     ) -> Bool {
-        item.available && item.pageURL != nil
+        item.available
     }
 
-    /// Marking requires consent checked AND the page
-    /// opened first; the user taps complete themselves.
-    static func canComplete(
+    /// In-app enabling requires consent; key items
+    /// also need the user's key typed into the secure
+    /// field (format-checked only, never stored).
+    static func canEnableInApp(
         _ item: AureaConnectItem,
-        consent: Bool, pageOpened: Bool
+        consent: Bool, keyEntered: Bool
     ) -> Bool {
-        canMarkConnected(item) && consent && pageOpened
+        guard canMarkConnected(item), consent
+        else { return false }
+        return item.state == .key ? keyEntered : true
+    }
+
+    static func keyLooksValid(_ key: String) -> Bool {
+        let k = key.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        return k.count >= 4 && k.count <= 4096
+            && !k.contains(where: { $0.isWhitespace })
     }
 
     static func updatedConnected(

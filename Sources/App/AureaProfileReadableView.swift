@@ -437,9 +437,9 @@ struct AureaProfileReadableView: View {
 
     private var menuCard: some View {
         VStack(spacing: 0) {
-            AureaReadableRow(icon: "square.grid.2x2.fill",
-                             title: "連携アプリ",
-                             sub: "利用可能24・キー24・準備中54",
+            AureaReadableRow(icon: "gearshape.fill",
+                             title: "AIサービス設定",
+                             sub: "連携25・キー27・準備中50／保管庫・LINE",
                              pill: "利用可能", pillLive: true,
                              identifier: "profile-connect",
                              action: openConnect)

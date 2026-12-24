@@ -1,0 +1,132 @@
+// AUREA Dive build 102: AI service settings live
+// inside the smartphone AI (user order 2026-12-24:
+// settings are in the phone AI only; explanation
+// pages stay, but no "set it up here" route to the
+// web). This file is the pure logic for the unified
+// in-app entrance: connectors, password vault and
+// the LINE remote. The web is only a receiver API
+// (status probe); no setting is done on a web page.
+import Foundation
+
+enum AureaServiceSettings {
+    static let title = "AIサービス設定"
+    static let menuLabel = "AIサービス設定"
+    static let lead =
+        "連携・保管庫・LINEリモコンの設定は、"
+        + "このスマホAIの中で行います。"
+    static let connectorsTitle = "連携コネクタ"
+    static let vaultTitle = "パスワード保管庫"
+    static let lineTitle = "LINEリモコン"
+
+    /// Connector counts come from the catalog itself
+    /// (resynced to production 2026-12-24:
+    /// 25 available / 27 key / 50 preparing).
+    static var connectorsLine: String {
+        AureaConnectCatalog.countsLine
+    }
+    static let connectorsNotice =
+        "接続・解除はこの画面の中で行います。"
+        + "準備中の連携はまだ接続できません。"
+
+    // MARK: - Password vault (preparing, default OFF)
+
+    static let vaultPreparingNotice =
+        "パスワード保管庫は準備中です。"
+        + "既定はすべてOFFで、保存は許可した時だけ、"
+        + "保管はこのiPhoneの安全な保管庫のみです。"
+        + "端末間の同期は準備中です。"
+    static let vaultAutoSaveLabel = "自動保存を許可する"
+    static let vaultAutoFillLabel = "自動入力を許可する"
+    static let vaultSyncLabel = "端末間で同期する（準備中）"
+    static let vaultEmergencyNotice =
+        "緊急停止中は自動入力しません。"
+        + "自動入力は保存したドメインと"
+        + "完全一致した時だけです。"
+
+    static let vaultAutoSaveKey =
+        "aurea.vault.autoSave"
+    static let vaultAutoFillKey =
+        "aurea.vault.autoFill"
+
+    /// Settings from stored flags. Sync stays OFF
+    /// while preparing, whatever is stored.
+    static func vaultSettings(
+        autoSave: Bool, autoFill: Bool,
+        emergencyStopped: Bool
+    ) -> AureaVaultSettings {
+        var s = AureaVaultSettings()
+        s.autoSave = autoSave
+        s.autoFill = autoFill
+        s.syncEnabled = false
+        s.emergencyStopped = emergencyStopped
+        return s
+    }
+
+    static func vaultStatusLine(
+        autoSave: Bool, autoFill: Bool
+    ) -> String {
+        if !autoSave && !autoFill {
+            return "準備中・すべてOFF"
+        }
+        var parts: [String] = []
+        if autoSave { parts.append("自動保存ON") }
+        if autoFill { parts.append("自動入力ON") }
+        return "準備中・" + parts.joined(separator: "／")
+            + "（同期は準備中）"
+    }
+
+    // MARK: - LINE remote (preparing)
+
+    /// Receiver API only; the phone never sends the
+    /// user to a web page to configure LINE.
+    static let lineStatusURL =
+        "https://aureaswap.com/api/line/status"
+    static let linePreparingNotice =
+        "LINEリモコンは準備中です。"
+        + "公式アカウントの準備が終わるまで、"
+        + "LINEからの操作は実行されません。"
+        + "状態が変わる操作はスマホAIでの承認が必須で、"
+        + "パスワードなどの秘密はLINEに送らないでください。"
+    static let lineCheckLabel = "状態を確認する"
+
+    enum LineState: Equatable {
+        case unknown
+        case preparing
+        case ready
+        case unreachable
+
+        var label: String {
+            switch self {
+            case .unknown: return "未確認"
+            case .preparing: return "準備中"
+            case .ready: return "受付準備済み（実行は準備中）"
+            case .unreachable: return "確認できませんでした"
+            }
+        }
+    }
+
+    /// Parse the receiver status JSON. Execution is
+    /// preparing until the server says otherwise;
+    /// a 503 preparing answer is shown as-is.
+    static func lineState(
+        httpStatus: Int, body: Data?
+    ) -> LineState {
+        guard let body,
+              let obj = try? JSONSerialization
+                .jsonObject(with: body)
+                as? [String: Any]
+        else {
+            return httpStatus == 503
+                ? .preparing : .unreachable
+        }
+        let status = obj["status"] as? String ?? ""
+        let configured = obj["configured"] as? Bool
+            ?? false
+        if status == "preparing" && !configured {
+            return .preparing
+        }
+        if configured { return .ready }
+        return status == "preparing"
+            ? .preparing : .unreachable
+    }
+}

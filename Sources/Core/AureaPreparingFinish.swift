@@ -119,17 +119,15 @@ enum AureaVoiceMemoReal {
 }
 
 enum AureaConnectEntrance {
-    static let menuLabel = "連携カード"
-    /// Production entrance (100 connect cards live there;
-    /// each card shows its own available / preparing
-    /// state and preparing cards cannot be pressed).
-    static let entranceURL =
-        "https://aureaswap.com/ai-agent-workspace"
-    static let entranceLabel = "連携カードの一覧を開く"
+    /// Build 102: settings live inside the phone AI.
+    static let menuLabel =
+        AureaServiceSettings.menuLabel
+    static let entranceLabel =
+        "AIサービス設定を開く"
     static let stateNotice =
         "利用できる連携はそのまま進めます。"
         + "準備中の連携は押せません。"
-        + "状態はサーバーの実際の状態で表示します。"
+        + "設定はこのスマホAIの中で行います。"
 }
 
 enum AureaSharedSpaceFinish {

@@ -942,10 +942,10 @@ expectEqual(AureaVoiceMemoReal.cleanedTranscript("  こんにちは "),
 expectEqual(AureaVoiceMemoReal.cleanedTranscript("   "), nil)
 expect(AureaVoiceMemoReal.shouldAutoStop(seconds: 120))
 expect(!AureaVoiceMemoReal.shouldAutoStop(seconds: 60))
-expect(!AureaConnectEntrance.menuLabel.contains("準備中"))
-expect(AureaConnectEntrance.entranceURL
-    .hasPrefix("https://aureaswap.com/"))
-expect(AureaConnectEntrance.stateNotice.contains("準備中"))
+expectEqual(AureaConnectEntrance.menuLabel,
+            "AIサービス設定")
+expect(AureaConnectEntrance.stateNotice
+    .contains("このスマホAIの中"))
 expect(!AureaAffiliateFinish.menuLabel.contains("準備中"))
 expect(AureaSharedSpaceFinish.scopeExplanation(.freeTimeOnly)
     .contains("空いている時間帯だけ"))
@@ -1246,19 +1246,23 @@ expectEqual(AureaConnectCatalog.title, "コネクタ")
 expectEqual(AureaConnectCatalog.browseTab, "探す")
 expectEqual(AureaConnectCatalog.installedTab, "接続済み")
 expectEqual(AureaConnectCatalog.items.count, 102)
-expectEqual(AureaConnectCatalog.availableCount, 24)
-expectEqual(AureaConnectCatalog.keyCount, 24)
-expectEqual(AureaConnectCatalog.preparingCount, 54)
+expectEqual(AureaConnectCatalog.availableCount, 25)
+expectEqual(AureaConnectCatalog.keyCount, 27)
+expectEqual(AureaConnectCatalog.preparingCount, 50)
 expectEqual(AureaConnectCatalog.countsLine,
-            "利用可能24件・キーで接続24件・準備中54件")
+            "利用可能25件・キーで接続27件・準備中50件")
 expectEqual(Set(AureaConnectCatalog.items.map(\.id)).count, 102)
 expectEqual(AureaConnectCatalog.categories.count, 10)
 expect(AureaConnectCatalog.categories
     .contains("ウォレット・取引所"))
-expect(AureaConnectCatalog.items
-    .filter(\.available)
-    .allSatisfy { $0.pageURL?.hasPrefix(
-        "https://aureaswap.com/") == true })
+expectEqual(AureaConnectCatalog.item(id: "vault")?
+    .state, .available)
+expectEqual(AureaConnectCatalog.item(id: "amazon")?
+    .state, .key)
+expectEqual(AureaConnectCatalog.item(id: "ubereats")?
+    .state, .key)
+expectEqual(AureaConnectCatalog.item(id: "indeed")?
+    .state, .key)
 let connectX = AureaConnectCatalog.item(id: "x")!
 let connectGmail = AureaConnectCatalog.item(id: "gmail")!
 let connectPartner = AureaConnectCatalog.item(id: "partner")!
@@ -1266,8 +1270,7 @@ expect(connectX.available)
 expectEqual(connectX.state, .available)
 expect(connectGmail.available)
 expectEqual(connectGmail.state, .key)
-expectEqual(connectGmail.pageURL,
-            "https://aureaswap.com/connectors")
+expectEqual(connectGmail.state, .key)
 expect(!connectPartner.available)
 expectEqual(connectPartner.state, .preparing)
 expectEqual(connectX.pageURL,
@@ -1292,16 +1295,19 @@ expectEqual(AureaConnectRowState.preparing.buttonLabel,
 expect(AureaConnectCatalog.canMarkConnected(connectX))
 expect(AureaConnectCatalog.canMarkConnected(connectGmail))
 expect(!AureaConnectCatalog.canMarkConnected(connectPartner))
-expect(!AureaConnectCatalog.canComplete(
-    connectX, consent: false, pageOpened: true))
-expect(!AureaConnectCatalog.canComplete(
-    connectX, consent: true, pageOpened: false))
-expect(AureaConnectCatalog.canComplete(
-    connectX, consent: true, pageOpened: true))
-expect(AureaConnectCatalog.canComplete(
-    connectGmail, consent: true, pageOpened: true))
-expect(!AureaConnectCatalog.canComplete(
-    connectPartner, consent: true, pageOpened: true))
+expect(!AureaConnectCatalog.canEnableInApp(
+    connectX, consent: false, keyEntered: true))
+expect(AureaConnectCatalog.canEnableInApp(
+    connectX, consent: true, keyEntered: false))
+expect(!AureaConnectCatalog.canEnableInApp(
+    connectGmail, consent: true, keyEntered: false))
+expect(AureaConnectCatalog.canEnableInApp(
+    connectGmail, consent: true, keyEntered: true))
+expect(!AureaConnectCatalog.canEnableInApp(
+    connectPartner, consent: true, keyEntered: true))
+expect(AureaConnectCatalog.keyLooksValid("abcd1234"))
+expect(!AureaConnectCatalog.keyLooksValid("ab"))
+expect(!AureaConnectCatalog.keyLooksValid("ab cd1234"))
 expectEqual(AureaConnectCatalog.updatedConnected(
     [], item: connectX, mark: true), ["x"])
 expectEqual(AureaConnectCatalog.updatedConnected(
@@ -1328,13 +1334,13 @@ expect(AureaConnectCatalog.grouped(
 expectEqual(AureaConnectCatalog.encodeConnected(
     ["x", "note"]), "note,x")
 expectEqual(AureaConnectCatalog.decodeConnected(
-    "x,gmail,unknown-id"), ["x"])
+    "x,gmail,unknown-id"), ["x", "gmail"])
 expect(AureaConnectCatalog.recordNotice
     .contains("このiPhoneの中だけの記録"))
 expect(AureaConnectCatalog.consentText
-    .contains("パスワードはチャットに入力しない"))
+    .contains("パスワードはチャットに"))
 expectEqual(AureaConnectCatalog.completeLabel,
-            "連携が完了した")
+            "このスマホで有効化する")
 
 // Build 84: connector brand logos (38 real marks).
 expectEqual(AureaConnectLogos.count, 38)

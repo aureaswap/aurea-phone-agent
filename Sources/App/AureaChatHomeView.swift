@@ -2851,14 +2851,14 @@ struct AureaChatHomeView: View {
         AureaAccountView { showGift = false }
     }
 
-    /// Build 82 connect screen: 連携 catalog with
-    /// 探す/接続済み tabs, category groups, search and
-    /// per-item Connect / ✓ Connected / 準備中 state.
-    /// Connected is an on-device record only (consent
-    /// -> official page -> user taps 連携が完了した);
-    /// see AureaConnectView / AureaConnectCatalog.
+    /// Build 102 AIサービス設定: connectors, vault
+    /// and LINE remote are configured inside the
+    /// smartphone AI only (no web setting route);
+    /// see AureaServiceSettingsView.
     private var connectGuideSheet: some View {
-        AureaConnectView { showConnectGuide = false }
+        AureaServiceSettingsView {
+            showConnectGuide = false
+        }
     }
 
     // MARK: - Build 30 preparing sheets (no external send)
