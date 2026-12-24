@@ -218,3 +218,51 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
 - Version 93 (app, keyboard, widget, broadcast, share).
   Preparing state kept, no announcement, no public
   distribution, no uninstall (overwrite only).
+
+## Build 94 (2026-12-24, preparing)
+- Special plan AUREA All-in (user order 2026-12-24
+  13:33 JST) as the fourth plan beside Light $9/10cr,
+  Standard $29/34cr (おすすめ) and Pro $79/100cr:
+  setup $99 + $249/month, 300 credits a month, dedicated
+  PC server (Windows standard), agent phone number
+  (Japan 050, calls up to 300 min/month included),
+  realtime translation in 16 languages, screen share,
+  phone-PC link, connectors, auto listing / sales desk,
+  agent team, priority support. Unfinished items are
+  marked 準備中, payment has not started, and no cost
+  multiple is shown.
+- Core: AureaCreditsPlan.Plan gains setupFeeUSD;
+  AureaPlanUpgrade gains the All-in row, bundle features,
+  setup-fee confirm text and specialLine (first sync of
+  AureaPlanUpgrade.swift + its tests). The credits sheet
+  now renders AureaPlanUpgrade rows as cards; choosing a
+  plan requires sign-in, then records only an on-device
+  application wish (UserDefaults aurea.planWish.v1) —
+  no contract, no charge, nothing sent. Profile plan
+  card shows the All-in one-line summary (準備中).
+- Version 94 (app, keyboard, widget, broadcast, share).
+  Preparing state kept, no announcement, no public
+  distribution, no uninstall (overwrite only).
+
+## Build 95 (2026-12-24, preparing)
+- Voice entry de-duplicated (user order 2026-12-24):
+  the top-bar phone button and the menu item
+  音声で話す called the same talk() as the composer
+  mic, so both are removed and voice is the composer
+  mic only (accessibility label マイクで話す). The
+  /voice slash command and continuous-conversation
+  relisten keep using talk() unchanged.
+- No large waiting-state frame: the welcome guide
+  card is deleted. Before the first message only a
+  small footnote line, the compact
+  準備して待機する（画面共有） capsule (44pt tap,
+  only when not prepared) and the credit notice in
+  caption size remain; work state (待機中 /
+  緊急停止中) stays as the small top-bar line and
+  the message area takes the full centre height.
+- Version 95 (app, keyboard, widget, broadcast,
+  share). Build 94 was already claimed by the
+  All-in plan work in the same tree, so this change
+  is 95 and its push also carries the build 94 files.
+  Preparing state kept, no announcement, no public
+  distribution, no uninstall (overwrite only).

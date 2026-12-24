@@ -396,6 +396,14 @@ struct AureaProfileReadableView: View {
             .buttonStyle(.plain)
             .padding(.top, 10)
             .accessibilityIdentifier("profile-upgrade")
+            // Build 94: special plan summary (preparing).
+            Text(AureaPlanUpgrade.specialLine)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Theme.ink2)
+                .lineLimit(2)
+                .padding(.top, 8)
+                .accessibilityIdentifier(
+                    "profile-special-plan")
         }
         .padding(.horizontal, AureaReadable.screenPadding)
         .padding(.vertical, 14)

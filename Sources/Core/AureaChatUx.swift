@@ -1439,15 +1439,39 @@ enum AureaCreditsPlan {
         let name: String
         let priceUSD: Int
         let credits: Int
+        /// One-time setup fee (USD); 0 for the plain
+        /// monthly plans, $99 for AUREA All-in.
+        let setupFeeUSD: Int
+        init(name: String, priceUSD: Int, credits: Int,
+             setupFeeUSD: Int = 0) {
+            self.name = name
+            self.priceUSD = priceUSD
+            self.credits = credits
+            self.setupFeeUSD = setupFeeUSD
+        }
+        var isSpecial: Bool { setupFeeUSD > 0 }
         var line: String {
-            "\(name) $\(priceUSD)/月で\(credits)クレジット"
+            if isSpecial {
+                return "\(name) 初期費用$\(setupFeeUSD)"
+                    + "・月額$\(priceUSD)で"
+                    + "\(credits)クレジット"
+            }
+            return "\(name) $\(priceUSD)/月で"
+                + "\(credits)クレジット"
         }
     }
 
+    /// Build 94 special plan (user order 2026-12-24):
+    /// AUREA All-in, setup $99 + $249/month, 300 credits
+    /// a month plus the bundle in AureaPlanUpgrade.
+    /// Preparing: no payment has started.
+    static let specialPlanName = "AUREA All-in"
     static let plans: [Plan] = [
         Plan(name: "Light", priceUSD: 9, credits: 10),
         Plan(name: "Standard", priceUSD: 29, credits: 34),
         Plan(name: "Pro", priceUSD: 79, credits: 100),
+        Plan(name: specialPlanName, priceUSD: 249,
+             credits: 300, setupFeeUSD: 99),
     ]
 
     enum BalanceState: Equatable {

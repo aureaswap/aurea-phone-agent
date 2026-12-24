@@ -755,13 +755,18 @@ expect(AureaMemoryRecall.reply(
 expect(AureaMemoryRecall.notice.contains("準備中"))
 
 // Build 74 credits + paid plans (preparing).
-expectEqual(AureaCreditsPlan.plans.count, 3)
+expectEqual(AureaCreditsPlan.plans.count, 4)
 expectEqual(AureaCreditsPlan.plans[0].line,
             "Light $9/月で10クレジット")
 expectEqual(AureaCreditsPlan.plans[1].line,
             "Standard $29/月で34クレジット")
 expectEqual(AureaCreditsPlan.plans[2].line,
             "Pro $79/月で100クレジット")
+expectEqual(AureaCreditsPlan.plans[3].line,
+            "AUREA All-in 初期費用$99・月額$249で300クレジット")
+expect(AureaCreditsPlan.plans[3].isSpecial)
+expectEqual(AureaCreditsPlan.plans[3].setupFeeUSD, 99)
+expect(!AureaCreditsPlan.plans[0].isSpecial)
 expect(AureaCreditsPlan.menuLabel.contains("準備中"))
 expect(AureaCreditsPlan.notice.contains("準備中"))
 expect(AureaCreditsPlan.purchaseDisabledReason

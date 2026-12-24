@@ -1,6 +1,6 @@
 // AUREA Dive chat-centered home (added 2026-12-20, Apache-2.0 fork
 // modification). Layout: top bar (menu / official Vert logo + AUREA +
-// current work state / voice call + affiliate gift), chat transcript,
+// current work state + affiliate gift), chat transcript,
 // rounded composer (+ / mic / send) and, from build 91,
 // the sample four-tab bottom nav (チャット/場所/
 // プロフィール/その他) with readable profile/place sheets.
@@ -8,6 +8,11 @@
 // small in the top bar and the centre area is the
 // conversation itself; the welcome guide is compact and
 // only shown before the first message.
+// Build 95 (2026-12-24): voice entry is the composer mic
+// only (top-bar phone button and menu 音声で話す removed,
+// same talk() path), and the waiting-state guide card is
+// gone; work state stays as the small top-bar line and
+// the message area takes the full centre height.
 // Approval requests rise as a bottom sheet card; the safety gate,
 // billing and emergency stop are unchanged (AureaSafety / engine).
 #if !LAB_PAD
@@ -112,6 +117,9 @@ struct AureaChatHomeView: View {
     @State private var confirmClearNotices = false
     // Build 74: credits + paid plans sheet (preparing).
     @State private var showCredits = false
+    // Build 94: plan application wish (on-device only).
+    @State private var planNotice = ""
+    @State private var pendingPlanName: String? = nil
     // Build 77: today / approvals / help / services.
     @State private var allInOneSection:
         AureaAllInOneSection? = nil
@@ -418,16 +426,8 @@ struct AureaChatHomeView: View {
 
             Spacer(minLength: 0)
 
-            Button(action: talk) {
-                Image(systemName: "phone.fill")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 44, height: 44)
-                    .background(Theme.surface, in: Circle())
-                    .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 0.5))
-            }
-            .accessibilityIdentifier("voice-call")
-            .accessibilityLabel("音声で話す")
-
+            // Build 95: no top-bar phone button; voice is
+            // the composer mic only (same talk() path).
             Button { showGift = true } label: {
                 Image(systemName: "gift.fill")
                     .font(.body.weight(.semibold))
@@ -855,21 +855,19 @@ struct AureaChatHomeView: View {
                 Text("有料プラン（月額）")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(Theme.ink)
-                ForEach(AureaCreditsPlan.plans,
-                        id: \.name) { plan in
-                    HStack(spacing: 8) {
-                        Text(plan.line)
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.ink)
-                            .frame(maxWidth: .infinity,
-                                   alignment: .leading)
-                        Button("加入する（準備中）") {}
-                            .font(.footnote.weight(.semibold))
-                            .frame(minHeight: 44)
-                            .disabled(true)
-                            .accessibilityIdentifier(
-                                "credits-plan-\(plan.name)")
-                    }
+                Text(AureaPlanUpgrade.commonNote)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                ForEach(AureaPlanUpgrade.rows,
+                        id: \.plan.name) { row in
+                    planCard(row)
+                }
+                if !planNotice.isEmpty {
+                    Text(planNotice)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                        .accessibilityIdentifier(
+                            "credits-plan-notice")
                 }
                 Divider()
                 Text("クレジットを単発で買う")
@@ -893,15 +891,131 @@ struct AureaChatHomeView: View {
             .padding(20)
         }
         .background(Theme.paper)
-        .presentationDetents([.height(560)])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("credits-sheet")
         .task {
+            if planNotice.isEmpty,
+               let wish = AureaPlanUpgrade.decodeWish(
+                   UserDefaults.standard.string(
+                       forKey: AureaPlanUpgrade
+                           .wishDefaultsKey)) {
+                planNotice = wish.statusText
+            }
             let client = AureaAccountClient()
             weeklyFree = await client.weeklyFreeState()
             creditBalance = await client
                 .creditBalanceState()
         }
+    }
+
+    // Build 94: one plan card in the credits sheet.
+    // Choosing only records an application wish on this
+    // device (AureaPlanUpgrade); no contract, no charge.
+    private func planCard(
+        _ row: AureaPlanUpgrade.Row) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text(row.headline)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Theme.ink)
+                if row.plan.isSpecial {
+                    AureaReadablePill(text: "準備中")
+                }
+                Spacer(minLength: 0)
+                Text(row.priceText)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Theme.ink)
+            }
+            if let setupText = row.setupText {
+                Text(setupText)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+            }
+            Text(row.creditsText + "・"
+                 + row.effectivePriceText)
+                .font(.footnote)
+                .foregroundStyle(Theme.ink2)
+            Text(row.description)
+                .font(.footnote)
+                .foregroundStyle(Theme.ink2)
+            ForEach(row.features, id: \.self) { feature in
+                Text("・" + feature)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink)
+            }
+            if row.plan.isSpecial {
+                Text(AureaPlanUpgrade.specialNote)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+            }
+            Button(AureaPlanUpgrade.chooseLabel) {
+                let step = AureaPlanUpgrade.select(
+                    row,
+                    signedIn: AureaAccountClient()
+                        .signedIn)
+                switch step {
+                case .confirm:
+                    pendingPlanName = row.plan.name
+                    planNotice = ""
+                default:
+                    pendingPlanName = nil
+                    planNotice = step.message
+                }
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Theme.ink)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Aurea.gold.opacity(0.18),
+                        in: RoundedRectangle(
+                            cornerRadius: 12,
+                            style: .continuous))
+            .accessibilityIdentifier(
+                "credits-plan-\(row.plan.name)")
+            if pendingPlanName == row.plan.name {
+                Text(AureaPlanUpgrade.confirmText(row))
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                Button(AureaPlanUpgrade.confirmLabel) {
+                    let now = Int64(
+                        Date().timeIntervalSince1970
+                            * 1000)
+                    let step = AureaPlanUpgrade.confirm(
+                        row, nowEpochMs: now)
+                    if case .recorded(let wish) = step {
+                        UserDefaults.standard.set(
+                            wish.encoded,
+                            forKey: AureaPlanUpgrade
+                                .wishDefaultsKey)
+                        planNotice = step.message
+                            + "\n" + wish.statusText
+                    }
+                    pendingPlanName = nil
+                }
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(Theme.ink)
+                .frame(maxWidth: .infinity,
+                       minHeight: 44)
+                .background(Aurea.gold.opacity(0.35),
+                            in: RoundedRectangle(
+                                cornerRadius: 12,
+                                style: .continuous))
+                .accessibilityIdentifier(
+                    "credits-plan-confirm-"
+                    + row.plan.name)
+            }
+        }
+        .padding(12)
+        .background(Theme.surface,
+                    in: RoundedRectangle(
+                        cornerRadius: 16,
+                        style: .continuous))
+        .overlay(RoundedRectangle(
+            cornerRadius: 16, style: .continuous)
+            .strokeBorder(
+                row.plan.isSpecial
+                    ? Aurea.gold : Theme.hairline,
+                lineWidth: row.plan.isSpecial ? 1.5 : 0.5))
     }
 
     // MARK: - Build 41 search
@@ -962,10 +1076,11 @@ struct AureaChatHomeView: View {
         AureaChatRenderPlan.readStates(
             fromUserFlags: prefs.history.map(\.fromUser))
     }
-    /// Build 93: any real message (history, heard/reply,
-    /// work log, typing/running, share notice, pin) makes
-    /// the centre area conversation-first; the guide card
-    /// never pushes messages down once talking starts.
+    /// Build 93/95: any real message (history,
+    /// heard/reply, work log, typing/running, share
+    /// notice, pin) makes the centre area
+    /// conversation-first; before that only the small
+    /// empty-state line shows, never a large frame.
     private var hasConversation: Bool {
         !prefs.history.isEmpty || !heard.isEmpty
             || !reply.isEmpty || engine.typing
@@ -979,7 +1094,7 @@ struct AureaChatHomeView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: CGFloat(AureaChatStyle.transcriptSpacing)) {
-                    if !searching && !hasConversation { welcomeCard }
+                    if !searching && !hasConversation { emptyStateLine }
                     if let pinned = prefs.pinnedText {
                         HStack(spacing: 8) {
                             Image(systemName: "pin.fill")
@@ -1122,61 +1237,38 @@ struct AureaChatHomeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var welcomeCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("何をしましょうか？")
-                .font(.headline.weight(.bold)).foregroundStyle(Theme.ink)
-            Text(session.prepared
-                 ? "下の入力欄に指示を書くか、電話ボタンで音声で話してください。送信・購入・削除・署名の前には必ず承認カードが出ます。"
-                 : "開いてすぐ話しかけられます。画面を見せたいときは「準備して待機する」を押して画面共有を始めてください。下の入力欄や音声で指示できます。")
+    /// Build 95: no large waiting-state guide / dragon
+    /// frame. Before the first message only one small
+    /// line (plus the prepare button when screen share
+    /// is not ready) sits at the top, so the message
+    /// area keeps the full centre height. Work state
+    /// (待機中 / 緊急停止中) stays in the top bar.
+    private var emptyStateLine: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("下の入力欄に書くか、マイクで話してください。送信・購入・削除・署名の前には承認カードが出ます。")
                 .font(.footnote).foregroundStyle(Theme.ink2)
             if !session.prepared && !active {
                 Button(action: primary) {
-                    Text("準備して待機する")
+                    Text("準備して待機する（画面共有）")
+                        .font(.footnote.weight(.bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: CGFloat(
+                            AureaA11y.minTapTarget))
+                        .background(Theme.key, in: Capsule())
+                        .overlay(Capsule().strokeBorder(
+                            Aurea.gold.opacity(0.55),
+                            lineWidth: 1))
+                        .foregroundStyle(Theme.ink)
                 }
-                    .buttonStyle(InstrumentKey(fill: Theme.hero))
-                    .font(.subheadline.bold())
-                    .accessibilityIdentifier("primary-action")
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    // Short chip labels; the full example
-                    // still goes into the composer.
-                    ForEach([("メモを開いて",
-                              "メモを開いてテストと入力して"),
-                             ("バッテリーを見せて",
-                              "設定を開いてバッテリーを見せて"),
-                             ("Safariを開いて",
-                              "Safariを開いて")],
-                            id: \.0) { label, example in
-                        Button {
-                            draft = example
-                            composerFocused = true
-                        } label: {
-                            Text(label).lineLimit(1)
-                                .fixedSize(horizontal: true,
-                                           vertical: false)
-                        }
-                            .font(.footnote.weight(.semibold))
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(Theme.key, in: Capsule())
-                            .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 0.5))
-                            .foregroundStyle(Theme.ink)
-                    }
-                }
+                .accessibilityIdentifier("primary-action")
             }
             Text("開始時に0.01クレジット（ログイン時のみ）。画面の文字だけをサーバーへ送り、スクリーンショットは送りません。")
-                .font(.caption).foregroundStyle(Theme.ink2)
+                .font(.caption2).foregroundStyle(Theme.ink2)
         }
-        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Aurea.radius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Aurea.radius, style: .continuous)
-            .strokeBorder(LinearGradient(colors: [Aurea.gold.opacity(0.7), Aurea.violet.opacity(0.7)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing),
-                          lineWidth: 1))
+        .accessibilityIdentifier("empty-state-line")
     }
 
     /// Long-press a bubble to quote-reply or react (build 30).
@@ -1926,7 +2018,7 @@ struct AureaChatHomeView: View {
                     .foregroundStyle(Theme.ink2)
             }
             .accessibilityIdentifier("composer-mic")
-            .accessibilityLabel("音声で指示する")
+            .accessibilityLabel("マイクで話す")
 
             Button(action: send) {
                 Image(systemName: composerAction == .stop
@@ -2438,7 +2530,6 @@ struct AureaChatHomeView: View {
                     Button(active ? "停止する" : "準備して待機する") {
                         showMenu = false; primary()
                     }
-                    Button("音声で話す") { showMenu = false; talk() }
                     Button("履歴") { showMenu = false; openDetails() }
                     Button(AureaChatSearch.label) {
                         showMenu = false
