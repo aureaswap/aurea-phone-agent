@@ -160,3 +160,27 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   サーバー / PC連携（準備中）.
 - Version 64 (app, keyboard, widget, broadcast).
   Preparing state kept, no announcement, no uninstall.
+
+## Build 91 (2026-12-24, preparing)
+- Readable profile / place UI from the approved 390x844
+  sample (aurea-smartphone-ui-readable-2026-12-24):
+  Sources/App/AureaProfileReadableView.swift (rounded
+  24pt cards, 18pt padding, 47pt rows, one-line pills,
+  gold selected tab). Profile card (real agent name /
+  image, dedicated mail shown after sign-in), plan card
+  (weekly free percent + bar only from the real
+  credit_weekly_free_state reply, otherwise guidance
+  text, no invented percent), credit row (real balance
+  only), menu rows (連携102件 / agent mail 利用可能 /
+  phone / skills / PC link / screen share / translation,
+  unfinished items 準備中).
+- Bottom nav is now the sample four tabs
+  チャット/場所/プロフィール/その他. Voice, prepare/stop,
+  history, search and settings stay reachable from
+  その他 and the top bar; emergency stop unchanged.
+- Top bar: search button moved to その他 so AUREA and
+  the 準備中 pill stay on one line; name and work state
+  are lineLimit(1) with a scale floor.
+- Version 91 (app, keyboard, widget, broadcast, share).
+  Preparing state kept, no announcement, no public
+  distribution, no uninstall.
