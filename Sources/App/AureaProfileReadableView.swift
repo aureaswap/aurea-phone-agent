@@ -158,10 +158,13 @@ struct AureaReadableTabBar: View {
             VStack(spacing: 4) {
                 Image(systemName: icon)
                     .font(.system(size: 21, weight: .semibold))
+                // Build 93: shrink slightly instead of
+                // truncating / overflowing the tab cell.
                 Text(title)
                     .font(.system(size: 12, weight: .bold))
                     .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
+                    .minimumScaleFactor(0.75)
+                    .allowsTightening(true)
             }
             .frame(maxWidth: .infinity, minHeight: 48)
             .foregroundStyle(selected == title

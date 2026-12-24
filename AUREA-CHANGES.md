@@ -195,3 +195,26 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   long-press existed and none was added; stopped-state
   full-width clear bar (56pt) and work-state display
   unchanged. Version 92 (all targets).
+
+## Build 93 (2026-12-24, preparing)
+- Chat centre is conversation-first (Android parity,
+  user order 2026-12-24 13:15 JST): top-bar dragon
+  40pt -> 32pt, welcome guide compact and shown only
+  before the first message, so user/AUREA messages and
+  the AUREAが入力中… row (small dragon + one-line
+  capsule) own the centre area. History, send and voice
+  paths unchanged.
+- Chips never break vertically: suggestion / welcome /
+  pin / quote chips are one-line nowrap; clarify/connect
+  choices moved from an adaptive grid to a one-row
+  horizontal scroll. Welcome example labels shortened
+  (full text still fills the composer).
+- Bottom labels cannot truncate: emergency-stop and
+  clear-bar labels one line (capsule 36pt / tap 44pt /
+  clear bar 56pt unchanged), tab labels shrink to 0.75
+  instead of clipping, composer field takes the
+  flexible width. Work-state (待機中 / 緊急停止中)
+  display unchanged.
+- Version 93 (app, keyboard, widget, broadcast, share).
+  Preparing state kept, no announcement, no public
+  distribution, no uninstall (overwrite only).

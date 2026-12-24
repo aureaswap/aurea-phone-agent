@@ -4,6 +4,10 @@
 // rounded composer (+ / mic / send) and, from build 91,
 // the sample four-tab bottom nav (チャット/場所/
 // プロフィール/その他) with readable profile/place sheets.
+// Build 93 (Android parity, 2026-12-24): the dragon stays
+// small in the top bar and the centre area is the
+// conversation itself; the welcome guide is compact and
+// only shown before the first message.
 // Approval requests rise as a bottom sheet card; the safety gate,
 // billing and emergency stop are unchanged (AureaSafety / engine).
 #if !LAB_PAD
@@ -356,7 +360,7 @@ struct AureaChatHomeView: View {
                             .resizable().scaledToFill()
                     }
                 }
-                    .frame(width: 40, height: 40)
+                    .frame(width: 32, height: 32)
                     .clipShape(Circle())
                     .overlay(Circle().strokeBorder(
                         LinearGradient(colors: [Aurea.gold, Aurea.violet],
@@ -436,7 +440,7 @@ struct AureaChatHomeView: View {
             .accessibilityLabel("アフィリエイトコードのプレゼント")
         }
         .foregroundStyle(Theme.ink)
-        .padding(.horizontal, 10).padding(.vertical, 8)
+        .padding(.horizontal, 10).padding(.vertical, 6)
     }
 
     // MARK: - Build 42 summary (on-device only)
@@ -958,11 +962,24 @@ struct AureaChatHomeView: View {
         AureaChatRenderPlan.readStates(
             fromUserFlags: prefs.history.map(\.fromUser))
     }
+    /// Build 93: any real message (history, heard/reply,
+    /// work log, typing/running, share notice, pin) makes
+    /// the centre area conversation-first; the guide card
+    /// never pushes messages down once talking starts.
+    private var hasConversation: Bool {
+        !prefs.history.isEmpty || !heard.isEmpty
+            || !reply.isEmpty || engine.typing
+            || engine.running || !shareNotice.isEmpty
+            || prefs.pinnedText != nil
+            || engine.log.contains {
+                AureaHumanLine.display($0) != nil
+            }
+    }
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: CGFloat(AureaChatStyle.transcriptSpacing)) {
-                    if !searching { welcomeCard }
+                    if !searching && !hasConversation { welcomeCard }
                     if let pinned = prefs.pinnedText {
                         HStack(spacing: 8) {
                             Image(systemName: "pin.fill")
@@ -1051,25 +1068,19 @@ struct AureaChatHomeView: View {
                         bubble(line, mine: false)
                     }
                     if engine.typing {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            Text(AureaAgentProfile.typingLabel(name: profile.name))
-                                .font(.footnote).foregroundStyle(Theme.ink2)
-                        }
-                        .padding(.leading, 4)
-                        .accessibilityIdentifier("typing-indicator")
+                        statusBubble(
+                            AureaAgentProfile.typingLabel(
+                                name: profile.name))
+                            .accessibilityIdentifier(
+                                "typing-indicator")
                     } else if engine.running {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            Text(engine.status)
-                                .font(.footnote).foregroundStyle(Theme.ink2)
-                        }
-                        .padding(.leading, 4)
-                        .accessibilityIdentifier("running-indicator")
+                        statusBubble(engine.status)
+                            .accessibilityIdentifier(
+                                "running-indicator")
                     }
                     Color.clear.frame(height: 1).id("chat-bottom")
                 }
-                .padding(.horizontal, 16).padding(.vertical, 14)
+                .padding(.horizontal, 16).padding(.vertical, 10)
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
             }
@@ -1085,26 +1096,69 @@ struct AureaChatHomeView: View {
         }
     }
 
+    /// Build 93: 入力中 / running state as a message row
+    /// in the centre area (small dragon + one-line capsule,
+    /// never wraps vertically).
+    private func statusBubble(_ text: String) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            Image("VertFace").resizable().scaledToFill()
+                .frame(width: 28, height: 28)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(text)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.ink2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 9)
+            .background(Theme.surface, in: Capsule())
+            .overlay(Capsule().strokeBorder(
+                Aurea.gold.opacity(0.35), lineWidth: 0.75))
+            Spacer(minLength: 48)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var welcomeCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             Text("何をしましょうか？")
-                .font(.title3.weight(.bold)).foregroundStyle(Theme.ink)
+                .font(.headline.weight(.bold)).foregroundStyle(Theme.ink)
             Text(session.prepared
                  ? "下の入力欄に指示を書くか、電話ボタンで音声で話してください。送信・購入・削除・署名の前には必ず承認カードが出ます。"
                  : "開いてすぐ話しかけられます。画面を見せたいときは「準備して待機する」を押して画面共有を始めてください。下の入力欄や音声で指示できます。")
-                .font(.subheadline).foregroundStyle(Theme.ink2)
+                .font(.footnote).foregroundStyle(Theme.ink2)
             if !session.prepared && !active {
-                Button("準備して待機する", action: primary)
+                Button(action: primary) {
+                    Text("準備して待機する")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
                     .buttonStyle(InstrumentKey(fill: Theme.hero))
                     .font(.subheadline.bold())
                     .accessibilityIdentifier("primary-action")
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(["メモを開いてテストと入力して",
-                             "設定を開いてバッテリーを見せて",
-                             "Safariを開いて"], id: \.self) { example in
-                        Button(example) { draft = example; composerFocused = true }
+                    // Short chip labels; the full example
+                    // still goes into the composer.
+                    ForEach([("メモを開いて",
+                              "メモを開いてテストと入力して"),
+                             ("バッテリーを見せて",
+                              "設定を開いてバッテリーを見せて"),
+                             ("Safariを開いて",
+                              "Safariを開いて")],
+                            id: \.0) { label, example in
+                        Button {
+                            draft = example
+                            composerFocused = true
+                        } label: {
+                            Text(label).lineLimit(1)
+                                .fixedSize(horizontal: true,
+                                           vertical: false)
+                        }
                             .font(.footnote.weight(.semibold))
                             .padding(.horizontal, 12).padding(.vertical, 8)
                             .background(Theme.key, in: Capsule())
@@ -1116,7 +1170,7 @@ struct AureaChatHomeView: View {
             Text("開始時に0.01クレジット（ログイン時のみ）。画面の文字だけをサーバーへ送り、スクリーンショットは送りません。")
                 .font(.caption).foregroundStyle(Theme.ink2)
         }
-        .padding(16)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Aurea.radius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Aurea.radius, style: .continuous)
@@ -1192,6 +1246,9 @@ struct AureaChatHomeView: View {
                                 systemImage: pinned
                                     ? "pin.fill" : "pin")
                                 .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true,
+                                           vertical: false)
                                 .padding(.horizontal, 10)
                                 .frame(minHeight: CGFloat(
                                     AureaA11y.minTapTarget))
@@ -1218,6 +1275,9 @@ struct AureaChatHomeView: View {
                                   systemImage:
                                     "arrowshape.turn.up.left")
                                 .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true,
+                                           vertical: false)
                                 .padding(.horizontal, 10)
                                 .frame(minHeight: CGFloat(
                                     AureaA11y.minTapTarget))
@@ -1284,7 +1344,11 @@ struct AureaChatHomeView: View {
                 ForEach(AureaChatSuggestions.suggestions(
                     lastReply: prefs.history.last(where: {
                         !$0.fromUser })?.text), id: \.self) { chip in
-                    Button(chip) { sendGoal(chip) }
+                    Button { sendGoal(chip) } label: {
+                        Text(chip).lineLimit(1)
+                            .fixedSize(horizontal: true,
+                                       vertical: false)
+                    }
                         .font(.footnote.weight(.semibold))
                         .padding(.horizontal, 12)
                         .frame(minHeight: CGFloat(
@@ -1312,19 +1376,20 @@ struct AureaChatHomeView: View {
         let visible = AureaChatChoices.visible(
             engine.latestChoices,
             emergencyStopped: safety.emergencyStopped)
-        return LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 150),
-                               spacing: 8)],
-            alignment: .leading, spacing: 8) {
+        // Build 93: one-row horizontal scroll, nowrap, so
+        // long choices never break one character per line.
+        return ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 8) {
             ForEach(visible, id: \.self) { choice in
-                Button(choice) { sendGoal(choice) }
+                Button { sendGoal(choice) } label: {
+                    Text(choice).lineLimit(1)
+                        .fixedSize(horizontal: true,
+                                   vertical: false)
+                }
                     .font(.footnote.weight(.semibold))
-                    .multilineTextAlignment(.leading)
                     .padding(.horizontal, 12)
-                    .frame(maxWidth: .infinity,
-                           minHeight: CGFloat(
-                               AureaA11y.minTapTarget),
-                           alignment: .leading)
+                    .frame(minHeight: CGFloat(
+                        AureaA11y.minTapTarget))
                     .background(Theme.key, in: Capsule())
                     .overlay(Capsule().strokeBorder(
                         LinearGradient(
@@ -1341,22 +1406,27 @@ struct AureaChatHomeView: View {
                         choice: choice))
                     .accessibilityIdentifier("choice-chip")
             }
-            Button(AureaChatChoices.selfWriteLabel) {
+            Button {
                 composerFocused = true
+            } label: {
+                Text(AureaChatChoices.selfWriteLabel)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true,
+                               vertical: false)
             }
             .font(.footnote.weight(.semibold))
             .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity,
-                   minHeight: CGFloat(AureaA11y.minTapTarget),
-                   alignment: .leading)
+            .frame(minHeight: CGFloat(
+                AureaA11y.minTapTarget))
             .background(Theme.surface, in: Capsule())
             .overlay(Capsule().strokeBorder(
                 Theme.ink2,
                 style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
             .foregroundStyle(Theme.ink2)
             .accessibilityIdentifier("choice-self-write")
+          }
+          .padding(.leading, 36).padding(.trailing, 4)
         }
-        .padding(.leading, 36)
         .accessibilityIdentifier("choice-chips")
     }
 
@@ -1706,6 +1776,8 @@ struct AureaChatHomeView: View {
                     Label(AureaEmergencyClearLayout.label,
                           systemImage: "play.circle.fill")
                         .font(.subheadline.weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .padding(.horizontal, 18)
                         .frame(maxWidth: .infinity,
                                minHeight: CGFloat(
@@ -1735,6 +1807,9 @@ struct AureaChatHomeView: View {
                     // (36pt) inside a 44pt tap target.
                     Label("緊急停止", systemImage: "octagon.fill")
                         .font(.caption.weight(.bold))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true,
+                                   vertical: false)
                         .padding(.horizontal, 12)
                         .frame(height: 36)
                         .background(Theme.stop.opacity(0.18), in: Capsule())
@@ -1841,6 +1916,7 @@ struct AureaChatHomeView: View {
                 .lineLimit(1...4)
                 .focused($composerFocused)
                 .padding(.vertical, 9)
+                .layoutPriority(1)
                 .accessibilityIdentifier("chat-input")
 
             Button(action: talk) {
