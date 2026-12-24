@@ -1,4 +1,4 @@
-// AUREA Dive build 102: AIサービス設定 -- the one
+// AUREA Dive build 103: AIサービス設定 -- the one
 // in-app entrance for connectors, the password
 // vault and the LINE remote (user order
 // 2026-12-24: settings are inside the smartphone
@@ -20,6 +20,14 @@ struct AureaServiceSettingsView: View {
     @State private var lineState:
         AureaServiceSettings.LineState = .unknown
     @State private var lineChecking = false
+    @State private var vaultEntries:
+        [AureaVaultEntryMeta] = []
+    @State private var vaultSite = ""
+    @State private var vaultUsername = ""
+    @State private var vaultSecret = ""
+    @State private var vaultNotice = ""
+    @State private var revealedSite: String?
+    @State private var revealedSecret = ""
 
     var body: some View {
         ScrollView {
@@ -119,7 +127,7 @@ struct AureaServiceSettingsView: View {
     private var vaultCard: some View {
         card(icon: "lock.shield",
              title: AureaServiceSettings.vaultTitle,
-             pill: "準備中") {
+             pill: "端末内保管・同期は準備中") {
             Text(AureaServiceSettings
                     .vaultStatusLine(
                         autoSave: vaultAutoSave,
@@ -160,6 +168,130 @@ struct AureaServiceSettingsView: View {
             Text(AureaVaultCrypto.recoveryNoticeJA)
                 .font(.footnote)
                 .foregroundStyle(Theme.ink2)
+            Text(AureaServiceSettings
+                    .vaultCountLine(vaultEntries.count))
+                .font(.footnote.bold())
+                .foregroundStyle(Theme.ink)
+            ForEach(vaultEntries, id: \.site) { entry in
+                HStack(spacing: 8) {
+                    Text(entry.username.isEmpty
+                        ? entry.site
+                        : entry.site + "（"
+                            + entry.username + "）")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    Button(revealedSite == entry.site
+                        ? "隠す" : "表示") {
+                        if revealedSite == entry.site {
+                            revealedSite = nil
+                            revealedSecret = ""
+                        } else if !safety
+                            .emergencyStopped {
+                            revealedSecret =
+                                AureaKeychainVault().get(
+                                    site: entry.site,
+                                    username:
+                                        entry.username)
+                                ?? ""
+                            revealedSite = entry.site
+                        } else {
+                            vaultNotice =
+                                "緊急停止中は表示しません。"
+                        }
+                    }
+                    .disabled(safety.emergencyStopped)
+                    Button("削除", role: .destructive) {
+                        _ = AureaKeychainVault().delete(
+                            site: entry.site,
+                            username: entry.username)
+                        if revealedSite == entry.site {
+                            revealedSite = nil
+                            revealedSecret = ""
+                        }
+                        vaultEntries =
+                            AureaKeychainVault().listSites()
+                    }
+                }
+                if revealedSite == entry.site {
+                    Text(revealedSecret.isEmpty
+                        ? "読み取れませんでした"
+                        : revealedSecret)
+                        .font(.footnote.monospaced())
+                        .foregroundStyle(Theme.ink)
+                        .textSelection(.enabled)
+                }
+            }
+            TextField("サイト名（例: example.com）",
+                      text: $vaultSite)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .frame(minHeight: 44)
+            TextField("ID（任意）", text: $vaultUsername)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .frame(minHeight: 44)
+            SecureField("パスワード", text: $vaultSecret)
+                .frame(minHeight: 44)
+            Button(AureaServiceSettings.vaultAddLabel) {
+                addVaultEntry()
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .font(.subheadline.bold())
+            .foregroundStyle(.black)
+            .background(
+                Aurea.gold,
+                in: RoundedRectangle(cornerRadius: 10))
+            .disabled(safety.emergencyStopped)
+            .accessibilityIdentifier(
+                "service-settings-vault-add")
+            if !vaultNotice.isEmpty {
+                Text(vaultNotice)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+            }
+        }
+        .onAppear {
+            vaultEntries =
+                AureaKeychainVault().listSites()
+        }
+    }
+
+    /// Manual entry only, with the user's tap as consent.
+    /// The secret goes straight to the Keychain and the
+    /// field is cleared either way; nothing is sent out.
+    private func addVaultEntry() {
+        let site = vaultSite.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        let username = vaultUsername
+            .trimmingCharacters(
+                in: .whitespacesAndNewlines)
+        if let error = AureaServiceSettings
+            .vaultEntryError(
+                site: site, username: username,
+                secret: vaultSecret,
+                currentCount: vaultEntries.count,
+                emergencyStopped:
+                    safety.emergencyStopped) {
+            vaultNotice = error
+            vaultSecret = ""
+            return
+        }
+        let ok = AureaKeychainVault().put(
+            site: site, username: username,
+            secret: vaultSecret)
+        vaultSecret = ""
+        if ok {
+            vaultSite = ""
+            vaultUsername = ""
+            vaultEntries =
+                AureaKeychainVault().listSites()
+            vaultNotice =
+                "端末内に保管しました。同期は準備中です。"
+        } else {
+            vaultNotice =
+                "保管できませんでした。もう一度お試しください。"
         }
     }
 

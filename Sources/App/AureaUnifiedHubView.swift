@@ -259,7 +259,7 @@ struct AureaUnifiedHubView: View {
                      forKey: AureaDraftInbox.defaultsKey)
         draftInput = ""
         draftNotice = "下書きを作り、下書き受け皿に"
-            + "入れました（承認待ち・送信は準備中）。"
+            + "入れました（承認待ち・承認後は自分のアプリで送信）。"
         loadInboxCount()
     }
 }

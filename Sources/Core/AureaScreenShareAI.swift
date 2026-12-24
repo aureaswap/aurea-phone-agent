@@ -1,4 +1,4 @@
-// AUREA Dive build 65/67/99: screen-share frame -> AI path.
+// AUREA Dive build 65/67/99/104: screen-share frame -> AI path.
 // Default OFF and 準備中. A frame may leave the phone only
 // when every gate passes: explicit consent toggle ON,
 // sharing active, emergency stop off, per-send approval
@@ -43,6 +43,65 @@ enum AureaScreenShareAI {
         + "画面と判定したら送らず、フレームも消します。"
         + "送った画面は保存されません。"
     static let askLabel = "今の画面をAIに聞く"
+    /// Shown before sending and in the approval dialog:
+    /// the charge is per send and the server's own number
+    /// is shown after; unknown is never shown as 0.
+    static let billingNote =
+        "課金は1回ごとに発生し、金額と残高は返事と一緒に"
+        + "表示します。金額が確認できないときは"
+        + "「課金額は確認中」と表示し、0とは表示しません。"
+    static let stopSuggestedLabel =
+        "秘密の画面の可能性があるため、フレームを消して"
+        + "許可をOFFにしました。画面上部の赤い表示から"
+        + "共有を止めてください"
+    /// App Group mirror of the emergency stop, so the
+    /// Broadcast extension (separate process) also stops
+    /// writing frames while stopped. The system broadcast
+    /// itself can only be stopped by the user's own tap
+    /// on the red indicator / picker; the app never
+    /// claims it stopped the broadcast.
+    static let appGroup = "group.gg.neighbor.advpilot"
+    static let emergencyMirrorKey =
+        "aurea.screenShareEmergencyStopped"
+    static func mirrorEmergencyStop(_ stopped: Bool) {
+        UserDefaults(suiteName: appGroup)?
+            .set(stopped, forKey: emergencyMirrorKey)
+    }
+    static func mirroredEmergencyStop() -> Bool {
+        UserDefaults(suiteName: appGroup)?
+            .object(forKey: emergencyMirrorKey) as? Bool
+            == true
+    }
+
+    /// Freeze is allowed only for a fresh frame while
+    /// sharing, consent ON and emergency stop OFF.
+    /// Freezing must never reset a stale frame's age or
+    /// resurrect a frame from a finished session.
+    static func canFreeze(sharing: Bool, consentOn: Bool,
+                          emergencyStopped: Bool,
+                          frameAgeSeconds: Double?) -> Bool {
+        guard sharing, consentOn, !emergencyStopped,
+              let age = frameAgeSeconds,
+              age <= maxFrameAgeSeconds else { return false }
+        return true
+    }
+    static let freezeDeniedLabel =
+        "固定できません。共有中で、許可がONのときに、"
+        + "新しい画面で固定してください"
+
+    /// The frame the user approved must be the frame
+    /// sent; if sharing moved on while the approval
+    /// dialog was up, ask again instead of sending a
+    /// screen the user never approved.
+    static func approvalMatches(pendingHash: String?,
+                                currentHash: String) -> Bool {
+        guard let pendingHash, !pendingHash.isEmpty,
+              !currentHash.isEmpty else { return false }
+        return pendingHash == currentHash
+    }
+    static let approvalStaleLabel =
+        "画面が変わったため、送る画面をもう一度"
+        + "確認してください"
     static let defaultQuestion =
         "この画面に何が映っているか、日本語で短く教えてください。"
         + "次に押すとよい場所があれば教えてください。"
@@ -268,6 +327,11 @@ enum AureaScreenShareAI {
         var charged: Double?
         var balance: Double?
         var error: String = ""
+        /// Server cue that the frame looked private:
+        /// delete the frame, turn consent OFF and guide
+        /// the user to stop sharing. Strict Bool only.
+        var stopSuggested: Bool = false
+        var billingState: String = ""
 
         var ok: Bool {
             error.isEmpty && !text.trimmingCharacters(
@@ -299,6 +363,10 @@ enum AureaScreenShareAI {
             case "ai_not_configured", "ai_api_pending":
                 return "AIの受け皿は準備中です。"
                     + "画面は課金されていません"
+            case "rate_limited":
+                return "送りすぎ防止のため、少し待ってから"
+                    + "もう一度どうぞ。画面は課金されて"
+                    + "いません"
             case "consent_required":
                 return "許可が確認できないため送りませんでした"
             case "invalid_body", "body_too_large":
@@ -341,6 +409,13 @@ enum AureaScreenShareAI {
                 ?? number(body, "charged"),
             balance: number(body, "balance_credits")
                 ?? number(body, "balance"),
-            error: body["error"] as? String ?? "")
+            error: body["error"] as? String ?? "",
+            stopSuggested:
+                (body["stop_suggested"] as? NSObject).map {
+                    CFGetTypeID($0) == CFBooleanGetTypeID()
+                        && ($0 as? Bool) == true
+                } ?? false,
+            billingState: body["billing_state"]
+                as? String ?? "")
     }
 }

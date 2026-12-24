@@ -850,9 +850,13 @@ enum AureaBroadcastCopy {
         + "1回ごとに承認を経て縮小画面1枚だけを送ります。"
     static let stopGuide =
         "停止は画面上部の赤い表示、またはコントロールセンターの"
-        + "画面収録ボタンから行えます。"
+        + "画面収録ボタンから行えます。この画面の共有ボタン"
+        + "からも止められます。緊急停止を押すとAIへの送信と"
+        + "フレーム保存は止まりますが、共有そのものは"
+        + "赤い表示から止めてください。"
     enum Phase: Equatable {
         case notStarted, sharing, paused, finished
+        case emergencyStopped
     }
     static func phase(stateText: String?,
                       frameAgeSeconds: Double?) -> Phase {
@@ -868,6 +872,7 @@ enum AureaBroadcastCopy {
             return .sharing
         case "paused": return .paused
         case "finished": return .finished
+        case "emergency-stopped": return .emergencyStopped
         default: return .notStarted
         }
     }
@@ -877,6 +882,8 @@ enum AureaBroadcastCopy {
         case .sharing: return "共有中です"
         case .paused: return "一時停止中です"
         case .finished: return "停止しています"
+        case .emergencyStopped:
+            return "緊急停止中です（フレームは保存されません）"
         }
     }
     // Build 62: numbered start steps and a per-phase next
@@ -913,6 +920,8 @@ enum AureaBroadcastCopy {
             return "一時停止中です。再開はシステムの表示から"
         case .finished:
             return "停止しています。もう一度始めるには下のボタンから"
+        case .emergencyStopped:
+            return "緊急停止中です。共有そのものは画面上部の赤い表示から止めてください"
         }
     }
     static func frameFreshnessLabel(ageSeconds: Double?)

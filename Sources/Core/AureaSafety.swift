@@ -88,10 +88,15 @@ final class AureaSafety: ObservableObject {
     func emergencyStop() {
         emergencyStopped = true
         defaults.set(true, forKey: Self.emergencyStopKey)
+        // Build 104: mirror to the App Group so the
+        // ReplayKit Broadcast extension also stops
+        // writing frames while stopped.
+        AureaScreenShareAI.mirrorEmergencyStop(true)
     }
     func clearEmergencyStop() {
         emergencyStopped = false
         defaults.set(false, forKey: Self.emergencyStopKey)
+        AureaScreenShareAI.mirrorEmergencyStop(false)
     }
 
     // MARK: Gate

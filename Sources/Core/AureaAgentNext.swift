@@ -354,7 +354,7 @@ enum AureaAgentNext {
         var label: String {
             switch self {
             case .waiting: return "承認待ち"
-            case .approvedReady: return "承認済み・送信は準備中"
+            case .approvedReady: return "承認済み・自分のアプリで送信"
             case .rejected: return "却下"
             }
         }
@@ -385,7 +385,8 @@ enum AureaAgentNext {
             state: .waiting)
     }
 
-    /// Approval never sends: approvedReady is the end state.
+    /// Approval never sends by itself: the approved draft
+    /// is handed to the user's own app from the inbox.
     static func decideSmsDraft(
         _ draft: SmsDraft, approve: Bool
     ) -> SmsDraft {

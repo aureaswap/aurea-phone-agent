@@ -190,5 +190,57 @@ expect(prep.errorLabel.contains("準備中"))
 expectEqual(AureaScreenShareAI.creditText(1), "1")
 expectEqual(AureaScreenShareAI.creditText(0.01), "0.01")
 expectEqual(AureaScreenShareAI.creditText(2.5000), "2.5")
+// Build 104: freeze gate (stale / not sharing / consent
+// OFF / emergency stop can never freeze).
+expect(AureaScreenShareAI.canFreeze(
+    sharing: true, consentOn: true,
+    emergencyStopped: false, frameAgeSeconds: 2))
+expect(!AureaScreenShareAI.canFreeze(
+    sharing: true, consentOn: true,
+    emergencyStopped: false, frameAgeSeconds: 16))
+expect(!AureaScreenShareAI.canFreeze(
+    sharing: false, consentOn: true,
+    emergencyStopped: false, frameAgeSeconds: 2))
+expect(!AureaScreenShareAI.canFreeze(
+    sharing: true, consentOn: false,
+    emergencyStopped: false, frameAgeSeconds: 2))
+expect(!AureaScreenShareAI.canFreeze(
+    sharing: true, consentOn: true,
+    emergencyStopped: true, frameAgeSeconds: 2))
+expect(!AureaScreenShareAI.canFreeze(
+    sharing: true, consentOn: true,
+    emergencyStopped: false, frameAgeSeconds: nil))
+// Approval binds to the approved frame only.
+expect(AureaScreenShareAI.approvalMatches(
+    pendingHash: "abc", currentHash: "abc"))
+expect(!AureaScreenShareAI.approvalMatches(
+    pendingHash: "abc", currentHash: "xyz"))
+expect(!AureaScreenShareAI.approvalMatches(
+    pendingHash: nil, currentHash: "abc"))
+// stop_suggested / billing_state / rate_limited.
+let stopReply = AureaScreenShareAI.parseReply([
+    "ok": true, "text": "秘密の画面のようです",
+    "charged": 0.01, "billing_state": "charged",
+    "stop_suggested": true])
+expect(stopReply.stopSuggested)
+expectEqual(stopReply.billingState, "charged")
+let fakeStop = AureaScreenShareAI.parseReply([
+    "text": "説明", "charged": 0.01,
+    "stop_suggested": "true"])
+expect(!fakeStop.stopSuggested)
+let limited = AureaScreenShareAI.parseReply([
+    "ok": false, "error": "rate_limited", "charged": 0])
+expect(limited.errorLabel.contains("少し待って"))
+expect(limited.billingLabel.contains("課金 0クレジット"))
+expect(AureaScreenShareAI.billingNote.contains("確認中"))
+expect(AureaScreenShareAI.stopSuggestedLabel
+    .contains("赤い表示"))
+// Emergency-stopped phase from the extension state file.
+expectEqual(AureaBroadcastCopy.phase(
+    stateText: "emergency-stopped 123",
+    frameAgeSeconds: 1), .emergencyStopped)
+expect(AureaBroadcastCopy.statusLabel(.emergencyStopped)
+    .contains("緊急停止"))
+expect(AureaBroadcastCopy.stopGuide.contains("赤い表示"))
 
 finish("AureaScreenShareAITests")

@@ -227,7 +227,11 @@ struct AureaAgentView: View {
                         Text(entry.site)
                         Spacer()
                         Button("削除", role: .destructive) {
-                            vaultSites.removeAll { $0.site == entry.site }
+                            _ = AureaKeychainVault().delete(
+                                site: entry.site,
+                                username: entry.username)
+                            vaultSites =
+                                AureaKeychainVault().listSites()
                         }
                     }
                 }
@@ -236,7 +240,7 @@ struct AureaAgentView: View {
                         .foregroundStyle(.secondary)
                 }
             } header: {
-                Text("パスワード保管庫（準備中）")
+                Text("パスワード保管庫（端末内保管・自動入力／同期は準備中）")
             } footer: {
                 Text("既定はすべてOFFです。保存は許可した時だけ、保管はこのiPhoneの安全な保管庫のみ。同期は端末で暗号化した暗号文だけを送り、サイト名もサーバーには分かりません。自動入力は保存したドメインと完全一致した時だけ、緊急停止中は入力しません。\(AureaVaultCrypto.recoveryNoticeJA)")
             }

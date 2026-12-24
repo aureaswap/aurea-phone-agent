@@ -381,3 +381,47 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   pushed. Preparing state kept, no announcement,
   no public distribution, no uninstall
   (overwrite only).
+
+## Build 103 (2026-12-24, preparing)
+- Draft inbox hand-off: an approved draft can be handed
+  to the user's own app (Messages composer for SMS
+  drafts, share sheet otherwise) with the body
+  prefilled. The user picks the recipient and taps send
+  themselves; AUREA never sends. Emergency stop blocks
+  the hand-off, secret-looking bodies never hand off.
+- Password vault: manual on-device entry in AI service
+  settings (site / ID / secret -> Keychain only, field
+  cleared, max 100), masked list, reveal (blocked while
+  emergency-stopped) and delete. Agent settings delete
+  now really deletes from the Keychain. Auto-fill and
+  sync stay 準備中, default OFF.
+- Version 103 (app, keyboard, widget, broadcast,
+  share). Preparing state kept where unverified, no
+  announcement, no public distribution, overwrite only.
+
+## Build 104 (2026-12-24, preparing)
+- Screen share hardening (priority): freeze only a fresh
+  frame while sharing with consent ON and emergency stop
+  OFF (a stale / finished-session frame can no longer be
+  frozen to reset its age); the approved frame must be
+  the sent frame (approval hash binding, re-confirm if
+  the screen moved on); consent OFF and emergency stop
+  purge the stored / frozen frame, and the emergency
+  stop is mirrored to the App Group so the Broadcast
+  extension stops writing frames too (the broadcast
+  itself still ends only by the user's system tap, and
+  the sheet now says so with an in-sheet emergency-stop
+  button and stop guidance). Stale frames are deleted
+  from the App Group instead of lingering.
+- Server cues honoured: stop_suggested deletes the
+  frame, turns consent OFF and shows the stop guide;
+  rate_limited is labelled; billing_state is parsed.
+  The per-send billing note (amount + balance shown
+  after, unknown never 0) is shown before sending and
+  in the approval dialog. The shortcut gains Japanese
+  phrases. Screen share stays 準備中 until the
+  real-device frame -> AI reply round trip is verified.
+- Version 104 (app, keyboard, widget, broadcast,
+  share). Includes the build 103 changes above, which
+  had not been pushed yet. No announcement, no public
+  distribution, no uninstall (overwrite only).

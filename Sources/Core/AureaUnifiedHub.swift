@@ -54,7 +54,7 @@ enum AureaUnifiedHub {
             case .phone:
                 return "準備中"
             case .aiDraft:
-                return "下書き利用可能・送信は準備中"
+                return "下書き利用可能・承認後は自分のアプリで送信"
             }
         }
 
@@ -82,8 +82,8 @@ enum AureaUnifiedHub {
             case .aiDraft:
                 return "相手の文面を貼ると、返信の"
                     + "下書きを作って下書き受け皿に"
-                    + "入れます。送信は準備中で、"
-                    + "勝手に送られません。"
+                    + "入れます。承認後は自分のアプリで"
+                    + "送信でき、勝手には送られません。"
             case .research:
                 return "調べたいことを入れると、"
                     + "チャット欄にリサーチの指示を"

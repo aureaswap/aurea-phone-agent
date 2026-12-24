@@ -59,3 +59,40 @@ expect(!AureaSpeechReading.normalize(
     "電話 090-1234-5678").contains("090"))
 expectEqual(AureaSpeechReading.normalize("## 見出し"),
             "見出し")
+
+// Build 103: approved hand-off to the user's own app.
+let handoffWaiting = AureaDraftInbox.add(
+    items: [], kind: .sms, title: "返信",
+    body: "了解しました & ありがとう",
+    emergencyStopped: false, nowMs: 7000) ?? []
+expect(!AureaDraftInbox.canHandoff(
+    handoffWaiting[0], emergencyStopped: false))
+let handoffApproved = AureaDraftInbox.decide(
+    items: handoffWaiting, id: 7000, approve: true,
+    emergencyStopped: false)
+expect(AureaDraftInbox.canHandoff(
+    handoffApproved[0], emergencyStopped: false))
+expect(!AureaDraftInbox.canHandoff(
+    handoffApproved[0], emergencyStopped: true))
+expectEqual(AureaDraftInbox.handoff(handoffApproved[0]),
+            .messagesComposer)
+let smsURL = AureaDraftInbox.messagesURL(
+    handoffApproved[0], emergencyStopped: false)
+expect(smsURL != nil)
+expect(smsURL?.absoluteString.hasPrefix("sms:&body=")
+    ?? false)
+expect(!(smsURL?.absoluteString.contains("& ありがとう")
+    ?? true))
+expect(AureaDraftInbox.messagesURL(
+    handoffApproved[0], emergencyStopped: true) == nil)
+let lifeApproved = AureaDraftInbox.decide(
+    items: AureaDraftInbox.add(
+        items: [], kind: .life, title: "予約",
+        body: "下書き本文", emergencyStopped: false,
+        nowMs: 8000) ?? [],
+    id: 8000, approve: true, emergencyStopped: false)
+expectEqual(AureaDraftInbox.handoff(lifeApproved[0]),
+            .shareSheet)
+expect(AureaDraftInbox.messagesURL(
+    lifeApproved[0], emergencyStopped: false) == nil)
+expect(!AureaDraftInbox.title.contains("送信は準備中"))

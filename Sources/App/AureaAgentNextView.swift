@@ -9,6 +9,7 @@ import SwiftUI
 
 struct AureaAgentNextView: View {
     @ObservedObject private var safety = AureaSafety.shared
+    @Environment(\.openURL) private var openURL
     var close: () -> Void
 
     @State private var timeline:
@@ -210,14 +211,14 @@ struct AureaAgentNextView: View {
                     .foregroundStyle(Theme.ink)
                 if draft.state == .waiting {
                     actionButton(
-                        "承認する（送信は準備中）",
+                        "承認する",
                         enabled: !safety.emergencyStopped,
                         id: "sms-approve") {
                         smsDraft = AureaAgentNext
                             .decideSmsDraft(draft,
                                             approve: true)
-                        notice = "承認済みです。送信は準備中"
-                            + "のため送られていません。"
+                        notice = "承認済みです。下書き受け皿"
+                            + "から自分のアプリへ渡せます。"
                     }
                     Button("却下する") {
                         smsDraft = AureaAgentNext
@@ -336,7 +337,7 @@ struct AureaAgentNextView: View {
             if let waiting = AureaDraftInbox
                 .latestWaiting(inbox) {
                 actionButton(
-                    "最新の承認待ちを承認する（実行は準備中）",
+                    "最新の承認待ちを承認する",
                     enabled: !safety.emergencyStopped,
                     id: "inbox-approve") {
                     inbox = AureaDraftInbox.decide(
@@ -344,8 +345,9 @@ struct AureaAgentNextView: View {
                         approve: true,
                         emergencyStopped:
                             safety.emergencyStopped)
-                    notice = "承認済みにしました。送信・予約・"
-                        + "決済は準備中のため実行されていません。"
+                    notice = "承認済みにしました。下の"
+                        + "ボタンで自分のアプリへ渡せます。"
+                        + "送信は自分のアプリで自分で押します。"
                     save()
                 }
                 Button("最新の承認待ちを却下する") {
@@ -358,6 +360,40 @@ struct AureaAgentNextView: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .foregroundStyle(Theme.stop)
+            }
+            if let approved = AureaDraftInbox
+                .latestApproved(inbox),
+               AureaDraftInbox.canHandoff(
+                   approved,
+                   emergencyStopped:
+                       safety.emergencyStopped) {
+                if AureaDraftInbox.handoff(approved)
+                    == .messagesComposer,
+                   let url = AureaDraftInbox.messagesURL(
+                       approved,
+                       emergencyStopped:
+                           safety.emergencyStopped) {
+                    Button(AureaDraftInbox
+                        .handoffLabel(approved)) {
+                        openURL(url)
+                        notice = "メッセージアプリへ"
+                            + "渡しました。宛先と送信は"
+                            + "自分で確認してください。"
+                    }
+                    .frame(maxWidth: .infinity,
+                           minHeight: 48)
+                    .accessibilityIdentifier(
+                        "inbox-handoff-sms")
+                } else {
+                    ShareLink(item: approved.body) {
+                        Text(AureaDraftInbox
+                            .handoffLabel(approved))
+                            .frame(maxWidth: .infinity,
+                                   minHeight: 48)
+                    }
+                    .accessibilityIdentifier(
+                        "inbox-handoff-share")
+                }
             }
         }
     }

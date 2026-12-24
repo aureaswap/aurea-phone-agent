@@ -1,4 +1,4 @@
-// AUREA Dive build 65: ReplayKit Broadcast Upload Extension.
+// AUREA Dive build 65/104: ReplayKit Broadcast Upload Extension.
 // The user starts/stops sharing from the system picker every
 // time (no always-on sharing). Frames are throttled (about
 // every 2 seconds) and downscaled on-device to at most
@@ -28,7 +28,26 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
 
     override func broadcastStarted(
         withSetupInfo setupInfo: [String: NSObject]?) {
-        writeState("started")
+        // Never let a previous session's frame be
+        // previewed or sent as this session's screen.
+        deleteFrame()
+        if emergencyStopped {
+            writeState("emergency-stopped")
+        } else {
+            writeState("started")
+        }
+    }
+
+    /// Build 104: the app mirrors its emergency stop
+    /// into the App Group. While stopped this extension
+    /// writes no frames and deletes any existing one.
+    /// The broadcast itself still ends only by the
+    /// user's own system tap.
+    private var emergencyStopped: Bool {
+        UserDefaults(suiteName: Self.appGroup)?
+            .object(forKey:
+                "aurea.screenShareEmergencyStopped")
+            as? Bool == true
     }
 
     override func broadcastPaused() {
@@ -76,8 +95,13 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
         // About every 2 seconds at 30fps: keep only the
         // newest frame for the app preview / on-device
         // AI screen reading.
-        guard videoFrames % 60 == 1,
-              let pixelBuffer = CMSampleBufferGetImageBuffer(
+        guard videoFrames % 60 == 1 else { return }
+        if emergencyStopped {
+            deleteFrame()
+            writeState("emergency-stopped")
+            return
+        }
+        guard let pixelBuffer = CMSampleBufferGetImageBuffer(
                 sampleBuffer),
               let container else { return }
         var cgImage: CGImage?

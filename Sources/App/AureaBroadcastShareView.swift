@@ -1,4 +1,4 @@
-// AUREA Dive build 61: ReplayKit screen-share sheet.
+// AUREA Dive build 61/104: ReplayKit screen-share sheet.
 // Start/stop are always the user's own system-picker tap;
 // this sheet only shows state, the picker, a caution and
 // the newest on-device frame preview. The existing
@@ -81,6 +81,18 @@ final class AureaBroadcastState: ObservableObject {
         } else if phase != .sharing {
             frame = nil
         }
+        // Build 104: a finished / emergency-stopped /
+        // stale frame must not linger in the App Group
+        // (extension killed without writing finished).
+        // A user-frozen copy lives in memory only.
+        if phase == .finished
+            || phase == .emergencyStopped
+            || (modified.map {
+                Date().timeIntervalSince($0) > 15 } ?? false) {
+            try? FileManager.default
+                .removeItem(at: frameURL)
+            if phase != .sharing { frame = nil }
+        }
     }
 }
 
@@ -103,6 +115,7 @@ struct AureaBroadcastShareView: View {
     // screen they want to ask about within ~2 seconds.
     @State private var frozenData: Data?
     @State private var frozenAt: Date?
+    @State private var pendingApprovalHash: String?
     var close: () -> Void
 
     var body: some View {
@@ -170,6 +183,28 @@ struct AureaBroadcastShareView: View {
                     .frame(width: 220, height: 52)
                     .accessibilityIdentifier(
                         "broadcast-picker")
+                Text(state.phase == .sharing
+                     ? "止めるときはこのボタン、または画面上部の赤い表示から止めてください"
+                     : "開始はこのボタンから、毎回あなたが押します")
+                    .font(.caption)
+                    .foregroundStyle(Theme.ink2)
+                if state.phase == .sharing
+                    && !safety.emergencyStopped {
+                    Button("緊急停止する（送信と保存を止める）") {
+                        safety.emergencyStop()
+                        purgeFrames()
+                        aiConsent = false
+                        aiStatus = "緊急停止しました。"
+                            + "共有そのものは画面上部の"
+                            + "赤い表示から止めてください"
+                        showStopGuide = true
+                    }
+                    .frame(maxWidth: .infinity,
+                           minHeight: 48)
+                    .foregroundStyle(Aurea.warn)
+                    .accessibilityIdentifier(
+                        "broadcast-emergency-stop")
+                }
                 if let frame = state.frame {
                     frame.resizable().scaledToFit()
                         .frame(maxWidth: 260, maxHeight: 260)
@@ -200,6 +235,11 @@ struct AureaBroadcastShareView: View {
                 Text(AureaScreenShareAI.consentNote)
                     .font(.footnote)
                     .foregroundStyle(Theme.ink2)
+                Text(AureaScreenShareAI.billingNote)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                    .accessibilityIdentifier(
+                        "broadcast-ai-billing-note")
                 Text("他のアプリを見ながら聞くときは、"
                      + "ショートカット「今の画面をAIに聞く"
                      + "（準備中）」が使えます。ここで聞くときは、"
@@ -209,14 +249,26 @@ struct AureaBroadcastShareView: View {
                 HStack(spacing: 10) {
                     Button("今の画面を固定する") {
                         state.refresh()
-                        frozenData = state.frameData()
-                        frozenAt = frozenData == nil
-                            ? nil : Date()
-                        aiStatus = frozenData == nil
-                            ? AureaScreenShareAI.Decision
-                                .notSharing.label
-                            : "画面を固定しました。"
-                                + "質問を入れて聞いてください"
+                        let age = state.frameUpdatedAt.map {
+                            Date().timeIntervalSince($0) }
+                        guard AureaScreenShareAI.canFreeze(
+                            sharing: state.phase == .sharing,
+                            consentOn: aiConsent,
+                            emergencyStopped:
+                                safety.emergencyStopped,
+                            frameAgeSeconds: age),
+                              let data = state.frameData()
+                        else {
+                            frozenData = nil
+                            frozenAt = nil
+                            aiStatus = AureaScreenShareAI
+                                .freezeDeniedLabel
+                            return
+                        }
+                        frozenData = data
+                        frozenAt = Date()
+                        aiStatus = "画面を固定しました。"
+                            + "質問を入れて聞いてください"
                     }
                     .frame(minHeight: 44)
                     .accessibilityIdentifier(
@@ -301,6 +353,21 @@ struct AureaBroadcastShareView: View {
                 try? await Task.sleep(for: .seconds(2))
             }
         }
+        .onChange(of: aiConsent) { _, on in
+            if !on {
+                purgeFrames()
+                aiStatus = "許可をOFFにし、フレームを消しました"
+            }
+        }
+        .onChange(of: safety.emergencyStopped) { _, stopped in
+            if stopped {
+                purgeFrames()
+                aiConsent = false
+                aiStatus = "緊急停止中のためAIへ送りません。"
+                    + "共有そのものは画面上部の赤い表示から"
+                    + "止めてください"
+            }
+        }
         .alert("画面共有の停止", isPresented: $showStopGuide) {
             Button("分かりました", role: .cancel) {}
         } message: {
@@ -316,8 +383,16 @@ struct AureaBroadcastShareView: View {
             }
         } message: {
             Text("縮小した今の画面1枚だけをAIへ送ります。"
-                 + "パスワードや認証コードの画面では送りません。")
+                 + "パスワードや認証コードの画面では送りません。"
+                 + AureaScreenShareAI.billingNote)
         }
+    }
+
+    private func purgeFrames() {
+        state.deleteFrameFile()
+        frozenData = nil
+        frozenAt = nil
+        pendingApprovalHash = nil
     }
 
     /// Gated send: consent (default OFF) -> emergency
@@ -386,8 +461,20 @@ struct AureaBroadcastShareView: View {
                 : AureaScreenShareAI.maxFrameAgeSeconds))
         switch decision {
         case .needsApproval:
+            pendingApprovalHash = hash
             showSendApproval = true
         case .ok:
+            if approved,
+               !AureaScreenShareAI.approvalMatches(
+                   pendingHash: pendingApprovalHash,
+                   currentHash: hash) {
+                pendingApprovalHash = hash
+                aiStatus = AureaScreenShareAI
+                    .approvalStaleLabel
+                showSendApproval = true
+                return
+            }
+            pendingApprovalHash = nil
             aiStatus = "AIに聞いています…"
             let reply = await AureaServerClient()
                 .screenShareAsk(question: question,
@@ -395,7 +482,14 @@ struct AureaBroadcastShareView: View {
             // The server's own charged / balance numbers,
             // shown exactly; unknown is never shown as 0.
             aiBilling = reply.billingLabel
-            if reply.ok {
+            if reply.stopSuggested {
+                purgeFrames()
+                aiConsent = false
+                aiReply = reply.text
+                aiStatus = AureaScreenShareAI
+                    .stopSuggestedLabel
+                showStopGuide = true
+            } else if reply.ok {
                 lastSentAt = Date()
                 lastSentHash = hash
                 let defaults = UserDefaults.standard

@@ -30,7 +30,7 @@ expectEqual(AureaUnifiedHub.Channel.friend.pill,
 expectEqual(AureaUnifiedHub.Channel.research.pill,
             "利用可能")
 expect(AureaUnifiedHub.Channel.aiDraft.pill
-    .contains("送信は準備中"))
+    .contains("自分のアプリで送信"))
 expect(AureaUnifiedHub.Channel.mail.detail
     .contains("aureamail.com"))
 expect(AureaUnifiedHub.Channel.mail.detail

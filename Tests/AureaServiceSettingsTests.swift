@@ -1,4 +1,4 @@
-// Tests for AureaServiceSettings (build 102:
+// Tests for AureaServiceSettings (build 103:
 // AI service settings inside the smartphone AI).
 import Foundation
 
@@ -28,12 +28,33 @@ expect(!vaultOn.syncEnabled)
 expect(vaultOn.emergencyStopped)
 expectEqual(AureaServiceSettings.vaultStatusLine(
     autoSave: false, autoFill: false),
-    "準備中・すべてOFF")
+    "端末内保管は利用可能・自動系はすべてOFF")
 expect(AureaServiceSettings.vaultStatusLine(
     autoSave: true, autoFill: false)
     .contains("同期は準備中"))
 expect(AureaServiceSettings.vaultPreparingNotice
     .contains("既定はすべてOFF"))
+expect(AureaServiceSettings.vaultPreparingNotice
+    .contains("端末内の保管はこの画面で使えます"))
+expect(AureaServiceSettings.vaultCountLine(3)
+    .contains("3件"))
+expect(AureaServiceSettings.vaultEntryError(
+    site: "example.com", username: "me",
+    secret: "x", currentCount: 0,
+    emergencyStopped: false) == nil)
+expect(AureaServiceSettings.vaultEntryError(
+    site: "", username: "", secret: "x",
+    currentCount: 0, emergencyStopped: false) != nil)
+expect(AureaServiceSettings.vaultEntryError(
+    site: "example.com", username: "", secret: "",
+    currentCount: 0, emergencyStopped: false) != nil)
+expect(AureaServiceSettings.vaultEntryError(
+    site: "example.com", username: "", secret: "x",
+    currentCount: 0, emergencyStopped: true) != nil)
+expect(AureaServiceSettings.vaultEntryError(
+    site: "example.com", username: "", secret: "x",
+    currentCount: AureaServiceSettings.vaultMaxEntries,
+    emergencyStopped: false) != nil)
 
 // LINE remote: receiver status only, preparing
 // shown as-is, execution never claimed live.

@@ -1,17 +1,22 @@
 // AUREA Dive: unified on-device draft inbox (受け皿) and
 // speech reading dictionary. SMS replies, life-concierge
 // drafts and meeting minutes land here as waiting drafts;
-// approving never sends, books or pays (preparing).
+// Build 103: an approved draft can be handed to the
+// user's own app (Messages composer / share sheet) with
+// the body prefilled; the final send tap is the user's.
+// AUREA itself never sends, books or pays.
 // Pure logic, Foundation only, mirrors Android DraftInbox
 // and SpeechReading. AUREA is always read オーリア and
 // the dragon is ヴェルト.
 import Foundation
 
 enum AureaDraftInbox {
-    static let title = "下書き受け皿（承認待ち・送信は準備中）"
+    static let title = "下書き受け皿（承認待ち・承認後は自分のアプリで送信）"
     static let note =
-        "下書きは端末内だけに保存します。承認しても送信・予約・"
-        + "決済は行われません（準備中）。承認待ちは7日で"
+        "下書きは端末内だけに保存します。承認すると、自分の"
+        + "メッセージアプリ／共有先へ本文入りの状態で渡せます。"
+        + "送信ボタンは自分のアプリで自分で押します。"
+        + "予約・決済は行われません。承認待ちは7日で"
         + "期限切れになります。"
     static let maxItems = 50
     static let expiryMs: Int64 = 7 * 24 * 60 * 60 * 1000
@@ -34,7 +39,7 @@ enum AureaDraftInbox {
         var label: String {
             switch self {
             case .waiting: return "承認待ち"
-            case .approved: return "承認済み・実行は準備中"
+            case .approved: return "承認済み・自分のアプリで送信"
             case .rejected: return "却下"
             case .expired: return "期限切れ"
             }
@@ -128,6 +133,53 @@ enum AureaDraftInbox {
 
     static func latestWaiting(_ items: [Item]) -> Item? {
         items.first { $0.state == .waiting }
+    }
+
+    static func latestApproved(_ items: [Item]) -> Item? {
+        items.first { $0.state == .approved }
+    }
+
+    enum Handoff: Equatable {
+        case messagesComposer, shareSheet
+    }
+
+    static func handoff(_ item: Item) -> Handoff {
+        item.kind == .sms ? .messagesComposer : .shareSheet
+    }
+
+    static func handoffLabel(_ item: Item) -> String {
+        handoff(item) == .messagesComposer
+            ? "承認済み下書きをメッセージで開く（送信は自分で）"
+            : "承認済み下書きを共有する（送信先は自分で選ぶ）"
+    }
+
+    /// Only an approved, non-secret draft, and never while
+    /// emergency stop is on.
+    static func canHandoff(
+        _ item: Item, emergencyStopped: Bool
+    ) -> Bool {
+        item.state == .approved && !emergencyStopped
+            && !item.body.trimmingCharacters(
+                in: .whitespacesAndNewlines).isEmpty
+            && !looksSecret(item.body)
+    }
+
+    /// Messages composer URL with the body prefilled and no
+    /// recipient (the user picks it). Nil when hand-off is
+    /// not allowed.
+    static func messagesURL(
+        _ item: Item, emergencyStopped: Bool
+    ) -> URL? {
+        guard canHandoff(item,
+                         emergencyStopped: emergencyStopped),
+              handoff(item) == .messagesComposer
+        else { return nil }
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&=+")
+        guard let body = item.body.addingPercentEncoding(
+            withAllowedCharacters: allowed)
+        else { return nil }
+        return URL(string: "sms:&body=\(body)")
     }
 
     private static func esc(_ s: String) -> String {

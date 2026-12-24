@@ -1,4 +1,4 @@
-// AUREA Dive build 99: ask about the shared screen from
+// AUREA Dive build 99/104: ask about the shared screen from
 // another app (Shortcut / Siri / Action button), without
 // switching back to AUREA Dive first. Same gates as the
 // share sheet: consent default OFF, sharing active,
@@ -48,6 +48,30 @@ struct AskAureaScreenIntent: AppIntent {
             })
         let safety = AureaSafety.shared
         let defaults = UserDefaults.standard
+        // Build 104 early gate: do not even OCR the frame
+        // when consent is OFF, emergency stop is on or
+        // sharing is not active. Emergency stop also
+        // deletes the stored frame.
+        if safety.emergencyStopped {
+            try? FileManager.default.removeItem(
+                at: container.appendingPathComponent(
+                    "latest-frame.jpg"))
+            return .result(dialog: IntentDialog(
+                stringLiteral: AureaScreenShareAI.Decision
+                    .emergencyStopped.label
+                    + "。共有そのものは画面上部の赤い表示から"
+                    + "止めてください"))
+        }
+        if !AureaScreenShareAI.consentOn() {
+            return .result(dialog: IntentDialog(
+                stringLiteral: AureaScreenShareAI.Decision
+                    .consentOff.label))
+        }
+        if phase != .sharing {
+            return .result(dialog: IntentDialog(
+                stringLiteral: AureaScreenShareAI.Decision
+                    .notSharing.label))
+        }
         let ocr = await AureaBroadcastShareView.ocrText(raw)
         let secret = AureaScreenShareAI
             .isSecretScreen(ocrText: ocr)
@@ -94,7 +118,8 @@ struct AskAureaScreenIntent: AppIntent {
                 dialog: IntentDialog(stringLiteral:
                     "縮小した今の画面1枚だけをAIへ送ります。"
                     + "パスワードや認証コードの画面では"
-                    + "送りません。"))
+                    + "送りません。"
+                    + AureaScreenShareAI.billingNote))
             decision = decide(approved: true)
         }
         guard decision == .ok else {
@@ -103,6 +128,17 @@ struct AskAureaScreenIntent: AppIntent {
         }
         let reply = await AureaServerClient()
             .screenShareAsk(question: "", jpeg: jpeg)
+        if reply.stopSuggested {
+            try? FileManager.default.removeItem(
+                at: container.appendingPathComponent(
+                    "latest-frame.jpg"))
+            defaults.set(false, forKey:
+                AureaScreenShareAI.consentKey)
+            return .result(dialog: IntentDialog(
+                stringLiteral: AureaScreenShareAI
+                    .stopSuggestedLabel + "（"
+                    + reply.billingLabel + "）"))
+        }
         guard reply.ok else {
             return .result(dialog: IntentDialog(
                 stringLiteral: reply.errorLabel + "（"

@@ -68,8 +68,10 @@ struct PilotShortcuts: AppShortcutsProvider {
                     shortTitle: "Talk",
                     systemImageName: "mic.fill")
         AppShortcut(intent: AskAureaScreenIntent(),
-                    phrases: ["Ask \(.applicationName) about this screen"],
-                    shortTitle: "Ask about this screen",
+                    phrases: ["Ask \(.applicationName) about this screen",
+                              "\(.applicationName) に今の画面を聞く",
+                              "\(.applicationName) 今の画面をAIに聞く"],
+                    shortTitle: "今の画面をAIに聞く",
                     systemImageName: "rectangle.on.rectangle")
     }
 }

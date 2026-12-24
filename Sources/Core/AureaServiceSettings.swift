@@ -1,4 +1,4 @@
-// AUREA Dive build 102: AI service settings live
+// AUREA Dive build 103: AI service settings live
 // inside the smartphone AI (user order 2026-12-24:
 // settings are in the phone AI only; explanation
 // pages stay, but no "set it up here" route to the
@@ -28,13 +28,49 @@ enum AureaServiceSettings {
         "接続・解除はこの画面の中で行います。"
         + "準備中の連携はまだ接続できません。"
 
-    // MARK: - Password vault (preparing, default OFF)
+    // MARK: - Password vault (on-device storage usable;
+    // sync / autofill preparing, default OFF)
 
     static let vaultPreparingNotice =
-        "パスワード保管庫は準備中です。"
+        "端末内の保管はこの画面で使えます。"
         + "既定はすべてOFFで、保存は許可した時だけ、"
         + "保管はこのiPhoneの安全な保管庫のみです。"
-        + "端末間の同期は準備中です。"
+        + "自動入力と端末間の同期は準備中です。"
+    static let vaultAddLabel = "端末内に保管する"
+    static let vaultMaxEntries = 100
+
+    /// Pure validation for a manual vault entry. The secret
+    /// itself is only checked for presence/length and is
+    /// never echoed back in the reason.
+    static func vaultEntryError(
+        site: String, username: String, secret: String,
+        currentCount: Int, emergencyStopped: Bool
+    ) -> String? {
+        if emergencyStopped {
+            return "緊急停止中は保管できません。"
+        }
+        let s = site.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        if s.isEmpty || s.count > 200
+            || s.contains(" ") {
+            return "サイト名を入力してください（空白なし）。"
+        }
+        if username.count > 200 {
+            return "IDが長すぎます。"
+        }
+        if secret.isEmpty || secret.count > 1000 {
+            return "パスワードを入力してください。"
+        }
+        if currentCount >= vaultMaxEntries {
+            return "保管は\(vaultMaxEntries)件までです。"
+        }
+        return nil
+    }
+
+    static func vaultCountLine(_ count: Int) -> String {
+        "端末内に暗号化保管 \(count)件"
+            + "・自動入力／同期は準備中"
+    }
     static let vaultAutoSaveLabel = "自動保存を許可する"
     static let vaultAutoFillLabel = "自動入力を許可する"
     static let vaultSyncLabel = "端末間で同期する（準備中）"
@@ -66,13 +102,13 @@ enum AureaServiceSettings {
         autoSave: Bool, autoFill: Bool
     ) -> String {
         if !autoSave && !autoFill {
-            return "準備中・すべてOFF"
+            return "端末内保管は利用可能・自動系はすべてOFF"
         }
         var parts: [String] = []
         if autoSave { parts.append("自動保存ON") }
         if autoFill { parts.append("自動入力ON") }
-        return "準備中・" + parts.joined(separator: "／")
-            + "（同期は準備中）"
+        return parts.joined(separator: "／")
+            + "（自動入力・同期は準備中）"
     }
 
     // MARK: - LINE remote (preparing)

@@ -79,7 +79,10 @@ enum AureaVaultPolicy {
     }
 }
 
-struct AureaVaultEntryMeta: Equatable { let site: String }  // never the secret
+struct AureaVaultEntryMeta: Equatable {
+    let site: String
+    var username: String = ""
+}  // never the secret
 
 final class AureaKeychainVault {
     private let service = "com.aurea.dive.vault"
@@ -121,7 +124,12 @@ final class AureaKeychainVault {
         return rows.compactMap { row in
             guard let account = row[kSecAttrAccount as String] as? String,
                   let site = account.split(separator: "\u{1}").first else { return nil }
-            return AureaVaultEntryMeta(site: String(site))
+            let parts = account.split(
+                separator: "\u{1}", maxSplits: 1)
+            return AureaVaultEntryMeta(
+                site: String(site),
+                username: parts.count > 1
+                    ? String(parts[1]) : "")
         }
     }
 }
