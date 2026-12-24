@@ -1,7 +1,9 @@
 // AUREA Dive chat-centered home (added 2026-12-20, Apache-2.0 fork
 // modification). Layout: top bar (menu / official Vert logo + AUREA +
 // current work state / voice call + affiliate gift), chat transcript,
-// rounded composer (+ / mic / send) and a five-item bottom nav.
+// rounded composer (+ / mic / send) and, from build 91,
+// the sample four-tab bottom nav (チャット/場所/
+// プロフィール/その他) with readable profile/place sheets.
 // Approval requests rise as a bottom sheet card; the safety gate,
 // billing and emergency stop are unchanged (AureaSafety / engine).
 #if !LAB_PAD
@@ -46,6 +48,9 @@ struct AureaChatHomeView: View {
     @State private var shareNeedsReconsent = false
 
     @State private var showMenu = false
+    // Build 91: readable profile / place sheets.
+    @State private var showProfile = false
+    @State private var showPlace = false
     @State private var showGift = false
     @State private var showPhotoPicker = false
     @State private var showFilePicker = false
@@ -184,6 +189,8 @@ struct AureaChatHomeView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showMenu) { menuSheet }
+        .sheet(isPresented: $showProfile) { profileSheet }
+        .sheet(isPresented: $showPlace) { placeSheet }
         .sheet(isPresented: $showGift) { giftSheet }
         .sheet(isPresented: $showConnectGuide) { connectGuideSheet }
         .sheet(isPresented: $showVoiceMemo) { voiceMemoSheet }
@@ -374,6 +381,7 @@ struct AureaChatHomeView: View {
                         Text(profile.name)
                             .font(.system(.headline, design: .rounded, weight: .heavy))
                             .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                             .fixedSize(horizontal: true, vertical: false)
                             .layoutPriority(1)
                             .accessibilityIdentifier(
@@ -397,6 +405,8 @@ struct AureaChatHomeView: View {
                         Text(workState)
                             .font(.caption).foregroundStyle(Theme.ink2)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     .accessibilityIdentifier("work-state")
                 }
@@ -413,19 +423,6 @@ struct AureaChatHomeView: View {
             }
             .accessibilityIdentifier("voice-call")
             .accessibilityLabel("音声で話す")
-
-            Button {
-                showSearch.toggle()
-                if !showSearch { searchQuery = "" }
-            } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 44, height: 44)
-                    .background(Theme.surface, in: Circle())
-                    .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 0.5))
-            }
-            .accessibilityIdentifier("chat-search-toggle")
-            .accessibilityLabel(AureaChatSearch.label)
 
             Button { showGift = true } label: {
                 Image(systemName: "gift.fill")
@@ -811,13 +808,7 @@ struct AureaChatHomeView: View {
                     Text(AureaCreditsPlan.title)
                         .font(.headline)
                         .foregroundStyle(Theme.ink)
-                    Text("準備中")
-                        .font(.caption.weight(.bold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Aurea.gold.opacity(0.25),
-                                    in: Capsule())
-                        .foregroundStyle(Theme.ink)
+                    AureaReadablePill(text: "準備中")
                 }
                 Text(AureaCreditsPlan.notice)
                     .font(.footnote)
@@ -2294,33 +2285,58 @@ struct AureaChatHomeView: View {
         engine.start(session: session, goal: goal)
     }
 
-    // MARK: - Bottom nav (5)
+    // MARK: - Bottom nav (build 91: sample 4 tabs)
 
     private var bottomNav: some View {
-        HStack(spacing: 0) {
-            navItem("チャット", "message.fill", selected: true) { composerFocused = true }
-            navItem("音声", "waveform", selected: false, action: talk)
-            navItem(active ? "停止" : "準備", active ? "stop.circle.fill" : "play.circle.fill",
-                    selected: false, action: primary)
-            navItem("履歴", "clock.arrow.circlepath", selected: false, action: openDetails)
-            navItem("設定", "gearshape.fill", selected: false, action: openSettings)
-        }
-        .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 4)
-        .background(Theme.surface)
-        .overlay(alignment: .top) { Divider().overlay(Theme.hairline) }
+        AureaReadableTabBar(selected: "チャット",
+                            onChat: { composerFocused = true },
+                            onPlace: { showPlace = true },
+                            onProfile: { showProfile = true },
+                            onOther: { showMenu = true })
     }
 
-    private func navItem(_ title: String, _ icon: String, selected: Bool,
-                         action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 3) {
-                Image(systemName: icon).font(.title3)
-                Text(title).font(.caption2.weight(selected ? .bold : .regular))
-            }
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .foregroundStyle(selected ? Aurea.goldDeep : Theme.ink2)
-        }
-        .accessibilityLabel(title)
+    /// Close the current sheet, then open the next one.
+    private func switchSheet(_ open: @escaping () -> Void) {
+        showProfile = false
+        showPlace = false
+        showMenu = false
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + 0.35) { open() }
+    }
+
+    private var profileSheet: some View {
+        AureaProfileReadableView(
+            openSettings: { switchSheet(openSettings) },
+            openCredits: { switchSheet { showCredits = true } },
+            openConnect: {
+                switchSheet { showConnectGuide = true }
+            },
+            openAccount: { switchSheet { showGift = true } },
+            openSkills: {
+                switchSheet { showAgentNext = true }
+            },
+            openPcLink: {
+                switchSheet { showPhonePcLink = true }
+            },
+            openSharedSpace: {
+                switchSheet { showSharedSpace = true }
+            },
+            onChat: { showProfile = false },
+            onPlace: { switchSheet { showPlace = true } },
+            onOther: { switchSheet { showMenu = true } })
+    }
+
+    private var placeSheet: some View {
+        AureaPlaceReadableView(
+            openPcLink: {
+                switchSheet { showPhonePcLink = true }
+            },
+            openSharedSpace: {
+                switchSheet { showSharedSpace = true }
+            },
+            onChat: { showPlace = false },
+            onProfile: { switchSheet { showProfile = true } },
+            onOther: { switchSheet { showMenu = true } })
     }
 
     // MARK: - Sheets
@@ -2329,10 +2345,26 @@ struct AureaChatHomeView: View {
         NavigationStack {
             List {
                 Section {
+                    Button("プロフィール") {
+                        switchSheet { showProfile = true }
+                    }
+                    Button("場所") {
+                        switchSheet { showPlace = true }
+                    }
+                    Button(AureaCreditsPlan.menuLabel) {
+                        switchSheet { showCredits = true }
+                    }
+                }
+                Section {
                     Button(active ? "停止する" : "準備して待機する") {
                         showMenu = false; primary()
                     }
                     Button("音声で話す") { showMenu = false; talk() }
+                    Button("履歴") { showMenu = false; openDetails() }
+                    Button(AureaChatSearch.label) {
+                        showMenu = false
+                        showSearch = true
+                    }
                 }
                 Section {
                     Button("セットアップ") { showMenu = false; openSetup() }
@@ -2385,13 +2417,14 @@ struct AureaChatHomeView: View {
                 // browser. No preparing label: links work.
                 AureaOfficialSocialSection()
             }
+            .environment(\.defaultMinListRowHeight, 52)
             .safeAreaInset(edge: .bottom) {
                 Text("AUREA Dive build \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?")（準備中）")
                     .font(.caption).foregroundStyle(Theme.ink2)
                     .padding(.vertical, 8)
                     .accessibilityIdentifier("build-number")
             }
-            .navigationTitle("メニュー")
+            .navigationTitle("その他")
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])
