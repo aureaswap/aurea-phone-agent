@@ -14,6 +14,9 @@ struct AureaChatHomeView: View {
     @ObservedObject var engine: AureaAgentEngine
     @ObservedObject private var safety = AureaSafety.shared
     @ObservedObject private var prefs = AureaPhonePreferences.shared
+    // Build 80: agent profile name/image (on-device only).
+    @ObservedObject private var profile =
+        AureaAgentProfileStore.shared
 
     /// Current work state shown under the AUREA wordmark.
     let phaseText: String
@@ -54,6 +57,9 @@ struct AureaChatHomeView: View {
     // link sheets. The last three are 準備中: nothing is sent
     // externally and no real recording or connection happens.
     @State private var quoteText: String?
+    // Build 83: slash-command usage / running hint
+    // shown above the composer.
+    @State private var slashHint = ""
     @State private var reactions: [String: String] = [:]
     @State private var showVoiceMemo = false
     @State private var showSharedSpace = false
@@ -124,6 +130,11 @@ struct AureaChatHomeView: View {
     @State private var showBroadcast = false
     // Build 66: connect-card entrance sheet.
     @State private var showConnectGuide = false
+    // Build 81: AIを動かす・販売デスク sheet (in-app).
+    @State private var showSellDesk = false
+    // Build 85: timeline / concierge / meeting /
+    // dedicated 15 / language sheet (in-app).
+    @State private var showAgentNext = false
     // Build 64 partner-card form: local state only. The
     // password never enters chat/history and is cleared
     // when the card changes or emergency stop engages.
@@ -164,6 +175,8 @@ struct AureaChatHomeView: View {
             if !engine.queuedGoals.isEmpty { queueBar }
             if !engine.offlineQueued.isEmpty { offlineBar }
             if quoteText != nil { quoteBar }
+            slashSuggestions
+            if !slashHint.isEmpty { slashHintBar }
             composer
             bottomNav
         }
@@ -189,6 +202,12 @@ struct AureaChatHomeView: View {
         }
         .sheet(isPresented: $showCredits) {
             creditsSheet
+        }
+        .sheet(isPresented: $showSellDesk) {
+            AureaSellDeskView { showSellDesk = false }
+        }
+        .sheet(isPresented: $showAgentNext) {
+            AureaAgentNextView { showAgentNext = false }
         }
         .sheet(item: $allInOneSection) { section in
             AureaAllInOneView(engine: engine,
@@ -320,8 +339,16 @@ struct AureaChatHomeView: View {
             Spacer(minLength: 0)
 
             HStack(spacing: 8) {
-                Image(AureaBrandMark.faceImageName)
-                    .resizable().scaledToFill()
+                Group {
+                    if let data = profile.imageData,
+                       let ui = UIImage(data: data) {
+                        Image(uiImage: ui)
+                            .resizable().scaledToFill()
+                    } else {
+                        Image(AureaBrandMark.faceImageName)
+                            .resizable().scaledToFill()
+                    }
+                }
                     .frame(width: 40, height: 40)
                     .clipShape(Circle())
                     .overlay(Circle().strokeBorder(
@@ -344,10 +371,13 @@ struct AureaChatHomeView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text("AUREA")
+                        Text(profile.name)
                             .font(.system(.headline, design: .rounded, weight: .heavy))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
+                            .layoutPriority(1)
+                            .accessibilityIdentifier(
+                                "agent-name-heading")
                             .foregroundStyle(LinearGradient(
                                 colors: [Aurea.gold, Aurea.violetSoft],
                                 startPoint: .leading, endPoint: .trailing))
@@ -1032,7 +1062,7 @@ struct AureaChatHomeView: View {
                     if engine.typing {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
-                            Text(AureaChatUx.typingLabel)
+                            Text(AureaAgentProfile.typingLabel(name: profile.name))
                                 .font(.footnote).foregroundStyle(Theme.ink2)
                         }
                         .padding(.leading, 4)
@@ -1795,6 +1825,14 @@ struct AureaChatHomeView: View {
                        systemImage: "questionmark.circle") {
                     allInOneSection = .help
                 }
+                Button(AureaRunAi.menuLabel,
+                       systemImage: "play.circle") {
+                    showSellDesk = true
+                }
+                Button(AureaAgentNext.menuLabel,
+                       systemImage: "clock") {
+                    showAgentNext = true
+                }
             } label: {
                 Image(systemName: "plus")
                     .font(.body.weight(.bold))
@@ -1841,6 +1879,98 @@ struct AureaChatHomeView: View {
         .shadow(color: Aurea.violet.opacity(0.16),
                 radius: 10, y: 3)
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 6)
+    }
+
+    /// Build 83: typing "/" in the composer lists the
+    /// seven slash commands with descriptions. Tapping
+    /// one fills the composer; sending runs it.
+    /// /browser is labelled 準備中 here too.
+    @ViewBuilder
+    private var slashSuggestions: some View {
+        let items = AureaSlashCommands.suggestions(for: draft)
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(items, id: \.rawValue) { command in
+                    Button {
+                        draft = command.composerText
+                        slashHint = ""
+                        composerFocused = true
+                    } label: {
+                        HStack(alignment: .top, spacing: 10) {
+                            VStack(alignment: .leading,
+                                   spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text(command.name)
+                                        .font(.subheadline
+                                            .weight(.bold))
+                                        .foregroundStyle(
+                                            Theme.ink)
+                                    Text(command.title)
+                                        .font(.subheadline)
+                                        .foregroundStyle(
+                                            Theme.ink)
+                                    if let label =
+                                        command.preparingLabel {
+                                        Text(label)
+                                            .font(.caption2
+                                                .weight(.bold))
+                                            .padding(
+                                                .horizontal, 6)
+                                            .padding(
+                                                .vertical, 2)
+                                            .background(
+                                                Theme.key,
+                                                in: Capsule())
+                                            .foregroundStyle(
+                                                Theme.ink2)
+                                    }
+                                }
+                                Text(command.detail)
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.ink2)
+                                    .multilineTextAlignment(
+                                        .leading)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: .infinity,
+                               minHeight: CGFloat(
+                                   AureaA11y.minTapTarget),
+                               alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier(
+                        "slash-suggestion-\(command.rawValue)")
+                    .accessibilityLabel(
+                        "\(command.name) \(command.title)。\(command.detail)")
+                    if command != items.last {
+                        Divider().overlay(Theme.hairline)
+                            .padding(.leading, 12)
+                    }
+                }
+            }
+            .background(Theme.surface,
+                        in: RoundedRectangle(
+                            cornerRadius: 16,
+                            style: .continuous))
+            .overlay(RoundedRectangle(
+                        cornerRadius: 16,
+                        style: .continuous)
+                .strokeBorder(Theme.hairline,
+                              lineWidth: 0.5))
+            .padding(.horizontal, 12).padding(.top, 8)
+        }
+    }
+
+    private var slashHintBar: some View {
+        Text(slashHint)
+            .font(.caption)
+            .foregroundStyle(Theme.ink2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16).padding(.top, 6)
+            .accessibilityIdentifier("slash-hint")
     }
 
     private func handlePickedFile(
@@ -2055,6 +2185,89 @@ struct AureaChatHomeView: View {
     }
 
     private func sendGoal(_ goal: String) {
+        // Build 83 slash commands. Unknown slash words
+        // fall through to normal chat below.
+        if let parsed = AureaSlashCommands.parse(goal) {
+            slashHint = ""
+            switch parsed.command {
+            case .swarm, .teamwork, .boost:
+                // Sent through the existing chat path as
+                // an instruction; history keeps what the
+                // user typed.
+                guard let instruction =
+                    AureaSlashCommands.instruction(
+                        for: parsed) else {
+                    draft = parsed.command.composerText
+                    slashHint = parsed.command.usageHint
+                    composerFocused = true
+                    return
+                }
+                let quote = quoteText
+                quoteText = nil
+                prefs.appendHistory(
+                    fromUser: true,
+                    text: AureaChatUx.quoteHistoryText(
+                        quote: quote, newText: goal))
+                conversationTurns = 0
+                composerFocused = false
+                engine.start(session: session,
+                             goal: instruction)
+                return
+            case .fork:
+                guard !engine.running else {
+                    draft = parsed.command.composerText
+                    slashHint =
+                        AureaSlashCommands.runningNotice
+                    return
+                }
+                quoteText = nil
+                // Snapshot first, so /rewind returns to
+                // exactly the pre-fork conversation.
+                let count = prefs.forkHistory()
+                prefs.appendHistory(fromUser: true,
+                                    text: goal)
+                prefs.appendHistory(
+                    fromUser: false,
+                    text: AureaChatBranch.forkNotice(
+                        branchCount: count))
+                composerFocused = false
+                return
+            case .rewind:
+                guard !engine.running else {
+                    draft = parsed.command.composerText
+                    slashHint =
+                        AureaSlashCommands.runningNotice
+                    return
+                }
+                quoteText = nil
+                let result = prefs.rewindHistory()
+                prefs.appendHistory(
+                    fromUser: false,
+                    text: AureaChatBranch.rewindNotice(
+                        result))
+                composerFocused = false
+                return
+            case .browser:
+                // Preparing: labelled, nothing executed
+                // or sent.
+                quoteText = nil
+                prefs.appendHistory(fromUser: true,
+                                    text: goal)
+                prefs.appendHistory(
+                    fromUser: false,
+                    text: AureaSlashCommands
+                        .browserPreparingNotice)
+                composerFocused = false
+                return
+            case .voice:
+                // Existing voice input, same as the mic
+                // button.
+                quoteText = nil
+                composerFocused = false
+                talk()
+                return
+            }
+        }
         // Quote reply (build 30): the quote is context in the
         // history only. Intent is judged on the new text alone
         // (AureaChatUx.intent), so quoting an old operation
@@ -2158,6 +2371,14 @@ struct AureaChatHomeView: View {
                         showMenu = false
                         allInOneSection = .help
                     }
+                    Button(AureaRunAi.menuLabel) {
+                        showMenu = false
+                        showSellDesk = true
+                    }
+                    Button(AureaAgentNext.menuLabel) {
+                        showMenu = false
+                        showAgentNext = true
+                    }
                 }
                 // Build 78: verified official SNS accounts
                 // only; tapping opens the external app /
@@ -2183,72 +2404,14 @@ struct AureaChatHomeView: View {
         AureaAccountView { showGift = false }
     }
 
-    /// Build 66 connect-card entrance: explains how to
-    /// ask, example buttons only fill the draft (nothing
-    /// is sent until the user sends it). Real connection
-    /// state comes from the server card; preparing cards
-    /// stay disabled there. Passwords never go via chat.
+    /// Build 82 connect screen: 連携 catalog with
+    /// 探す/接続済み tabs, category groups, search and
+    /// per-item Connect / ✓ Connected / 準備中 state.
+    /// Connected is an on-device record only (consent
+    /// -> official page -> user taps 連携が完了した);
+    /// see AureaConnectView / AureaConnectCatalog.
     private var connectGuideSheet: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 10) {
-                    Image(systemName: "link")
-                        .font(.title2).foregroundStyle(Aurea.gold)
-                    Text("連携カード").font(.headline)
-                        .foregroundStyle(Theme.ink)
-                }
-                Text("連携したいサービスをチャットで言うと、"
-                    + "連携カードが出ます。")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.ink2)
-                Text(AureaConnectEntrance.stateNotice)
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.ink2)
-                Button(AureaConnectEntrance.entranceLabel) {
-                    if let url = URL(
-                        string: AureaConnectEntrance
-                            .entranceURL) {
-                        openURL(url)
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .buttonStyle(InstrumentKey(fill: Theme.hero))
-                .font(.subheadline.bold())
-                .accessibilityIdentifier("connect-entrance")
-                Text("例をタップすると入力欄に入ります。"
-                    + "送信はあなたが押したときだけです。")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.ink2)
-                ForEach(["Gmailを連携して",
-                         "Googleカレンダーを連携して",
-                         "連携できるサービスを教えて"],
-                        id: \.self) { example in
-                    Button(example) {
-                        draft = example
-                        showConnectGuide = false
-                        composerFocused = true
-                    }
-                    .frame(maxWidth: .infinity,
-                           minHeight: 44)
-                    .buttonStyle(
-                        InstrumentKey(fill: Theme.hero))
-                    .font(.subheadline.bold())
-                }
-                Text("パスワードはチャットに入力しないで"
-                    + "ください。必要な場合はカード内の"
-                    + "安全な入力欄だけを使います。")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.ink2)
-                Button("閉じる") { showConnectGuide = false }
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .foregroundStyle(Theme.ink2)
-            }
-            .padding(20)
-        }
-        .background(Theme.paper)
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .accessibilityIdentifier("connect-guide-sheet")
+        AureaConnectView { showConnectGuide = false }
     }
 
     // MARK: - Build 30 preparing sheets (no external send)
