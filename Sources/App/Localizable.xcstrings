@@ -141,7 +141,7 @@
         }
       }
     },
-    "A longer Auto-Lock keeps the screen from locking while AUREA Dive waits, so sharing does not stop": {
+    "A longer Auto-Lock keeps the screen from locking while AUREA AI waits, so sharing does not stop": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -221,12 +221,12 @@
         }
       }
     },
-    "An ESP32 board (Cardputer, Stack-chan, …) running the AUREA Dive firmware is AUREA's hands: it moves the pointer and types. Turn it on and choose it in %@. It gets a ✓ once it has connected.": {
+    "An ESP32 board (Cardputer, Stack-chan, …) running the AUREA AI firmware is AUREA's hands: it moves the pointer and types. Turn it on and choose it in %@. It gets a ✓ once it has connected.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA Dive のファームを入れた ESP32 ボード（Cardputer・スタックチャンなど）が AUREA の手になり、ポインタを動かして文字を打ちます。電源を入れて、%@ で選んでください。一度つながると ✓ が付きます。"
+            "value": "AUREA AI のファームを入れた ESP32 ボード（Cardputer・スタックチャンなど）が AUREA の手になり、ポインタを動かして文字を打ちます。電源を入れて、%@ で選んでください。一度つながると ✓ が付きます。"
           }
         }
       }
@@ -1076,7 +1076,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止中"
+            "value": "待機中"
           }
         }
       }
@@ -2251,7 +2251,7 @@
         }
       }
     },
-    "Press “Prepare and wait”: AUREA Dive connects the board, shares the screen and lines up the pointer, then waits for AUREA.": {
+    "Press “Prepare and wait”: AUREA AI connects the board, shares the screen and lines up the pointer, then waits for AUREA.": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -2811,7 +2811,7 @@
         }
       }
     },
-    "Talks to AUREA right on the screen you are looking at. If screen sharing is off, AUREA Dive prepares first.": {
+    "Talks to AUREA right on the screen you are looking at. If screen sharing is off, AUREA AI prepares first.": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -2921,12 +2921,12 @@
         }
       }
     },
-    "The board does not offer the AUREA Dive service": {
+    "The board does not offer the AUREA AI service": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ボードに AUREA Dive 用のサービスがありません"
+            "value": "ボードに AUREA AI 用のサービスがありません"
           }
         }
       }
@@ -3001,12 +3001,12 @@
         }
       }
     },
-    "Paste the link details (JSON) here to import them.": {
+    "The easiest way is to make the link details with Scripts/muse-pair.sh on a Mac and put them on this iPhone with Scripts/device.sh muse-stage. Pasting the JSON here works too.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "連携情報（JSON）をここに貼り付けると取り込めます。"
+            "value": "Mac の Scripts/muse-pair.sh で作った連携情報を、Scripts/device.sh muse-stage でこの iPhone に入れるのがいちばん簡単です。ここに JSON を貼り付けても取り込めます。"
           }
         }
       }
@@ -3041,7 +3041,7 @@
         }
       }
     },
-    "The keyboard link has no authentication. While AUREA Dive waits, other apps on this iPhone can read the text about to be typed.": {
+    "The keyboard link has no authentication. While AUREA AI waits, other apps on this iPhone can read the text about to be typed.": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -3281,7 +3281,7 @@
         }
       }
     },
-    "The waiting time is over, so AUREA Dive stopped waiting.": {
+    "The waiting time is over, so AUREA AI stopped waiting.": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -3401,7 +3401,7 @@
         }
       }
     },
-    "Touch the face to talk to AUREA. If AUREA Dive is not prepared yet, it prepares first.": {
+    "Touch the face to talk to AUREA. If AUREA AI is not prepared yet, it prepares first.": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -3681,7 +3681,7 @@
         }
       }
     },
-    "While AUREA Dive is prepared and the board is connected, AUREA can tap, swipe, type and open apps. Pressing “Stop” or turning the board off stops it.": {
+    "While AUREA AI is prepared and the board is connected, AUREA can tap, swipe, type and open apps. Pressing “Stop” or turning the board off stops it.": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -3691,7 +3691,7 @@
         }
       }
     },
-    "While AUREA Dive waits, AUREA can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in %@. With “Take instructions from AUREA” off, AUREA Dive does not connect to AUREA by itself while waiting; once a conversation connects, AUREA can operate.": {
+    "While AUREA AI waits, AUREA can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in %@. With “Take instructions from AUREA” off, AUREA AI does not connect to AUREA by itself while waiting; once a conversation connects, AUREA can operate.": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -3701,7 +3701,7 @@
         }
       }
     },
-    "While AUREA Dive waits, AUREA can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in %@. With “Take instructions from AUREA” off, AUREA Dive does not connect to AUREA by itself while waiting; once a conversation or the avatar connects, AUREA can operate.": {
+    "While AUREA AI waits, AUREA can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in %@. With “Take instructions from AUREA” off, AUREA AI does not connect to AUREA by itself while waiting; once a conversation or the avatar connects, AUREA can operate.": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -3711,7 +3711,7 @@
         }
       }
     },
-    "While connected, AUREA Dive asks for instructions only while waiting. It answers with one word (checked / not checked / not run) and never sends what is on the screen.": {
+    "While connected, AUREA AI asks for instructions only while waiting. It answers with one word (checked / not checked / not run) and never sends what is on the screen.": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -3741,12 +3741,12 @@
         }
       }
     },
-    "With AUREA Dive's shortcut on AssistiveTouch's %@, one press starts talking from any app. It gets a ✓ once AUREA Dive has set it or it has been used.": {
+    "With AUREA AI's shortcut on AssistiveTouch's %@, one press starts talking from any app. It gets a ✓ once AUREA AI has set it or it has been used.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA Dive のショートカットを AssistiveTouch の %@ に割り当てると、どのアプリからでも押すだけで話せます。AUREA Dive が設定するか、一度使うと ✓ が付きます。"
+            "value": "AUREA AI のショートカットを AssistiveTouch の %@ に割り当てると、どのアプリからでも押すだけで話せます。AUREA AI が設定するか、一度使うと ✓ が付きます。"
           }
         }
       }

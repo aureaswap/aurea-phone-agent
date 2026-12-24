@@ -554,17 +554,28 @@ expect(AureaSharedInbox.menuLabel.contains("準備中"))
 // stopped), the clear bar is full width and always
 // visible while stopped, and clearing never auto-resumes
 // (hint pinned; clear only flips the flag).
-let freshSafety = AureaSafety(
-    defaults: UserDefaults(
-        suiteName: "aurea.test.fresh68")!)
+let freshDefaults = UserDefaults(
+    suiteName: "aurea.test.fresh68")!
+freshDefaults.removeObject(
+    forKey: "aurea.emergencyStopped")
+let freshSafety = AureaSafety(defaults: freshDefaults)
+// Build 98: fresh install / first launch is 待機中
+// (emergency stop OFF by default).
 expect(!freshSafety.emergencyStopped)
 freshSafety.emergencyStop()
 expect(freshSafety.emergencyStopped)
+// A stop the user engaged survives relaunch and is
+// never cleared automatically.
+expect(AureaSafety(defaults: freshDefaults)
+    .emergencyStopped)
 expect(freshSafety.check(
     actionKind: "tap", targetLabel: "送信",
     screenLabels: []) == .emergencyStopped)
 freshSafety.clearEmergencyStop()
 expect(!freshSafety.emergencyStopped)
+// After the user clears it, relaunch is 待機中 again.
+expect(!AureaSafety(defaults: freshDefaults)
+    .emergencyStopped)
 expect(AureaEmergencyClearLayout.alwaysVisibleWhileStopped)
 expect(AureaEmergencyClearLayout.isLargeEnough(
     height: AureaEmergencyClearLayout.minHeight,

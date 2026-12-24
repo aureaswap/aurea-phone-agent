@@ -1,8 +1,11 @@
 // AUREA Phone Agent safety layer (added 2026-12-18, Apache-2.0 fork modification).
 // Approval gate with per-category ON/OFF, uncensored-mode toggle (local only),
 // emergency stop, password-screen refusal, screenshot hash-and-discard.
-// Defaults: approval ON for all categories, uncensored OFF. Toggles change only
-// by explicit user action in settings; nothing remote can flip them.
+// Defaults: approval ON for all categories, uncensored OFF,
+// emergency stop OFF (待機中) on a fresh install. Toggles
+// change only by explicit user action; nothing remote can
+// flip them. A stop the user engaged stays engaged across
+// relaunch until the user clears it (build 98).
 import Combine
 import CryptoKit
 import Foundation
@@ -30,16 +33,24 @@ enum AureaGateDecision: Equatable {
 final class AureaSafety: ObservableObject {
     static let shared = AureaSafety()
 
-    @Published private(set) var emergencyStopped = false
+    @Published private(set) var emergencyStopped: Bool
     @Published private(set) var uncensoredOn: Bool
     @Published private(set) var approvalOn: [AureaApprovalCategory: Bool]
 
     private let defaults: UserDefaults
     private static let uncensoredKey = "aurea.uncensoredOn"
+    private static let emergencyStopKey =
+        "aurea.emergencyStopped"
     private static func approvalKey(_ c: AureaApprovalCategory) -> String { "aurea.approvalOn.\(c.rawValue)" }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        // Fresh install / first launch: 待機中 (stop OFF).
+        // Only an explicitly stored true (the user pressed
+        // 緊急停止) starts stopped; it is never cleared
+        // automatically.
+        emergencyStopped = defaults.object(
+            forKey: Self.emergencyStopKey) as? Bool == true
         // Stored true only if the user explicitly turned it on; missing/corrupt = OFF.
         uncensoredOn = defaults.object(forKey: Self.uncensoredKey) as? Bool == true
         var map: [AureaApprovalCategory: Bool] = [:]
@@ -74,8 +85,14 @@ final class AureaSafety: ObservableObject {
 
     // MARK: Emergency stop (always available, regardless of toggles)
 
-    func emergencyStop() { emergencyStopped = true }
-    func clearEmergencyStop() { emergencyStopped = false }
+    func emergencyStop() {
+        emergencyStopped = true
+        defaults.set(true, forKey: Self.emergencyStopKey)
+    }
+    func clearEmergencyStop() {
+        emergencyStopped = false
+        defaults.set(false, forKey: Self.emergencyStopKey)
+    }
 
     // MARK: Gate
 

@@ -316,3 +316,19 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   share). Preparing state kept for the app as a
   whole, no announcement, no public distribution,
   no uninstall (overwrite only).
+
+## Build 98 (2026-12-24, preparing)
+- Emergency stop is OFF by default (user order
+  2026-12-24 14:42 JST): a fresh install / first
+  launch starts in 待機中. The idle phase label in
+  Japanese was 停止中, which read as stopped by
+  default; it now says 待機中.
+- A stop the user engaged is persisted on device and
+  survives relaunch; it is never cleared
+  automatically. The existing full-width
+  緊急停止を解除する bar stays the clear path, and
+  clearing never auto-resumes work. After testing,
+  clear it back to 待機中.
+- Version 98 (app, keyboard, widget, broadcast,
+  share). Preparing state kept, no announcement, no
+  public distribution, no uninstall (overwrite only).
