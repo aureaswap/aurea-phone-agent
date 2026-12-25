@@ -465,3 +465,31 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
 - Build 106 retrigger 2: run 131 also cancelled in
   the runner queue (no steps, 0 artifacts);
   retriggering the same build 106 tree again.
+
+## Build 107 (2026-12-25, preparing)
+- Connector catalog expansion embedded in-app:
+  core 102 + 1,082 expansion entries
+  (AureaConnectCatalogExtra.swift, generated from
+  the web connectors-catalog.json) = 1,184 total
+  (25 available / 27 key-connectable / 1,132
+  preparing), matching the web counts offline.
+  Every expansion entry is preparing and can never
+  be recorded as connected until its official
+  route, screening/contract and device verification
+  complete. Counts line updated to preparing 1,132.
+- Phone desk in-app screens (preparing): login /
+  country picker (9 countries, Korea preparing) /
+  verify-intro / my-page, opened from the profile
+  phone row and the menu. Official AUREA logo (Vert)
+  and AUREA Dive / DIVE branding in the header, at
+  the center of the login screen, on the profile
+  screen and as a DIVE badge in the chat top bar.
+  USD prices only; unknown numbers render as a dash.
+  No dial, charge, line contract or document
+  retention; real call E2E is still pending.
+- Version 107 (app, keyboard, widget, broadcast,
+  share). Preparing state kept, no announcement, no
+  public distribution, no uninstall (overwrite
+  only). Real-device verification is still pending;
+  installed stays build 65-66 until the overwrite
+  install is done.

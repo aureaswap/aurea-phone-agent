@@ -7,11 +7,11 @@ expectEqual(AureaServiceSettings.title,
 expect(AureaServiceSettings.lead
     .contains("このスマホAIの中で"))
 expectEqual(AureaServiceSettings.connectorsLine,
-            "利用可能25件・キーで接続27件・準備中50件")
-expectEqual(AureaConnectCatalog.items.count, 102)
+            "利用可能25件・キーで接続27件・準備中1,132件")
+expectEqual(AureaConnectCatalog.items.count, 1184)
 expectEqual(AureaConnectCatalog.availableCount, 25)
 expectEqual(AureaConnectCatalog.keyCount, 27)
-expectEqual(AureaConnectCatalog.preparingCount, 50)
+expectEqual(AureaConnectCatalog.preparingCount, 1132)
 
 // Vault: preparing, default OFF, sync never on.
 let vaultDefault = AureaServiceSettings

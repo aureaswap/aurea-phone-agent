@@ -1245,14 +1245,14 @@ expectEqual(AureaAgentPay.limitLine(limitUSD: nil),
 expectEqual(AureaConnectCatalog.title, "コネクタ")
 expectEqual(AureaConnectCatalog.browseTab, "探す")
 expectEqual(AureaConnectCatalog.installedTab, "接続済み")
-expectEqual(AureaConnectCatalog.items.count, 102)
+expectEqual(AureaConnectCatalog.items.count, 1184)
 expectEqual(AureaConnectCatalog.availableCount, 25)
 expectEqual(AureaConnectCatalog.keyCount, 27)
-expectEqual(AureaConnectCatalog.preparingCount, 50)
+expectEqual(AureaConnectCatalog.preparingCount, 1132)
 expectEqual(AureaConnectCatalog.countsLine,
-            "利用可能25件・キーで接続27件・準備中50件")
-expectEqual(Set(AureaConnectCatalog.items.map(\.id)).count, 102)
-expectEqual(AureaConnectCatalog.categories.count, 10)
+            "利用可能25件・キーで接続27件・準備中1,132件")
+expectEqual(Set(AureaConnectCatalog.items.map(\.id)).count, 1184)
+expectEqual(AureaConnectCatalog.categories.count, 74)
 expect(AureaConnectCatalog.categories
     .contains("ウォレット・取引所"))
 expectEqual(AureaConnectCatalog.item(id: "vault")?
@@ -1318,7 +1318,7 @@ expectEqual(AureaConnectCatalog.updatedConnected(
     [], item: connectPartner, mark: true), [])
 expectEqual(AureaConnectCatalog.grouped(
     query: "", connectedOnly: false,
-    connected: []).flatMap(\.items).count, 102)
+    connected: []).flatMap(\.items).count, 1184)
 expectEqual(AureaConnectCatalog.grouped(
     query: "", connectedOnly: true,
     connected: ["x", "gmail", "partner"])

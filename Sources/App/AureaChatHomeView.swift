@@ -61,6 +61,8 @@ struct AureaChatHomeView: View {
     // Build 91: readable profile / place sheets.
     @State private var showProfile = false
     @State private var showPlace = false
+    // Build 107: phone desk (preparing) sheet.
+    @State private var showPhoneDesk = false
     @State private var showGift = false
     @State private var accountNotice = ""
     @State private var showPhotoPicker = false
@@ -220,6 +222,31 @@ struct AureaChatHomeView: View {
         .sheet(isPresented: $showMenu) { menuSheet }
         .sheet(isPresented: $showProfile) { profileSheet }
         .sheet(isPresented: $showPlace) { placeSheet }
+        .sheet(isPresented: $showPhoneDesk) {
+            AureaPhoneDeskView(
+                close: { showPhoneDesk = false },
+                openAccount: {
+                    showPhoneDesk = false
+                    DispatchQueue.main.asyncAfter(
+                        deadline: .now() + 0.35) {
+                        showGift = true
+                    }
+                },
+                openConnect: {
+                    showPhoneDesk = false
+                    DispatchQueue.main.asyncAfter(
+                        deadline: .now() + 0.35) {
+                        showConnectGuide = true
+                    }
+                },
+                openProfile: {
+                    showPhoneDesk = false
+                    DispatchQueue.main.asyncAfter(
+                        deadline: .now() + 0.35) {
+                        showProfile = true
+                    }
+                })
+        }
         .sheet(isPresented: $showGift) { giftSheet }
         .sheet(isPresented: $showConnectGuide) { connectGuideSheet }
         .sheet(isPresented: $showVoiceMemo) { voiceMemoSheet }
@@ -470,6 +497,17 @@ struct AureaChatHomeView: View {
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(Aurea.warn.opacity(0.18), in: Capsule())
                             .foregroundStyle(Aurea.warn)
+                        // Build 107: AUREA Dive branding
+                        // beside the official Vert logo.
+                        Text(AureaPhoneDesk.brandBadge)
+                            .font(.caption2.weight(.heavy))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .layoutPriority(2)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Aurea.gold, in: Capsule())
+                            .foregroundStyle(Color.black)
+                            .accessibilityIdentifier("dive-badge")
                     }
                     HStack(spacing: 5) {
                         Circle()
@@ -2737,6 +2775,9 @@ struct AureaChatHomeView: View {
             openSharedSpace: {
                 switchSheet { showSharedSpace = true }
             },
+            openPhoneDesk: {
+                switchSheet { showPhoneDesk = true }
+            },
             onChat: { showProfile = false },
             onPlace: { switchSheet { showPlace = true } },
             onOther: { switchSheet { showMenu = true } })
@@ -2772,6 +2813,9 @@ struct AureaChatHomeView: View {
                     }
                     Button(AureaCreditsPlan.menuLabel) {
                         switchSheet { showCredits = true }
+                    }
+                    Button(AureaPhoneDesk.menuLabel) {
+                        switchSheet { showPhoneDesk = true }
                     }
                 }
                 Section {

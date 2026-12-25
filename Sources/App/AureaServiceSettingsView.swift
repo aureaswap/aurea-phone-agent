@@ -28,6 +28,13 @@ struct AureaServiceSettingsView: View {
     @State private var vaultNotice = ""
     @State private var revealedSite: String?
     @State private var revealedSecret = ""
+    @AppStorage(AureaPlatformTeam.selectedKey)
+    private var platformSelected = "openai"
+    @AppStorage(AureaPlatformTeam.approvalOffKey)
+    private var platformApprovalOff = ""
+    @State private var platformKeyInput = ""
+    @State private var platformNotice = ""
+    @State private var platformHasKey: [String: Bool] = [:]
 
     var body: some View {
         ScrollView {
@@ -41,6 +48,7 @@ struct AureaServiceSettingsView: View {
                         .foregroundStyle(Theme.ink2)
                 }
                 connectorsCard
+                platformTeamCard
                 vaultCard
                 lineCard
                 Button("閉じる") { close() }
@@ -122,6 +130,189 @@ struct AureaServiceSettingsView: View {
             .accessibilityIdentifier(
                 "service-settings-connectors")
         }
+    }
+
+    /// プラットフォームチーム（準備中）: platform
+    /// choice, own-key state (Keychain only, never
+    /// shown/sent), team state, approval gate and
+    /// emergency stop. Execution is preparing.
+    private var platformTeamCard: some View {
+        card(icon: "person.3",
+             title: AureaPlatformTeam.title,
+             pill: AureaPlatformTeam.pill) {
+            Text(AureaPlatformTeam.note)
+                .font(.footnote)
+                .foregroundStyle(Theme.ink2)
+            Text(AureaPlatformTeam.keyNote)
+                .font(.footnote)
+                .foregroundStyle(Theme.ink2)
+            Text(AureaPlatformTeam.prohibitedNote)
+                .font(.footnote)
+                .foregroundStyle(Theme.ink2)
+            Text(AureaPlatformTeam.statusLine(
+                    selectedId: platformSelected,
+                    hasKey: platformHasKey[
+                        platformSelected] ?? false,
+                    emergencyStopped:
+                        safety.emergencyStopped))
+                .font(.subheadline.bold())
+                .foregroundStyle(Theme.ink)
+            ForEach(AureaPlatformTeam.platforms) {
+                platform in
+                Button {
+                    platformSelected = platform.id
+                } label: {
+                    HStack(spacing: 8) {
+                        Text((platformSelected
+                                == platform.id
+                            ? "選択中: " : "")
+                            + platform.label)
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.ink)
+                        Spacer(minLength: 8)
+                        Text(AureaPlatformTeam
+                            .keyStateLine(
+                                hasKey: platformHasKey[
+                                    platform.id]
+                                    ?? false))
+                            .font(.caption)
+                            .foregroundStyle(Theme.ink2)
+                    }
+                    .frame(minHeight: 44)
+                }
+                .accessibilityIdentifier(
+                    "platform-team-" + platform.id)
+            }
+            SecureField(
+                "本人のキー（端末内保管庫のみ・表示しません）",
+                text: $platformKeyInput)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .frame(minHeight: 44)
+            Button("選択中のプラットフォームのキーを"
+                + "端末内に保管") {
+                storePlatformKey()
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .font(.subheadline.bold())
+            .foregroundStyle(.black)
+            .background(
+                Aurea.gold,
+                in: RoundedRectangle(cornerRadius: 10))
+            .disabled(safety.emergencyStopped)
+            .accessibilityIdentifier(
+                "platform-team-store-key")
+            Button("選択中のプラットフォームの"
+                + "キーを削除", role: .destructive) {
+                let platform = AureaPlatformTeam
+                    .platform(platformSelected)
+                _ = AureaKeychainVault().delete(
+                    site: AureaPlatformTeam
+                        .vaultSite(platform.id),
+                    username: platform.label)
+                refreshPlatformKeys()
+                platformNotice =
+                    "この端末からキーを削除しました。"
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            Text("承認ゲート（既定は全てON）")
+                .font(.subheadline.bold())
+                .foregroundStyle(Theme.ink)
+            ForEach(
+                AureaPlatformTeam.Approval.allCases,
+                id: \.rawValue
+            ) { approval in
+                Toggle(isOn: Binding(
+                    get: {
+                        AureaPlatformTeam.approvalOn(
+                            AureaPlatformTeam
+                                .approvalOff(
+                                    platformApprovalOff),
+                            approval)
+                    },
+                    set: { on in
+                        var off = AureaPlatformTeam
+                            .approvalOff(
+                                platformApprovalOff)
+                        if on {
+                            off.remove(approval.rawValue)
+                        } else {
+                            off.insert(approval.rawValue)
+                        }
+                        platformApprovalOff =
+                            AureaPlatformTeam
+                                .encodeApprovalOff(off)
+                    }
+                )) {
+                    Text(approval.label + "に承認する")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink)
+                }
+                .tint(Theme.signal)
+            }
+            Button("チームを実行する（準備中）") {
+                platformNotice = AureaPlatformTeam
+                    .runBlockedText(
+                        emergencyStopped:
+                            safety.emergencyStopped)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .disabled(true)
+            Button(safety.emergencyStopped
+                ? "緊急停止中です"
+                : "緊急停止", role: .destructive) {
+                safety.emergencyStop()
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .disabled(safety.emergencyStopped)
+            if !platformNotice.isEmpty {
+                Text(platformNotice)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+            }
+        }
+        .onAppear { refreshPlatformKeys() }
+    }
+
+    /// Metadata only: which platforms have a key.
+    /// Secret values are never read for listing.
+    private func refreshPlatformKeys() {
+        let sites = Set(
+            AureaKeychainVault().listSites()
+                .map(\.site))
+        var map: [String: Bool] = [:]
+        for platform in AureaPlatformTeam.platforms {
+            map[platform.id] = sites.contains(
+                AureaPlatformTeam.vaultSite(platform.id))
+        }
+        platformHasKey = map
+    }
+
+    /// The key goes straight to the Keychain and
+    /// the field is cleared either way; nothing is
+    /// sent to a server.
+    private func storePlatformKey() {
+        let key = platformKeyInput
+        platformKeyInput = ""
+        if let error = AureaPlatformTeam.keyError(
+            key: key,
+            emergencyStopped: safety.emergencyStopped) {
+            platformNotice = error
+            return
+        }
+        let platform = AureaPlatformTeam
+            .platform(platformSelected)
+        let ok = AureaKeychainVault().put(
+            site: AureaPlatformTeam
+                .vaultSite(platform.id),
+            username: platform.label,
+            secret: key)
+        refreshPlatformKeys()
+        platformNotice = ok
+            ? "この端末の保管庫にだけ保管しました。"
+                + "サーバーへは送っていません。"
+            : "保管できませんでした。"
+                + "もう一度お試しください。"
     }
 
     private var vaultCard: some View {

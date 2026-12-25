@@ -80,8 +80,12 @@ enum AureaConnectCatalog {
         + "安全な入力欄に入れてください。"
         + "入力したキーは保存されません。"
 
+    /// Core 102 + expansion 1,082 (all preparing,
+    /// AureaConnectCatalogExtra) = 1,184, matching the
+    /// web catalog counts (build 107).
     static let items: [AureaConnectItem] =
         itemsPart1 + itemsPart2 + itemsPart3 + itemsPart4
+        + extraItems
 
     private static let itemsPart1: [AureaConnectItem] = [
         AureaConnectItem(id: "gmail", name: "Gmail", mark: "M",
@@ -411,7 +415,7 @@ enum AureaConnectCatalog {
         items.filter { $0.state == .preparing }.count
     }
     static let countsLine =
-        "利用可能25件・キーで接続27件・準備中50件"
+        "利用可能25件・キーで接続27件・準備中1,132件"
 
     /// Categories in first-appearance order.
     static var categories: [String] {

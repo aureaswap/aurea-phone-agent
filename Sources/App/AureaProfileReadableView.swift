@@ -192,6 +192,8 @@ struct AureaProfileReadableView: View {
     var openSkills: () -> Void
     var openPcLink: () -> Void
     var openSharedSpace: () -> Void
+    // Build 107: phone desk (preparing) in-app screens.
+    var openPhoneDesk: () -> Void = {}
     var onChat: () -> Void
     var onPlace: () -> Void
     var onOther: () -> Void
@@ -201,6 +203,8 @@ struct AureaProfileReadableView: View {
             ScrollView {
                 VStack(alignment: .leading,
                        spacing: AureaReadable.cardGap) {
+                    // Build 107: official logo + AUREA Dive.
+                    AureaDiveBrandHeader(logoSize: 34)
                     header
                     profileCard
                     planCard
@@ -459,10 +463,10 @@ struct AureaProfileReadableView: View {
             divider
             AureaReadableRow(icon: "phone.fill",
                              title: "電話",
-                             sub: "エージェント専用番号",
+                             sub: "電話デスク・エージェント専用番号",
                              pill: "準備中",
                              identifier: "profile-phone",
-                             action: openAccount)
+                             action: openPhoneDesk)
             divider
             AureaReadableRow(icon: "sparkles",
                              title: "スキル",
