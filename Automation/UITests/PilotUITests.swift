@@ -76,7 +76,7 @@ final class PilotUITests: XCTestCase {
         XCTAssertTrue(wait(10) { self.text("phase") == "停止中" }, "did not stop: \(text("phase"))")
     }
 
-    /// "止める" and "準備して待機する" in one breath: what the first wait leaves behind (ending the capture, telling the
+    /// "止める" and "画面共有を始める" in one breath: what the first wait leaves behind (ending the capture, telling the
     /// relay) must be over before the second one starts, or it would take the second one's capture down with it.
     func testWaitAgainRightAfterStopping() {
         app.launch()

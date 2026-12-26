@@ -16,6 +16,15 @@ struct TalkToPilotIntent: AudioRecordingIntent, LiveActivityIntent {
         let talker = session.talker
         IntentTrace.note("talk \(systemContext.currentMode.debugDescription) sharing=\(session.screen.isSharing) prepared=\(session.prepared)")
         defer { talker.protectAudio() }
+        // Emergency stop: never start (or announce a Live
+        // Activity for) a fresh turn. A turn already under
+        // way can still be ended through the intent below.
+        if !talker.turnUnderWay,
+           !AureaQuickTalk.canStart(
+               emergencyStopped:
+                   AureaSafety.shared.emergencyStopped) {
+            throw TalkEmergencyStopped()
+        }
         // Only a click sent by this startup could itself hit the round button.
         if talker.sendingStartupInput { return .result() }
         if talker.turnUnderWay {
@@ -53,6 +62,12 @@ struct TalkToPilotIntent: AudioRecordingIntent, LiveActivityIntent {
         await talker.untilListening(seconds: 20)
         IntentTrace.note("talk in place listening=\(talker.state == .listening) live=\(talker.live) muse=\(session.muse.connected)")
         return .result()
+    }
+}
+
+private struct TalkEmergencyStopped: LocalizedError {
+    var errorDescription: String? {
+        AureaQuickTalk.emergencyBlockedMessage
     }
 }
 

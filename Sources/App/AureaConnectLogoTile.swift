@@ -264,15 +264,25 @@ enum AureaSVGPath {
 }
 
 /// Brand logo tile content: real logo when available,
-/// letter mark otherwise.
+/// otherwise a category symbol (never a letter mark).
 struct AureaConnectTile: View {
     let item: AureaConnectItem
     let size: CGFloat
 
     var body: some View {
+        // Logo tiles sit on a light plate (same as
+        // Android v117) so dark brand marks (X,
+        // Threads, TikTok, note, GitHub, Notion,
+        // OKX) stay readable on the navy screen,
+        // and the whole tile is clipped to its
+        // rounded frame so no logo spills outside.
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.25)
-                .fill(Aurea.navy)
+                .fill(
+                    AureaConnectLogos.logo(for: item.id)
+                        == nil
+                        ? Aurea.navy
+                        : Color(hex: "#F5F6FA"))
                 .overlay(
                     RoundedRectangle(
                         cornerRadius: size * 0.25)
@@ -288,14 +298,72 @@ struct AureaConnectTile: View {
                         height: size * 0.64))
                     .fill(Color(hex: logo.fillHex))
             } else {
-                Text(item.mark)
+                Image(systemName: Self.symbol(
+                    for: item.category))
                     .font(.system(
-                        size: size * 0.42, weight: .bold))
+                        size: size * 0.42,
+                        weight: .semibold))
                     .foregroundStyle(Aurea.gold)
             }
         }
         .frame(width: size, height: size)
+        .clipShape(
+            RoundedRectangle(cornerRadius: size * 0.25))
         .accessibilityHidden(true)
+    }
+    /// Category symbol for services whose real logo
+    /// is not bundled (913 of 1,184 at build 107).
+    static func symbol(for category: String) -> String {
+        let rules: [(String, String)] = [
+            ("Google", "magnifyingglass"),
+            ("SNS", "play.rectangle"),
+            ("動画", "play.rectangle"),
+            ("音楽", "music.note"),
+            ("ゲーム", "gamecontroller"),
+            ("お金", "yensign.circle"),
+            ("金融", "yensign.circle"),
+            ("決済", "creditcard"),
+            ("会計", "creditcard"),
+            ("ウォレット", "wallet.pass"),
+            ("暗号資産", "wallet.pass"),
+            ("買い物", "bag"),
+            ("EC", "bag"),
+            ("マーケット", "bag"),
+            ("飲食", "fork.knife"),
+            ("旅行", "airplane"),
+            ("航空", "airplane"),
+            ("交通", "tram.fill"),
+            ("配車", "car.fill"),
+            ("車", "car.fill"),
+            ("地図", "map"),
+            ("住まい", "house"),
+            ("不動産", "house"),
+            ("仕事", "briefcase"),
+            ("求人", "briefcase"),
+            ("HR", "person.2"),
+            ("教育", "book"),
+            ("学習", "book"),
+            ("医療", "cross.case"),
+            ("健康", "heart"),
+            ("ニュース", "newspaper"),
+            ("天気", "cloud.sun"),
+            ("セキュリティ", "shield"),
+            ("認証", "lock.shield"),
+            ("クラウド", "cloud"),
+            ("データ", "cylinder.split.1x2"),
+            ("AI", "sparkles"),
+            ("メール", "envelope"),
+            ("通信", "antenna.radiowaves.left.and.right"),
+            ("スポーツ", "sportscourt"),
+            ("ペット", "pawprint"),
+            ("行政", "building.columns"),
+            ("AUREA", "link"),
+        ]
+        for (key, symbol) in rules
+        where category.contains(key) {
+            return symbol
+        }
+        return "link"
     }
 }
 

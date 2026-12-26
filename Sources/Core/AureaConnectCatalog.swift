@@ -44,13 +44,98 @@ enum AureaConnectState: Equatable {
 enum AureaConnectRowState: Equatable {
     case available, key, connected, preparing
 
+    /// Japanese UI label (the app's current UI
+    /// language); other languages come from
+    /// AureaConnectLabels below.
     var buttonLabel: String {
-        switch self {
-        case .available: return "Connect"
-        case .key: return "キーで接続"
-        case .connected: return "✓ Connected"
-        case .preparing: return "準備中"
-        }
+        AureaConnectLabels.label(self, lang: "ja")
+    }
+}
+
+/// Connector button labels in the 16 supported
+/// languages (same set as the web dictionaries).
+/// Unknown languages fall back to Japanese, the
+/// app's current UI language.
+enum AureaConnectLabels {
+    static let languages = [
+        "en", "ja", "zh-cn", "zh-tw", "ko", "es",
+        "fr", "de", "pt", "ru", "ar", "hi", "id",
+        "vi", "th", "tr",
+    ]
+
+    private static let table:
+        [String: [AureaConnectRowState: String]] = [
+        "en": [.available: "Connect",
+               .key: "Connect with key",
+               .connected: "✓ Connected",
+               .preparing: "Preparing"],
+        "ja": [.available: "接続する",
+               .key: "キーで接続",
+               .connected: "✓ 接続済み",
+               .preparing: "準備中"],
+        "zh-cn": [.available: "连接",
+                  .key: "用密钥连接",
+                  .connected: "✓ 已连接",
+                  .preparing: "准备中"],
+        "zh-tw": [.available: "連接",
+                  .key: "用金鑰連接",
+                  .connected: "✓ 已連接",
+                  .preparing: "準備中"],
+        "ko": [.available: "연결하기",
+               .key: "키로 연결",
+               .connected: "✓ 연결됨",
+               .preparing: "준비 중"],
+        "es": [.available: "Conectar",
+               .key: "Conectar con clave",
+               .connected: "✓ Conectado",
+               .preparing: "En preparación"],
+        "fr": [.available: "Connecter",
+               .key: "Connecter avec une clé",
+               .connected: "✓ Connecté",
+               .preparing: "En préparation"],
+        "de": [.available: "Verbinden",
+               .key: "Mit Schlüssel verbinden",
+               .connected: "✓ Verbunden",
+               .preparing: "In Vorbereitung"],
+        "pt": [.available: "Conectar",
+               .key: "Conectar com chave",
+               .connected: "✓ Conectado",
+               .preparing: "Em preparação"],
+        "ru": [.available: "Подключить",
+               .key: "Подключить по ключу",
+               .connected: "✓ Подключено",
+               .preparing: "Готовится"],
+        "ar": [.available: "اتصال",
+               .key: "الاتصال بالمفتاح",
+               .connected: "✓ متصل",
+               .preparing: "قيد التحضير"],
+        "hi": [.available: "कनेक्ट करें",
+               .key: "कुंजी से कनेक्ट करें",
+               .connected: "✓ कनेक्टेड",
+               .preparing: "तैयारी में"],
+        "id": [.available: "Hubungkan",
+               .key: "Hubungkan dengan kunci",
+               .connected: "✓ Terhubung",
+               .preparing: "Sedang disiapkan"],
+        "vi": [.available: "Kết nối",
+               .key: "Kết nối bằng khóa",
+               .connected: "✓ Đã kết nối",
+               .preparing: "Đang chuẩn bị"],
+        "th": [.available: "เชื่อมต่อ",
+               .key: "เชื่อมต่อด้วยคีย์",
+               .connected: "✓ เชื่อมต่อแล้ว",
+               .preparing: "กำลังเตรียม"],
+        "tr": [.available: "Bağlan",
+               .key: "Anahtarla bağlan",
+               .connected: "✓ Bağlandı",
+               .preparing: "Hazırlanıyor"],
+    ]
+
+    static func label(
+        _ state: AureaConnectRowState, lang: String
+    ) -> String {
+        table[lang]?[state]
+            ?? table["ja"]?[state] ?? ""
     }
 }
 
@@ -414,8 +499,16 @@ enum AureaConnectCatalog {
     static var preparingCount: Int {
         items.filter { $0.state == .preparing }.count
     }
-    static let countsLine =
-        "利用可能25件・キーで接続27件・準備中1,132件"
+    /// Computed from the catalog itself so the
+    /// header can never drift from the real counts
+    /// (1,184 = 25 available / 27 key / 1,132
+    /// preparing at build 107).
+    static var countsLine: String {
+        "\(items.count)件・利用可能\(availableCount)件"
+            + "・キーで接続\(keyCount)件"
+            + "・準備中\(preparingCount)件"
+            + "・ロゴ\(AureaConnectLogos.count)件"
+    }
 
     /// Categories in first-appearance order.
     static var categories: [String] {

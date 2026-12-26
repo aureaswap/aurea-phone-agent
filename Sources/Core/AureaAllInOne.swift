@@ -97,8 +97,8 @@ enum AureaApprovalInbox {
 /// side (approvals, emergency stop, secrets, billing
 /// state, 準備中 meaning).
 enum AureaHelpGuide {
-    static let menuLabel = "ヘルプと安全な使い方"
-    static let title = "ヘルプと安全な使い方"
+    static let menuLabel = "ヘルプ"
+    static let title = "ヘルプ"
     static let sections: [(heading: String, body: String)] = [
         ("承認カード",
          "送信・購入・削除・署名の前には必ず承認カード"
@@ -136,8 +136,8 @@ enum AureaHelpGuide {
 /// official page. News / games / Swap are entrances
 /// only, per the AI-main presentation.
 enum AureaServiceEntrances {
-    static let menuLabel = "サービス入口"
-    static let title = "サービス入口"
+    static let menuLabel = "サービス一覧"
+    static let title = "サービス一覧"
     struct Entry: Equatable {
         let name: String
         let detail: String
@@ -146,14 +146,15 @@ enum AureaServiceEntrances {
     }
     static let entries: [Entry] = [
         Entry(name: "ポイント・EXP・チェックイン",
-              detail: "アプリ内表示は準備中です。"
-                  + "公式ページで確認できます。",
+              detail: "アプリ内で実データを表示します"
+                  + "（ログインが必要）。",
               url: "https://aureaswap.com/rewards",
-              preparing: true),
+              preparing: false),
         Entry(name: "チェックイン",
-              detail: "公式ページで受け取れます。",
+              detail: "アプリ内で受け取れます"
+                  + "（サービス入口から）。",
               url: "https://aureaswap.com/rewards-checkin",
-              preparing: true),
+              preparing: false),
         Entry(name: "専用PC",
               detail: dedicatedPcDetail,
               url: nil, preparing: true),
@@ -163,21 +164,26 @@ enum AureaServiceEntrances {
               url: "https://aureaswap.com/ai-agent-teams",
               preparing: true),
         Entry(name: "Market 注文・売上",
-              detail: "アプリ内表示は準備中です。"
-                  + "公式ページで確認できます。",
+              detail: "アプリ内で実データを表示します"
+                  + "（ログインが必要）。",
               url: "https://market.aureaswap.com",
-              preparing: true),
+              preparing: false),
         Entry(name: "Works 注文・売上",
-              detail: "アプリ内表示は準備中です。"
-                  + "公式ページで確認できます。",
+              detail: "アプリ内で実データを表示します"
+                  + "（ログインが必要）。",
               url: "https://works.aureaswap.com",
-              preparing: true),
+              preparing: false),
         Entry(name: "アフィリエイト収益",
-              detail: "アプリ内表示は準備中です。"
-                  + "招待コードはギフトボタンから"
-                  + "確認できます。",
+              detail: "アプリ内で実データを表示します"
+                  + "（ログインが必要）。招待コードは"
+                  + "ギフトボタンから確認できます。",
               url: "https://tools.aureaswap.com/affiliate",
-              preparing: true),
+              preparing: false),
+        Entry(name: "自動アフィリエイトプラン",
+              detail: "紹介リンク・PR表記付き下書き・"
+                  + "本人承認後の共有シート（準備中）。"
+                  + "自動投稿はしません。",
+              url: nil, preparing: true),
         Entry(name: "News",
               detail: "公式ニュースへの入口です。",
               url: "https://news.aureaswap.com",

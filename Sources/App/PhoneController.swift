@@ -79,7 +79,7 @@ final class PhoneController {
         if command != "phone.type" { lastTapPoint = nil }
         defer { if command == "phone.type" { lastTapPoint = nil } }
         guard session.prepared, let cal = session.calibration else {
-            return fail("iPhone not ready: open \(AppName.display) and tap “Prepare and wait” (準備して待機する on a Japanese iPhone) (hid=\(session.link.hid), screen=\(session.screen.isSharing), calibrated=\(session.calibration != nil))")
+            return fail("iPhone not ready: open \(AppName.display) and tap “Start screen sharing” (画面共有を始める on a Japanese iPhone) (hid=\(session.link.hid), screen=\(session.screen.isSharing), calibrated=\(session.calibration != nil))")
         }
 
         switch command {

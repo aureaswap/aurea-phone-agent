@@ -76,8 +76,8 @@ final class KeyboardViewController: UIInputViewController {
         container.translatesAutoresizingMaskIntoConstraints = false
 
         let badge = UILabel()
-        badge.text = "AUREA Dive"
-        badge.accessibilityLabel = "AUREA Dive"
+        badge.text = "AUREA AI"
+        badge.accessibilityLabel = "AUREA AI"
         badge.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .monospacedSystemFont(ofSize: 13, weight: .semibold))
         badge.adjustsFontForContentSizeCategory = true
         badge.isHidden = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
@@ -183,7 +183,7 @@ final class KeyboardViewController: UIInputViewController {
                     if error != nil {
                         self.statusLabel.text = String(localized: "The app is not waiting")
                     } else {
-                        self.statusLabel.text = String(localized: "Press “Prepare and wait” in the app to use it")
+                        self.statusLabel.text = String(localized: "Press “Start screen sharing” in the app to use it")
                     }
                     return
                 }

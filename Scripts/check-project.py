@@ -78,3 +78,81 @@ assert 'AppName.display + "に話しかける"' in tasks and '"Talk to " + AppNa
 assert 'static let title: LocalizedStringResource = "Talk to AUREA"' in intent and '"Talk to AUREA"' in tasks
 assert json.loads((root/'Sources/App/Localizable.xcstrings').read_text())['strings']['Talk to AUREA']['localizations']['ja']['stringUnit']['value'].replace(' ', '') == 'AUREAに話しかける'
 print('String Catalogs: English source, Japanese for every string: PASS')
+# すぐAUREAを出す入口 (preparing, 2026-12-25): widget
+# (home small/medium/large + lock circular/rectangular/
+# inline) and the control all open aurea://talk, the app
+# lands that URL on the one mic path, emergency stop
+# blocks a fresh start in both the controller and the
+# shortcut intent, and the in-app guide explains why a
+# browser-open overlay cannot exist on iOS.
+widget = (root/'WidgetExtension/QuickTalkWidget.swift').read_text()
+for family in ['.systemSmall', '.systemMedium', '.systemLarge',
+               '.accessoryCircular', '.accessoryRectangular',
+               '.accessoryInline']:
+    assert family in widget, family
+assert widget.count('aurea://talk') >= 5
+assert 'struct QuickTalkControl: ControlWidget' in widget
+bundle = (root/'WidgetExtension/TalkActivityWidget.swift').read_text()
+assert 'QuickTalkWidget()' in bundle and 'QuickTalkControl()' in bundle
+assert 'QuickTalkWidget.swift' in project
+home = (root/'Sources/App/AureaChatHomeView.swift').read_text()
+assert 'AureaQuickTalk.isTalkURL(url)' in home
+assert 'quickTalkGuideSheet' in home and 'showQuickTalkGuide' in home
+core = (root/'Sources/Core/AureaChatUx.swift').read_text()
+for word in ['ロック画面', 'アクションボタン', '背面タップ',
+             'iOSの仕様でできません']:
+    assert word in core, word
+controller = (root/'Sources/App/TalkController.swift').read_text()
+assert 'AureaQuickTalk.canStart' in controller
+assert 'AureaQuickTalk.canStart' in intent
+print('Quick-talk entries (widget/control/shortcut/guide, emergency-stop guard): PASS')
+# Visible operation (preparing, 2026-12-25): the in-app
+# stage mirrors only real engine steps, speed is a
+# persisted display choice, and the honest iOS-limit /
+# board-route copy stays in Core. No overlay claim.
+visible = (root/'Sources/Core/AureaVisibleOperation.swift').read_text()
+for word in ['見える操作', '速い操作', '公開APIがなく',
+             'AssistiveTouch', 'Bluetoothマウス・キーボード',
+             '基板だけでは画面は見えません', '操作ミラー']:
+    assert word in visible, word
+stage = (root/'Sources/App/AureaVisibleOperationView.swift').read_text()
+assert 'cursorarrow' in stage and 'visible-operation-stage' in stage
+assert 'AureaBrandMark.faceImageName' in stage
+assert 'AureaVisibleOperationView(' in home
+assert 'AureaVisibleOperation.shouldShow(' in home
+engine = (root/'Sources/App/AureaAgentEngine.swift').read_text()
+assert 'visibleAction' in engine
+assert 'AureaVisibleAction.kind(forEngineKind: kind)' in engine
+settings = (root/'Sources/App/AureaAgentView.swift').read_text()
+assert 'operation-speed-' in settings
+assert 'setOperationSpeed' in settings
+prefs = (root/'Sources/Core/AureaPhonePlus.swift').read_text()
+assert 'operationSpeed' in prefs and 'setOperationSpeed' in prefs
+assert (root/'Tests/AureaVisibleOperationTests.swift').exists()
+print('Visible operation (in-app stage, speed setting, iOS-limit copy): PASS')
+# Chat stamps (2026-12-26): composer button + panel
+# (history tab / stamp-set tab / store in preparation,
+# 4-column grid), 16 official-character stamps with
+# words + labels in 16 languages, sent through the
+# existing sendGoal path; the history entry carries the
+# stamp index so the bubble renders big with the
+# existing time / reaction layers.
+stamps = (root/'Sources/Core/AureaChatStamps.swift').read_text()
+for word in ['おはよう', 'またね', 'スタンプ', '履歴',
+             'ストア', '準備中', 'まだ履歴がありません']:
+    assert word in stamps, word
+assert stamps.count('": [') == 16
+for char in ['dragon', 'owl', 'chick', 'goma', 'cat',
+             'fox', 'robot', 'eagle', 'golem']:
+    name = 'Stamp' + char.capitalize()
+    assert (root/'Sources/App/Assets.xcassets'
+            / f'{name}.imageset' / f'{name}.jpg').exists(), name
+assert 'composer-stamps' in home and 'stampPanel' in home
+assert 'stamp-tab-history' in home
+assert 'stamp-tab-set' in home
+assert 'stamp-store' in home
+assert 'sendGoal(word, stampIndex: index)' in home
+assert 'stampIndex: entry.stampIndex' in home
+assert 'stampIndex' in prefs
+assert (root/'Tests/AureaChatStampsTests.swift').exists()
+print('Chat stamps (panel, 16x16 words, store preparing, send path): PASS')

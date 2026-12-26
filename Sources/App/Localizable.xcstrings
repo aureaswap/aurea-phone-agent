@@ -2171,12 +2171,96 @@
         }
       }
     },
-    "Prepare and wait": {
+    "Start screen sharing": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "準備して待機する"
+            "value": "画面共有を始める"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始屏幕共享"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始螢幕共享"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 공유 시작"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar pantalla compartida"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager l'écran"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildschirm teilen"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhar tela"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начать показ экрана"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بدء مشاركة الشاشة"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "स्क्रीन साझा करना शुरू करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mulai berbagi layar"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bắt đầu chia sẻ màn hình"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เริ่มแชร์หน้าจอ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran paylaşımını başlat"
           }
         }
       }
@@ -2251,12 +2335,12 @@
         }
       }
     },
-    "Press “Prepare and wait”: AUREA AI connects the board, shares the screen and lines up the pointer, then waits for AUREA.": {
+    "Press “Start screen sharing”: AUREA AI connects the board, shares the screen and lines up the pointer, then waits for AUREA.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「準備して待機する」を押すと、ボードとつなぎ、画面を共有し、ポインタを合わせてから、AUREA の指示を待ちます"
+            "value": "「画面共有を始める」を押すと、ボードとつなぎ、画面を共有し、ポインタを合わせてから、AUREA の指示を待ちます"
           }
         }
       }
@@ -3651,12 +3735,12 @@
         }
       }
     },
-    "When everything is ready, press “Prepare and wait” on the first screen. If something does not work, see Details › Troubleshooting.": {
+    "When everything is ready, press “Start screen sharing” on the first screen. If something does not work, see Details › Troubleshooting.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "準備ができたら、最初の画面で「準備して待機する」を押してください。うまくいかない時は、くわしく › うまくいかない時 を見てください。"
+            "value": "準備ができたら、最初の画面で「画面共有を始める」を押してください。うまくいかない時は、くわしく › うまくいかない時 を見てください。"
           }
         }
       }

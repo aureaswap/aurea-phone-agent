@@ -13,8 +13,8 @@ import Foundation
 /// approval step first, and nothing can start while
 /// emergency stop is engaged.
 enum AureaRunAi {
-    static let menuLabel = "AIを動かす・販売デスク（準備中）"
-    static let title = "AIを動かす・販売デスク"
+    static let menuLabel = "販売デスク（準備中）"
+    static let title = "販売デスク"
 
     enum Kind: String, CaseIterable, Codable {
         case make, list, post, reply, pc, research, summarize

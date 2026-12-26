@@ -42,12 +42,54 @@
         }
       }
     },
+    "NSLocationWhenInUseUsageDescription": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "知り合いや相手のAIへの位置共有を許可している間だけ、自分の位置を地図に表示します。共有は選んだ時間で終わり、いつでも止められます。"
+          }
+        }
+      }
+    },
     "NSLocalNetworkUsageDescription": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "同じWi-FiのPCとつながり、PCの作業をこのスマホで承認・停止するために使います。"
+          }
+        }
+      }
+    },
+    "NSCalendarsUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA Dive shows today's calendar plans in your morning summary on this iPhone only. Event titles are never uploaded."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA Diveは、今日のカレンダーの予定をこのiPhoneの中だけで朝のまとめに表示します。予定のタイトルが送信されることはありません。"
+          }
+        }
+      }
+    },
+    "NSCalendarsFullAccessUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA Dive shows today's calendar plans in your morning summary on this iPhone only. Event titles are never uploaded."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA Diveは、今日のカレンダーの予定をこのiPhoneの中だけで朝のまとめに表示します。予定のタイトルが送信されることはありません。"
           }
         }
       }

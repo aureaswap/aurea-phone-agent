@@ -11,9 +11,9 @@ import Foundation
 
 enum AureaAgentNext {
     static let menuLabel =
-        "タイムライン・代行・会議・専用15件（準備中）"
+        "予定と代行（準備中）"
     static let title =
-        "タイムライン・代行・会議・専用15件（準備中）"
+        "予定と代行（準備中）"
     static let note =
         "記録と下書きはこのiPhoneの中だけです。" +
         "実電話・実送信・実決済・実予約は行いません（準備中）。" +

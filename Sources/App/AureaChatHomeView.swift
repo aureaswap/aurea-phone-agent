@@ -17,6 +17,7 @@
 // billing and emergency stop are unchanged (AureaSafety / engine).
 #if !LAB_PAD
 import SwiftUI
+import UIKit
 import PhotosUI
 import UniformTypeIdentifiers
 import AVFoundation
@@ -40,9 +41,11 @@ struct AureaChatHomeView: View {
     var openDetails: () -> Void
     var openSettings: () -> Void     // approval, login, log (AureaAgentView)
 
-    @State private var draft = ""
+    @AppStorage("aureaChatWorkbarDraft")
+    private var draft = ""
     // Build 78: gentle top-bar dragon motion while typing.
     @State private var dragonLift = false
+    @State private var expandedBubbles: Set<Int> = []
     private var dragonMoving: Bool {
         AureaChatUx.dragonMoves(
             typing: engine.typing, running: engine.running,
@@ -58,11 +61,35 @@ struct AureaChatHomeView: View {
     @State private var shareNeedsReconsent = false
 
     @State private var showMenu = false
+    // Menu reorg (2026-12-26): search + frequent
+    // (on-device tap counts) for the top-left menu.
+    @State private var menuQuery = ""
+    @State private var menuCounts: [String: Int] =
+        AureaMenuLabels.loadFrequentCounts()
+    @State private var preparingMenuItem:
+        AureaMenuLabels.MenuItem? = nil
+    @State private var showAutoAffiliate = false
+    @State private var showOfficialAppStore = false
     // Build 91: readable profile / place sheets.
     @State private var showProfile = false
     @State private var showPlace = false
     // Build 107: phone desk (preparing) sheet.
     @State private var showPhoneDesk = false
+    @State private var showLineMessage = false
+    // AI電話 (2026-12-25, 準備中): pending confirm card.
+    @State private var pendingAiPhoneCall:
+        AureaAiPhoneCall.Draft?
+    @State private var showFriends = false
+    @State private var showOpenRooms = false
+    @State private var showUserIdSearch = false
+    @State private var showCloudWindows = false
+    @State private var showAgentInbox = false
+    @State private var showAgentNotifications = false
+    @State private var showTalkCashback = false
+    @State private var showBulkAccountWizard = false
+    @State private var showCommandTower = false
+    @State private var showPhoneCleanup = false
+    @State private var showLocationShare = false
     @State private var showGift = false
     @State private var accountNotice = ""
     @State private var showPhotoPicker = false
@@ -72,13 +99,29 @@ struct AureaChatHomeView: View {
     @FocusState private var composerFocused: Bool
     // Build 30 chat UX (AureaChatUx): quote reply, reactions
     // (this session only), voice memo / shared space / phone-PC
-    // link sheets. The last three are 準備中: nothing is sent
-    // externally and no real recording or connection happens.
+    // link sheets. Voice memo records/transcribes on-device
+    // (build 76) and shared space is wired to the live
+    // agent-network backend (build 97); only the phone-PC
+    // link and screen share inside stay 準備中 until the
+    // real-device round trip is verified.
     @State private var quoteText: String?
     // Build 83: slash-command usage / running hint
     // shown above the composer.
     @State private var slashHint = ""
     @State private var reactions: [String: String] = [:]
+    // Chat stamps (2026-12-26, AureaChatStamps): panel
+    // under the composer, history tab + stamp-set tab,
+    // store entry in preparation. Recent stamps persist
+    // on-device only.
+    @State private var showStampPanel = false
+    @State private var stampTabHistory = false
+    @State private var stampRecent: [Int] =
+        AureaChatStamps.loadRecent()
+    // LINE-style long-press 選択: selectable-text sheet
+    // (secret-redacted, like quote / pin).
+    @State private var selectSheetText = ""
+    @State private var showSelectSheet = false
+    @State private var selectSheetCopied = false
     @State private var showVoiceMemo = false
     @State private var showSharedSpace = false
     @State private var showPhonePcLink = false
@@ -114,6 +157,10 @@ struct AureaChatHomeView: View {
         [AureaPhonePcLink.Waiting] = []
     // Build 41: in-conversation history search (on-device).
     @State private var showSearch = false
+    // 2026-12-25 (AureaChatLineUi): announcement band
+    // open/close and the long-press grid notice.
+    @State private var pinnedOpen = false
+    @State private var chatLineNotice = ""
     @State private var searchQuery = ""
     @State private var showSummary = false
     // Build 68: visible memory notes (on-device only).
@@ -122,6 +169,8 @@ struct AureaChatHomeView: View {
     @State private var confirmClearMemory = false
     // Build 68: browser share guide sheet.
     @State private var showBrowserGuide = false
+    // すぐAUREAを出す入口の案内 (preparing, 2026-12-25).
+    @State private var showQuickTalkGuide = false
     // Build 69: work log + undo sheet.
     @State private var showWorkLog = false
     @State private var confirmClearWorkLog = false
@@ -161,6 +210,10 @@ struct AureaChatHomeView: View {
     @State private var attachmentAsk = ""
     @State private var pendingExtraCount = 0
     @State private var showBroadcast = false
+    // 2026-12-25: chat share bar state (phase only;
+    // frames are never loaded for the bar).
+    @StateObject private var broadcastState =
+        AureaBroadcastState()
     // Build 66: connect-card entrance sheet.
     @State private var showConnectGuide = false
     // Build 81: AIを動かす・販売デスク sheet (in-app).
@@ -201,6 +254,19 @@ struct AureaChatHomeView: View {
             topBar
             Divider().overlay(Theme.hairline)
             if showSearch { searchBar }
+            // Visible operation (2026-12-25, preparing):
+            // in-app mirror of the real board step.
+            if let action = engine.visibleAction,
+               AureaVisibleOperation.shouldShow(
+                   action: action, running: engine.running,
+                   emergencyStopped:
+                       safety.emergencyStopped) {
+                AureaVisibleOperationView(
+                    action: action,
+                    speed: prefs.operationSpeed,
+                    emergencyStopped:
+                        safety.emergencyStopped)
+            }
             transcript
             emergencyRow
             // Build 64: server clarify/connect choices
@@ -213,13 +279,37 @@ struct AureaChatHomeView: View {
             if quoteText != nil { quoteBar }
             slashSuggestions
             if !slashHint.isEmpty { slashHintBar }
+            chatShareBar
+            if let call = pendingAiPhoneCall {
+                aiPhoneCallCard(call)
+            }
+            chatWorkbar
             composer
+            if showStampPanel { stampPanel }
+            aiSuggestionBar
             bottomNav
+        }
+        .alert("お知らせ", isPresented: Binding(
+            get: { !chatLineNotice.isEmpty },
+            set: { if !$0 { chatLineNotice = "" } })) {
+            Button("OK") { chatLineNotice = "" }
+        } message: {
+            Text(chatLineNotice)
         }
         .background(Theme.paper.ignoresSafeArea())
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showMenu) { menuSheet }
+        .sheet(isPresented: $showAutoAffiliate) {
+            AureaAutoAffiliateView(
+                emergencyStopped: safety.emergencyStopped,
+                close: { showAutoAffiliate = false })
+        }
+        .sheet(isPresented: $showOfficialAppStore) {
+            AureaOfficialAppStoreView(
+                emergencyStopped: safety.emergencyStopped,
+                close: { showOfficialAppStore = false })
+        }
         .sheet(isPresented: $showProfile) { profileSheet }
         .sheet(isPresented: $showPlace) { placeSheet }
         .sheet(isPresented: $showPhoneDesk) {
@@ -247,15 +337,103 @@ struct AureaChatHomeView: View {
                     }
                 })
         }
+        .sheet(isPresented: $showLineMessage) {
+            AureaLineMessageView {
+                showLineMessage = false
+            }
+        }
+        .sheet(isPresented: $showFriends) {
+            AureaFriendsView(
+                emergencyStopped: safety.emergencyStopped,
+                close: { showFriends = false })
+        }
+        .sheet(isPresented: $showOpenRooms) {
+            AureaOpenRoomsView(
+                emergencyStopped: safety.emergencyStopped,
+                close: { showOpenRooms = false })
+        }
+        .sheet(isPresented: $showUserIdSearch) {
+            AureaUserIdSearchView(
+                emergencyStopped: safety.emergencyStopped,
+                close: { showUserIdSearch = false })
+        }
+        .sheet(isPresented: $showAgentInbox) {
+            AureaAgentInboxView(
+                emergencyStopped: safety.emergencyStopped,
+                close: { showAgentInbox = false })
+        }
+        .sheet(isPresented: $showCloudWindows) {
+            AureaCloudWindowsView(
+                emergencyStopped: safety.emergencyStopped,
+                close: { showCloudWindows = false },
+                openInbox: {
+                    showCloudWindows = false
+                    DispatchQueue.main.asyncAfter(
+                        deadline: .now() + 0.35) {
+                        showAgentInbox = true
+                    }
+                })
+        }
+        .sheet(isPresented: $showAgentNotifications) {
+            AureaAgentNotificationsView(
+                emergencyStopped: safety.emergencyStopped,
+                close: { showAgentNotifications = false },
+                openInbox: {
+                    showAgentNotifications = false
+                    DispatchQueue.main.asyncAfter(
+                        deadline: .now() + 0.35) {
+                        showAgentInbox = true
+                    }
+                })
+        }
+        .sheet(isPresented: $showTalkCashback) {
+            AureaTalkCashbackView(
+                emergencyStopped: safety.emergencyStopped,
+                close: { showTalkCashback = false })
+        }
+        .sheet(isPresented: $showBulkAccountWizard) {
+            AureaBulkAccountWizardView(
+                emergencyStopped: safety.emergencyStopped,
+                close: { showBulkAccountWizard = false })
+        }
+        .sheet(isPresented: $showCommandTower) {
+            AureaCommandTowerView(
+                emergencyStopped: safety.emergencyStopped,
+                close: { showCommandTower = false })
+        }
+        .sheet(isPresented: $showPhoneCleanup) {
+            AureaPhoneCleanupView(
+                emergencyStopped: safety.emergencyStopped,
+                close: { showPhoneCleanup = false })
+        }
+        .sheet(isPresented: $showLocationShare) {
+            AureaLocationShareView(
+                emergencyStopped: safety.emergencyStopped,
+                close: { showLocationShare = false },
+                openFriends: {
+                    switchSheet { showFriends = true }
+                },
+                openSharedSpace: {
+                    switchSheet {
+                        showSharedSpace = true
+                    }
+                })
+        }
         .sheet(isPresented: $showGift) { giftSheet }
         .sheet(isPresented: $showConnectGuide) { connectGuideSheet }
         .sheet(isPresented: $showVoiceMemo) { voiceMemoSheet }
         .sheet(isPresented: $showSharedSpace) { sharedSpaceSheet }
         .sheet(isPresented: $showPhonePcLink) { phonePcLinkSheet }
         .sheet(isPresented: $showSummary) { summarySheet }
+        .sheet(isPresented: $showSelectSheet) {
+            selectTextSheet
+        }
         .sheet(isPresented: $showMemory) { memorySheet }
         .sheet(isPresented: $showBrowserGuide) {
             browserGuideSheet
+        }
+        .sheet(isPresented: $showQuickTalkGuide) {
+            quickTalkGuideSheet
         }
         .sheet(isPresented: $showWorkLog) {
             workLogSheet
@@ -301,7 +479,7 @@ struct AureaChatHomeView: View {
         }
         .onAppear { consumeSharedInbox() }
         .onOpenURL { url in
-            if url.scheme == "aurea", url.host == "talk" {
+            if AureaQuickTalk.isTalkURL(url) {
                 // すぐ話す (preparing): widget / control /
                 // lock-screen entry lands on the one mic path.
                 talk()
@@ -431,6 +609,46 @@ struct AureaChatHomeView: View {
 
     // MARK: - Top bar
 
+    /// One line, never wrapped: shrinks, then truncates.
+    private var agentNameText: some View {
+        Text(profile.name)
+            .font(.system(.headline, design: .rounded,
+                          weight: .heavy))
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .allowsTightening(true)
+            .minimumScaleFactor(0.6)
+            .accessibilityIdentifier("agent-name-heading")
+            .foregroundStyle(LinearGradient(
+                colors: [Aurea.gold, Aurea.violetSoft],
+                startPoint: .leading, endPoint: .trailing))
+    }
+
+    private var preparingPill: some View {
+        Text("準備中")
+            .font(.caption2.weight(.bold))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(Aurea.warn.opacity(0.18),
+                        in: Capsule())
+            .foregroundStyle(Aurea.warn)
+    }
+
+    /// Build 107: AUREA Dive branding beside the
+    /// official Vert logo. First to drop when the
+    /// title row runs out of width.
+    private var divePill: some View {
+        Text(AureaPhoneDesk.brandBadge)
+            .font(.caption2.weight(.heavy))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(Aurea.gold, in: Capsule())
+            .foregroundStyle(Color.black)
+            .accessibilityIdentifier("dive-badge")
+    }
+
     private var topBar: some View {
         HStack(spacing: 6) {
             Button { showMenu = true } label: {
@@ -442,8 +660,6 @@ struct AureaChatHomeView: View {
             }
             .accessibilityIdentifier("chat-menu")
             .accessibilityLabel("メニュー")
-
-            Spacer(minLength: 0)
 
             HStack(spacing: 8) {
                 Group {
@@ -477,37 +693,23 @@ struct AureaChatHomeView: View {
                     .accessibilityIdentifier("crown-logo")
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 6) {
-                        Text(profile.name)
-                            .font(.system(.headline, design: .rounded, weight: .heavy))
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .minimumScaleFactor(0.8)
-                            .layoutPriority(1)
-                            .accessibilityIdentifier(
-                                "agent-name-heading")
-                            .foregroundStyle(LinearGradient(
-                                colors: [Aurea.gold, Aurea.violetSoft],
-                                startPoint: .leading, endPoint: .trailing))
-                        Text("準備中")
-                            .font(.caption2.weight(.bold))
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .layoutPriority(2)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(Aurea.warn.opacity(0.18), in: Capsule())
-                            .foregroundStyle(Aurea.warn)
-                        // Build 107: AUREA Dive branding
-                        // beside the official Vert logo.
-                        Text(AureaPhoneDesk.brandBadge)
-                            .font(.caption2.weight(.heavy))
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .layoutPriority(2)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(Aurea.gold, in: Capsule())
-                            .foregroundStyle(Color.black)
-                            .accessibilityIdentifier("dive-badge")
+                    // 2026-12-25 (build 65/66 screenshot):
+                    // "AUREA" wrapped as AU/REA. The name
+                    // is one line, always: when width is
+                    // short (narrow phone, large text) the
+                    // DIVE badge drops first, and only then
+                    // does the name itself shrink. The
+                    // 準備中 pill never drops.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) {
+                            agentNameText
+                            preparingPill
+                            divePill
+                        }
+                        HStack(spacing: 6) {
+                            agentNameText
+                            preparingPill
+                        }
                     }
                     HStack(spacing: 5) {
                         Circle()
@@ -517,17 +719,32 @@ struct AureaChatHomeView: View {
                         Text(workState)
                             .font(.caption).foregroundStyle(Theme.ink2)
                             .lineLimit(1)
+                            .truncationMode(.tail)
                             .minimumScaleFactor(0.8)
-                            .fixedSize(horizontal: true, vertical: false)
                     }
                     .accessibilityIdentifier("work-state")
                 }
             }
-
-            Spacer(minLength: 0)
+            // Definite width for the centre group, so the
+            // title row below can drop its badge instead
+            // of squeezing the name onto two lines.
+            .frame(maxWidth: .infinity)
 
             // Build 95: no top-bar phone button; voice is
             // the composer mic only (same talk() path).
+            // 2026-12-25 header search icon: opens the
+            // existing on-device history search bar.
+            Button { showSearch.toggle() } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 44, height: 44)
+                    .background(Theme.surface, in: Circle())
+                    .overlay(Circle().strokeBorder(
+                        Theme.hairline, lineWidth: 0.5))
+            }
+            .accessibilityIdentifier("chat-search-toggle")
+            .accessibilityLabel("会話を検索")
             Button { showGift = true } label: {
                 Image(systemName: "gift.fill")
                     .font(.body.weight(.semibold))
@@ -537,7 +754,7 @@ struct AureaChatHomeView: View {
                     .overlay(Circle().strokeBorder(Aurea.gold.opacity(0.55), lineWidth: 1))
             }
             .accessibilityIdentifier("affiliate-gift")
-            .accessibilityLabel("アフィリエイトコードのプレゼント")
+            .accessibilityLabel("招待コード")
         }
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, 10).padding(.vertical, 6)
@@ -714,6 +931,18 @@ struct AureaChatHomeView: View {
                 Text(AureaSharedInbox.appRecognitionNote)
                     .font(.footnote)
                     .foregroundStyle(Theme.ink2)
+                Button(AureaQuickTalk.menuLabel) {
+                    showBrowserGuide = false
+                    DispatchQueue.main.asyncAfter(
+                        deadline: .now() + 0.35) {
+                        showQuickTalkGuide = true
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(Aurea.gold)
+                .accessibilityIdentifier(
+                    "browser-guide-quicktalk")
                 Button("閉じる") { showBrowserGuide = false }
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .foregroundStyle(Theme.ink2)
@@ -726,6 +955,59 @@ struct AureaChatHomeView: View {
         .accessibilityIdentifier("browser-guide-sheet")
     }
 
+
+    // MARK: - すぐAUREAを出す入口 (preparing, 2026-12-25)
+
+    /// Why there is no browser-open / always-on overlay on
+    /// iOS, and the shortest allowed entries instead. Text
+    /// lives in AureaQuickTalk (Core) so it is testable.
+    private var quickTalkGuideSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    Image(systemName: "mic.fill")
+                        .foregroundStyle(Aurea.gold)
+                    Text(AureaQuickTalk.title)
+                        .font(.headline)
+                        .foregroundStyle(Theme.ink)
+                    Text("準備中")
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Aurea.gold.opacity(0.25),
+                                    in: Capsule())
+                        .foregroundStyle(Theme.ink)
+                }
+                Text(AureaQuickTalk.cannotNote)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.ink)
+                ForEach(Array(AureaQuickTalk.routes
+                    .enumerated()), id: \.offset) { _, route in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(route.0)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(Theme.ink)
+                        Text(route.1)
+                            .font(.footnote)
+                            .foregroundStyle(Theme.ink2)
+                    }
+                }
+                Text(AureaQuickTalk.emergencyNote)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                Button("閉じる") {
+                    showQuickTalkGuide = false
+                }
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(Theme.ink2)
+            }
+            .padding(20)
+        }
+        .background(Theme.paper)
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("quicktalk-guide-sheet")
+    }
 
     // MARK: - Build 69 work log + undo
 
@@ -1009,40 +1291,82 @@ struct AureaChatHomeView: View {
         }
     }
 
-    // Build 94: one plan card in the credits sheet.
+    // Launch-pack plan card: big price, tier name,
+    // one-line description, checklist, neon frame.
+    // おすすめ stands out in violet, All-in in gold.
     // Choosing only records an application wish on this
     // device (AureaPlanUpgrade); no contract, no charge.
     private func planCard(
         _ row: AureaPlanUpgrade.Row) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let accent = row.plan.isSpecial
+            ? Aurea.gold
+            : (row.recommended
+                ? Aurea.violetSoft : Theme.hairline)
+        let checklist: [String] = row.plan.isSpecial
+            ? row.features
+            : [row.creditsText,
+               "有料クレジットはプレミアムティアにも使えます",
+               "未使用分は残高に残ります",
+               "解約はいつでも可能"]
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Text(row.headline)
-                    .font(.subheadline.weight(.bold))
+                Text(row.plan.name)
+                    .font(.title3.weight(.heavy))
                     .foregroundStyle(Theme.ink)
-                if row.plan.isSpecial {
-                    AureaReadablePill(text: "準備中")
+                if let badge = row.badge {
+                    Text(badge)
+                        .font(.caption.weight(.heavy))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(
+                            row.plan.isSpecial
+                                ? Aurea.gold
+                                : Aurea.violetSoft,
+                            in: Capsule())
                 }
+                AureaReadablePill(text: "準備中")
                 Spacer(minLength: 0)
-                Text(row.priceText)
+            }
+            HStack(alignment: .firstTextBaseline,
+                   spacing: 8) {
+                Text("$\(row.plan.priceUSD)")
+                    .font(.system(size: 44,
+                                  weight: .heavy,
+                                  design: .rounded))
+                    .foregroundStyle(
+                        row.plan.isSpecial
+                            || row.recommended
+                            ? Aurea.gold : Theme.ink)
+                Text("/月")
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(Theme.ink2)
+                Spacer(minLength: 0)
+                Text(row.creditsText)
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(Theme.ink)
             }
             if let setupText = row.setupText {
                 Text(setupText)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Aurea.gold)
             }
-            Text(row.creditsText + "・"
-                 + row.effectivePriceText)
-                .font(.footnote)
-                .foregroundStyle(Theme.ink2)
             Text(row.description)
-                .font(.footnote)
+                .font(.subheadline)
                 .foregroundStyle(Theme.ink2)
-            ForEach(row.features, id: \.self) { feature in
-                Text("・" + feature)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.ink)
+            Text(row.effectivePriceText)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.ink2)
+            Divider().overlay(accent.opacity(0.5))
+            ForEach(checklist, id: \.self) { item in
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Aurea.gold)
+                        .accessibilityHidden(true)
+                    Text(item)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink)
+                }
             }
             if row.plan.isSpecial {
                 Text(AureaPlanUpgrade.specialNote)
@@ -1063,13 +1387,21 @@ struct AureaChatHomeView: View {
                     planNotice = step.message
                 }
             }
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(Theme.ink)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Aurea.gold.opacity(0.18),
-                        in: RoundedRectangle(
-                            cornerRadius: 12,
-                            style: .continuous))
+            .font(.headline.weight(.bold))
+            .foregroundStyle(.black)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(
+                LinearGradient(
+                    colors: [Aurea.gold,
+                             Color(red: 1, green: 0.72,
+                                   blue: 0.1)],
+                    startPoint: .top,
+                    endPoint: .bottom),
+                in: RoundedRectangle(
+                    cornerRadius: 14,
+                    style: .continuous))
+            .shadow(color: Aurea.gold.opacity(0.35),
+                    radius: 8, y: 2)
             .accessibilityIdentifier(
                 "credits-plan-\(row.plan.name)")
             if pendingPlanName == row.plan.name {
@@ -1092,30 +1424,39 @@ struct AureaChatHomeView: View {
                     }
                     pendingPlanName = nil
                 }
-                .font(.footnote.weight(.bold))
-                .foregroundStyle(Theme.ink)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(.black)
                 .frame(maxWidth: .infinity,
-                       minHeight: 44)
-                .background(Aurea.gold.opacity(0.35),
+                       minHeight: 52)
+                .background(Aurea.gold,
                             in: RoundedRectangle(
-                                cornerRadius: 12,
+                                cornerRadius: 14,
                                 style: .continuous))
                 .accessibilityIdentifier(
                     "credits-plan-confirm-"
                     + row.plan.name)
             }
         }
-        .padding(12)
-        .background(Theme.surface,
-                    in: RoundedRectangle(
-                        cornerRadius: 16,
-                        style: .continuous))
+        .padding(18)
+        .background(
+            LinearGradient(
+                colors: [Theme.surface,
+                         accent.opacity(0.14)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing),
+            in: RoundedRectangle(
+                cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(
-            cornerRadius: 16, style: .continuous)
+            cornerRadius: 20, style: .continuous)
             .strokeBorder(
-                row.plan.isSpecial
-                    ? Aurea.gold : Theme.hairline,
-                lineWidth: row.plan.isSpecial ? 1.5 : 0.5))
+                accent,
+                lineWidth: row.plan.isSpecial
+                    ? 2.5
+                    : (row.recommended ? 2 : 1)))
+        .shadow(color: accent.opacity(
+                    row.plan.isSpecial
+                        || row.recommended ? 0.35 : 0.08),
+                radius: 14, y: 4)
     }
 
     // MARK: - Build 41 search
@@ -1196,15 +1537,33 @@ struct AureaChatHomeView: View {
                 LazyVStack(alignment: .leading, spacing: CGFloat(AureaChatStyle.transcriptSpacing)) {
                     if !searching && !hasConversation { emptyStateLine }
                     if let pinned = prefs.pinnedText {
+                        // 2026-12-25 announcement band:
+                        // megaphone + pinned message,
+                        // one line closed / full open.
                         HStack(spacing: 8) {
-                            Image(systemName: "pin.fill")
+                            Text("📣")
                                 .font(.caption)
-                                .foregroundStyle(Aurea.goldDeep)
+                                .accessibilityLabel(
+                                    AureaChatLineUi
+                                        .announceLabel)
                             Text(pinned)
                                 .font(.footnote)
                                 .foregroundStyle(Theme.ink)
-                                .lineLimit(2)
+                                .lineLimit(AureaChatLineUi
+                                    .announceLineLimit(
+                                        open: pinnedOpen))
                             Spacer(minLength: 0)
+                            Button(pinnedOpen
+                                   ? AureaChatLineUi
+                                       .announceClose
+                                   : AureaChatLineUi
+                                       .announceOpen) {
+                                pinnedOpen.toggle()
+                            }
+                            .font(.caption.bold())
+                            .foregroundStyle(Aurea.goldDeep)
+                            .frame(minWidth: 44,
+                                   minHeight: 44)
                             Button {
                                 prefs.setPinnedText(nil)
                             } label: {
@@ -1243,7 +1602,9 @@ struct AureaChatHomeView: View {
                         bubble(entry.text, mine: entry.fromUser,
                                readState: readStates.indices
                                    .contains(index)
-                                   ? readStates[index] : nil)
+                                   ? readStates[index] : nil,
+                               sentAt: entry.sentAt,
+                               stampIndex: entry.stampIndex)
                     }
                     // Build 64: connect card + clarify
                     // choices under the latest assistant
@@ -1260,7 +1621,7 @@ struct AureaChatHomeView: View {
                     if !shareNotice.isEmpty {
                         bubble(shareNotice, mine: false)
                         if shareNeedsReconsent && !session.prepared && !active {
-                            Button("準備して待機する（画面共有を許可し直す）",
+                            Button("画面共有を始める（許可し直す）",
                                    action: primary)
                                 .buttonStyle(InstrumentKey(fill: Theme.hero))
                                 .font(.subheadline.bold())
@@ -1349,7 +1710,7 @@ struct AureaChatHomeView: View {
                 .font(.footnote).foregroundStyle(Theme.ink2)
             if !session.prepared && !active {
                 Button(action: primary) {
-                    Text("準備して待機する（画面共有）")
+                    Text("画面共有を始める")
                         .font(.footnote.weight(.bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -1371,11 +1732,20 @@ struct AureaChatHomeView: View {
         .accessibilityIdentifier("empty-state-line")
     }
 
-    /// Long-press a bubble to quote-reply or react (build 30).
-    /// The quote preview is secret-redacted; reactions stay in
-    /// this session on this phone only.
+    /// LINE-style bubble: own right / other left with the
+    /// Vert face, 既読 + real time at the bubble's lower
+    /// side (no time when the entry has none -- older
+    /// history and live log lines show none). No
+    /// always-visible action buttons: long-press the
+    /// bubble for the emoji row on top, ＋ for more, then
+    /// 返信 / コピー / シェア / 選択 / ピン留め (LINE-style,
+    /// same shape as Android). Quote / copy / share /
+    /// select text is secret-redacted; emoji stay in
+    /// this session only.
     private func bubble(_ text: String, mine: Bool,
-                        readState: AureaChatUx.ReadState? = nil)
+                        readState: AureaChatUx.ReadState? = nil,
+                        sentAt: Double? = nil,
+                        stampIndex: Int? = nil)
         -> some View {
         HStack(alignment: .top, spacing: 8) {
             if mine { Spacer(minLength: 48) }
@@ -1386,7 +1756,31 @@ struct AureaChatHomeView: View {
             }
             VStack(alignment: mine ? .trailing : .leading,
                    spacing: 3) {
-                Text(text)
+              HStack(alignment: .bottom, spacing: 4) {
+                if mine {
+                    bubbleMeta(readState: readState,
+                               sentAt: sentAt, mine: true)
+                }
+                if mine, let stampIndex,
+                   AureaChatStamps.isValid(stampIndex) {
+                    // Chat stamp: big official-character
+                    // image + the sent word on top. Time /
+                    // read state sit at its lower side and
+                    // the long-press emoji menu below is
+                    // unchanged.
+                    stampFigure(index: stampIndex,
+                                word: text, side: 200,
+                                wordSize: 24)
+                        .accessibilityLabel(
+                            AureaA11y.bubbleLabel(
+                                mine: mine, text: text))
+                } else {
+                Text(mine ? text
+                     : AureaChatUx.formattedReply(
+                        expandedBubbles.contains(text.hashValue)
+                            ? text
+                            : AureaChatUx
+                                .collapsedBubbleText(text)))
                     .font(.subheadline)
                     .lineSpacing(CGFloat(
                         AureaChatStyle.bubbleLineSpacing))
@@ -1409,92 +1803,307 @@ struct AureaChatHomeView: View {
                             radius: 6, y: 2)
                     .accessibilityLabel(AureaA11y.bubbleLabel(
                         mine: mine, text: text))
-                HStack(spacing: 6) {
-                    if let reaction = reactions[text] {
-                        Text(reaction).font(.caption)
-                    }
-                    if mine, let readState {
-                        Text(AureaChatUx.readLabel(readState))
-                            .font(.caption2)
-                            .foregroundStyle(Theme.ink2)
-                    }
-                    if AureaChatUx.canQuote(text) {
-                        // Build 64: icon+label chips, 44pt
-                        // targets; pinned gets the gold
-                        // fill/frame. Read receipt above
-                        // stays plain text, never a button.
-                        let pinned = AureaChatPin.matches(
-                            entryText: text,
-                            pinned: prefs.pinnedText)
-                        Button {
-                            prefs.setPinnedText(
-                                AureaChatPin.toggled(
-                                    current: prefs.pinnedText,
-                                    tapped: text))
-                        } label: {
-                            Label(
-                                AureaChatPin.chipLabel(
-                                    isPinned: pinned),
-                                systemImage: pinned
-                                    ? "pin.fill" : "pin")
-                                .font(.caption.weight(.semibold))
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true,
-                                           vertical: false)
-                                .padding(.horizontal, 10)
-                                .frame(minHeight: CGFloat(
-                                    AureaA11y.minTapTarget))
-                                .background(
-                                    pinned
-                                        ? Aurea.gold.opacity(0.25)
-                                        : Theme.surface,
-                                    in: Capsule())
-                                .overlay(Capsule().strokeBorder(
-                                    pinned ? Aurea.gold
-                                        : Theme.hairline,
-                                    lineWidth: pinned ? 1.2 : 0.5))
+                }
+                if !mine {
+                    bubbleMeta(readState: nil,
+                               sentAt: sentAt, mine: false)
+                }
+              }
+                if !mine, AureaChatUx.isLongBubble(text) {
+                    Button {
+                        if expandedBubbles
+                            .contains(text.hashValue) {
+                            expandedBubbles
+                                .remove(text.hashValue)
+                        } else {
+                            expandedBubbles
+                                .insert(text.hashValue)
                         }
-                        .foregroundStyle(pinned ? Aurea.goldDeep
-                                                : Theme.ink2)
-                        .accessibilityLabel(AureaA11y.pinLabel(
-                            isPinned: pinned))
+                    } label: {
+                        Text(expandedBubbles
+                                .contains(text.hashValue)
+                             ? AureaChatUx.readLessLabel
+                             : AureaChatUx.readMoreLabel)
+                            .font(.caption.bold())
+                            .foregroundStyle(Aurea.goldDeep)
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .accessibilityIdentifier("bubble-read-more")
+                }
+                // 2026-12-25: no always-visible pin /
+                // quote chips -- 44pt buttons under every
+                // bubble squeezed the conversation. Both
+                // live in the long-press menu now (返信 /
+                // ピン留め); only a tiny mark remains
+                // when actually pinned or reacted to.
+                let pinned = AureaChatPin.matches(
+                    entryText: text,
+                    pinned: prefs.pinnedText)
+                if pinned || reactions[text] != nil {
+                    HStack(spacing: 4) {
+                        if pinned {
+                            Image(systemName: "pin.fill")
+                                .font(.caption2)
+                                .foregroundStyle(
+                                    Aurea.goldDeep)
+                                .accessibilityLabel(
+                                    AureaChatPin.chipLabel(
+                                        isPinned: true))
+                        }
+                        if let reaction = reactions[text] {
+                            Text(reaction).font(.caption)
+                        }
+                    }
+                }
+                // 2026-12-25 link preview card
+                // (AureaChatLineUi): host only, the page
+                // is never fetched; tapping opens it.
+                if let preview = AureaChatLineUi
+                    .linkPreview(text),
+                   let url = URL(string: preview.url) {
+                    Link(destination: url) {
+                        VStack(alignment: .leading,
+                               spacing: 2) {
+                            Text("🔗 " + preview.host)
+                                .font(.subheadline.bold())
+                                .foregroundStyle(
+                                    Aurea.goldDeep)
+                            Text(preview.url)
+                                .font(.caption)
+                                .foregroundStyle(Theme.ink2)
+                                .lineLimit(1)
+                            Text(AureaChatLineUi
+                                .linkPreviewNote)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.ink2)
+                        }
+                        .frame(maxWidth: .infinity,
+                               alignment: .leading)
+                        .padding(12)
+                        .background(Theme.surface,
+                            in: RoundedRectangle(
+                                cornerRadius: 14,
+                                style: .continuous))
+                        .overlay(RoundedRectangle(
+                            cornerRadius: 14,
+                            style: .continuous)
+                            .strokeBorder(Aurea.violet
+                                .opacity(0.6), lineWidth: 1))
+                    }
+                    .accessibilityLabel(
+                        "リンク " + preview.host)
+                }
+            }
+            .contextMenu {
+                // Emoji row first (ControlGroup renders the
+                // compact horizontal row inside the menu);
+                // ＋ opens the rest. No text label for emoji.
+                ControlGroup {
+                    ForEach(AureaChatUx.longPressMenuItems,
+                            id: \.self) { reaction in
                         Button {
-                            quoteText =
-                                AureaChatUx.quotePreview(text)
+                            reactions[text] =
+                                AureaChatUx.toggledReaction(
+                                    current: reactions[text],
+                                    tapped: reaction)
+                        } label: {
+                            Text(reaction)
+                        }
+                        .accessibilityLabel(
+                            AureaA11y.reactionLabel(reaction))
+                    }
+                }
+                Divider()
+                if AureaChatUx.canQuote(text) {
+                    Button {
+                        quoteText =
+                            AureaChatUx.quotePreview(text)
+                        composerFocused = true
+                    } label: {
+                        Label(AureaChatUx.replyMenuLabel,
+                              systemImage:
+                                "arrowshape.turn.up.left")
+                    }
+                }
+                Button {
+                    UIPasteboard.general.string =
+                        AureaChatUx.menuText(text)
+                } label: {
+                    Label(AureaChatUx.copyMenuLabel,
+                          systemImage: "doc.on.doc")
+                }
+                ShareLink(item: AureaChatUx.menuText(text)) {
+                    Label(AureaChatUx.shareMenuLabel,
+                          systemImage: "square.and.arrow.up")
+                }
+                Button {
+                    selectSheetText =
+                        AureaChatUx.menuText(text)
+                    selectSheetCopied = false
+                    showSelectSheet = true
+                } label: {
+                    Label(AureaChatUx.selectMenuLabel,
+                          systemImage: "text.cursor")
+                }
+                if AureaChatUx.canQuote(text) {
+                    let pinned = AureaChatPin.matches(
+                        entryText: text,
+                        pinned: prefs.pinnedText)
+                    Button {
+                        prefs.setPinnedText(
+                            AureaChatPin.toggled(
+                                current: prefs.pinnedText,
+                                tapped: text))
+                    } label: {
+                        Label(AureaA11y.pinLabel(
+                                isPinned: pinned),
+                              systemImage: pinned
+                                ? "pin.slash" : "pin")
+                    }
+                }
+                // 2026-12-25 menu grid extras
+                // (AureaChatLineUi): only the items this
+                // menu did not have. メモ保存 is a real
+                // on-device save; the rest are 準備中 and
+                // only explain themselves. (contextMenu
+                // has no grid, so these are rows here;
+                // the Friends screen shows the grid.)
+                Divider()
+                ForEach(AureaChatLineUi.aiChatExtras) {
+                    item in
+                    Button {
+                        if item.id == "remind" {
+                            prefs.addMemoryNote(
+                                "リマインド: "
+                                + AureaChatUx.menuText(text))
+                            chatLineNotice =
+                                "リマインドを保存しました（端末内のみ）。"
+                        } else if item.id == "recall" {
+                            chatLineNotice =
+                                AureaChatUx.canRecall(
+                                    mine: mine, sentAt: sentAt,
+                                    now: Date()
+                                        .timeIntervalSince1970)
+                                ? AureaChatUx.recalledLabel
+                                  + "（端末内のみ）"
+                                : "取り消せるのは自分の送信分だけです（24時間以内）。"
+                        } else if item.id == "team" {
+                            draft = "この会話からエージェントチームを結成して："
+                                + AureaChatUx.menuText(text)
                             composerFocused = true
-                        } label: {
-                            Label(AureaChatUx.quoteLabel,
-                                  systemImage:
-                                    "arrowshape.turn.up.left")
-                                .font(.caption.weight(.semibold))
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true,
-                                           vertical: false)
-                                .padding(.horizontal, 10)
-                                .frame(minHeight: CGFloat(
-                                    AureaA11y.minTapTarget))
-                                .background(Theme.surface,
-                                            in: Capsule())
-                                .overlay(Capsule().strokeBorder(
-                                    Theme.hairline, lineWidth: 0.5))
+                        } else if item.id == "memo" {
+                            prefs.addMemoryNote(
+                                AureaChatUx.menuText(text))
+                            chatLineNotice =
+                                "メモに保存しました（端末内のみ）。"
+                        } else {
+                            chatLineNotice = item.noteJa
                         }
-                        .foregroundStyle(Theme.ink2)
-                        .accessibilityLabel("引用して返信")
+                    } label: {
+                        Label(
+                            item.label(lang: "ja")
+                                + (item.preparing
+                                   ? "（準備中）" : ""),
+                            systemImage: item.id == "memo"
+                                ? "note.text"
+                                : "hourglass")
                     }
                 }
             }
             if !mine { Spacer(minLength: 48) }
         }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
-        .contextMenu {
-            ForEach(AureaChatUx.longPressMenuItems,
-                    id: \.self) { reaction in
-                Button(reaction) {
-                    reactions[text] = AureaChatUx.toggledReaction(
-                        current: reactions[text], tapped: reaction)
+    }
+
+    /// 既読 over time at the bubble's lower side, LINE
+    /// style. Either part is omitted when it has no real
+    /// value, so old history shows no invented time.
+    @ViewBuilder
+    private func bubbleMeta(
+        readState: AureaChatUx.ReadState?,
+        sentAt: Double?, mine: Bool
+    ) -> some View {
+        let time = AureaChatUx.timeLabel(sentAt: sentAt)
+        if readState != nil || time != nil {
+            VStack(alignment: mine ? .trailing : .leading,
+                   spacing: 1) {
+                if mine, let readState {
+                    Text(AureaChatUx.readLabel(readState))
                 }
+                if let time { Text(time) }
+            }
+            .font(.caption2)
+            .foregroundStyle(Theme.ink2)
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityIdentifier(
+                mine ? "bubble-meta-mine"
+                     : "bubble-meta-other")
+        }
+    }
+
+    /// 選択 sheet: the message as selectable text, so a
+    /// part can be picked and copied / shared (iOS text selection
+    /// inside a bubble itself is not available).
+    private var selectTextSheet: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(AureaChatUx.selectMenuLabel)
+                    .font(.headline)
+                    .foregroundStyle(Theme.ink)
+                Spacer()
+                Button("閉じる") {
+                    showSelectSheet = false
+                }
+                .font(.subheadline.weight(.semibold))
+                .frame(minHeight: CGFloat(
+                    AureaA11y.minTapTarget))
+            }
+            ScrollView {
+                Text(selectSheetText)
+                    .font(.body)
+                    .foregroundStyle(Theme.ink)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity,
+                           alignment: .leading)
+            }
+            HStack(spacing: 12) {
+                Text("長押しで部分を選んでコピー・シェアできます。")
+                    .font(.caption)
+                    .foregroundStyle(Theme.ink2)
+                Spacer()
+                Button {
+                    UIPasteboard.general.string =
+                        selectSheetText
+                    selectSheetCopied = true
+                } label: {
+                    Label(selectSheetCopied
+                            ? "コピーしました" : "全文コピー",
+                          systemImage: "doc.on.doc")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .frame(minHeight: CGFloat(
+                    AureaA11y.minTapTarget))
+                .accessibilityIdentifier(
+                    "select-sheet-copy-all")
+                ShareLink(item: selectSheetText) {
+                    Label("全文シェア",
+                          systemImage:
+                            "square.and.arrow.up")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .frame(minHeight: CGFloat(
+                    AureaA11y.minTapTarget))
+                .accessibilityIdentifier(
+                    "select-sheet-share-all")
             }
         }
+        .padding(20)
+        .frame(maxWidth: .infinity,
+               maxHeight: .infinity,
+               alignment: .topLeading)
+        .background(Theme.paper)
+        .presentationDetents([.medium, .large])
+        .accessibilityIdentifier("select-text-sheet")
     }
 
     private var quoteBar: some View {
@@ -1555,6 +2164,107 @@ struct AureaChatHomeView: View {
         }
         .padding(.top, 6)
         .accessibilityIdentifier("suggestion-chips")
+    }
+
+    /// 2026-12-25 AI suggestion bar under the composer
+    /// (AureaChatLineUi): お願い / 日程調整 / 返信提案 /
+    /// 話題提案. Tapping only fills a draft; sending
+    /// stays the user's own tap.
+    private var aiSuggestionBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(AureaChatLineUi.aiSuggestions) {
+                    suggestion in
+                    Button {
+                        draft = suggestion.draftJa
+                        composerFocused = true
+                    } label: {
+                        Text("✦ "
+                             + suggestion.label(lang: "ja"))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true,
+                                       vertical: false)
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: CGFloat(
+                        AureaA11y.minTapTarget))
+                    .background(Theme.key, in: Capsule())
+                    .overlay(Capsule().strokeBorder(
+                        Aurea.violet.opacity(0.6),
+                        lineWidth: 1))
+                }
+            }
+            .padding(.horizontal, 12)
+        }
+        .padding(.top, 2).padding(.bottom, 4)
+        .accessibilityIdentifier("ai-suggestion-bar")
+    }
+
+    /// Chat work bar (2026-12-26): task chips above the
+    /// composer. Tapping only fills a prompt starter;
+    /// sending stays the user's tap. Status shows the
+    /// real draft length / quote state.
+    private var chatWorkbar: some View {
+        let lang = AureaChatWorkbar.currentLang()
+        return VStack(alignment: .leading, spacing: 2) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(0..<AureaChatWorkbar.taskCount,
+                            id: \.self) { index in
+                        Button {
+                            draft = AureaChatWorkbar
+                                .filledDraft(
+                                    current: draft,
+                                    task: index, lang: lang)
+                            composerFocused = true
+                        } label: {
+                            Text(AureaChatWorkbar.label(
+                                index, lang: lang))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true,
+                                           vertical: false)
+                        }
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: CGFloat(
+                            AureaA11y.minTapTarget))
+                        .background(Theme.key, in: Capsule())
+                        .overlay(Capsule().strokeBorder(
+                            Aurea.gold.opacity(0.55),
+                            lineWidth: 1))
+                        .accessibilityIdentifier(
+                            "workbar-chip-\(index)")
+                    }
+                    if !draft.isEmpty {
+                        Button(AureaChatWorkbar
+                            .words(lang: lang)[9]) {
+                            draft = ""
+                            composerFocused = true
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.ink2)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: CGFloat(
+                            AureaA11y.minTapTarget))
+                        .accessibilityIdentifier(
+                            "workbar-clear")
+                    }
+                }
+                .padding(.horizontal, 12)
+            }
+            Text(AureaChatWorkbar.statusText(
+                draft: draft, attached: 0,
+                quoting: quoteText != nil, lang: lang))
+                .font(.caption2)
+                .foregroundStyle(Theme.ink2)
+                .padding(.horizontal, 16)
+                .lineLimit(1)
+        }
+        .padding(.top, 4)
+        .accessibilityIdentifier("chat-workbar")
     }
 
     /// Build 64 clarify/connect choices: capsule chips
@@ -2017,86 +2727,108 @@ struct AureaChatHomeView: View {
         .padding(.horizontal, 16).padding(.top, 6)
     }
 
+    // MARK: - Chat share bar (2026-12-25)
+
+    /// Screen share / app operation, one tap from the
+    /// chat screen: the bar sits directly above the
+    /// composer. Start goes straight to the OS picker
+    /// (primary); while sharing or operating it shows
+    /// the state and a stop button. Broadcast stop is
+    /// the system picker's own tap, so that button
+    /// opens the share sheet with the picker first.
+    private var chatShareBar: some View {
+        let bar = AureaBroadcastCopy.chatBar(
+            emergencyStopped: safety.emergencyStopped,
+            operationActive: active,
+            phase: broadcastState.phase)
+        return HStack(spacing: 10) {
+            Image(systemName: bar.sharing
+                  ? "rectangle.on.rectangle.fill"
+                  : "rectangle.on.rectangle")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(bar.sharing
+                                 ? Theme.stop : Aurea.gold)
+            Text(bar.status)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+            if bar.sharing {
+                Circle().fill(Theme.stop)
+                    .frame(width: 9, height: 9)
+            }
+            Spacer(minLength: 0)
+            Button {
+                switch bar.action {
+                case .start, .stopOperation:
+                    primary()
+                case .stopBroadcast:
+                    showBroadcast = true
+                case .disabled:
+                    break
+                }
+            } label: {
+                Text(bar.button)
+                    .font(.subheadline.weight(.bold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+                    .background(
+                        bar.action == .disabled
+                            ? Theme.key
+                            : bar.sharing
+                                ? Theme.stop : Aurea.gold,
+                        in: Capsule())
+                    .foregroundStyle(
+                        bar.action == .disabled
+                            ? Theme.ink2
+                            : bar.sharing
+                                ? .white : .black)
+            }
+            .disabled(bar.action == .disabled)
+            .accessibilityIdentifier("chat-share-button")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 4)
+        .background(Theme.surface,
+                    in: RoundedRectangle(
+                        cornerRadius: 18,
+                        style: .continuous))
+        .overlay(RoundedRectangle(
+            cornerRadius: 18, style: .continuous)
+            .strokeBorder(
+                bar.sharing ? Theme.stop
+                    : Theme.hairline,
+                lineWidth: bar.sharing ? 1 : 0.5))
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .accessibilityIdentifier("chat-share-bar")
+        .task {
+            while !Task.isCancelled {
+                broadcastState.refreshPhaseOnly()
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
     // MARK: - Composer
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 6) {
+            // Chat "+" (2026-12-26 reorg): only what
+            // the conversation needs. Everything else
+            // lives in the top-left menu.
             Menu {
-                Button(AureaUnifiedHub.menuLabel,
-                       systemImage: "square.grid.2x2.fill") {
-                    showUnifiedHub = true
+                Button(AureaMenuLabels.label("photoVideo"),
+                       systemImage: "photo") {
+                    showPhotoPicker = true
                 }
-                Button("写真・動画を送る", systemImage: "photo") { showPhotoPicker = true }
-                Button("ファイルを送る", systemImage: "doc") { showFilePicker = true }
-                Button(AureaVoiceMemoReal.menuLabel,
-                       systemImage: "waveform") { showVoiceMemo = true }
-                Button(AureaChatSummary.label,
-                       systemImage: "list.bullet.rectangle") {
-                    showSummary = true
+                Button(AureaMenuLabels.label("fileSend"),
+                       systemImage: "doc") {
+                    showFilePicker = true
                 }
-                Button(AureaMemoryNotes.label,
-                       systemImage: "brain.head.profile") {
-                    showMemory = true
-                }
-                Button("共同共有・画面共有",
-                       systemImage: "person.2") { showSharedSpace = true }
-                Button("スマホPC連動（準備中）",
-                       systemImage: "laptopcomputer.and.iphone") {
-                    showPhonePcLink = true
-                }
-                Button(AureaBroadcastCopy.title,
-                       systemImage: "rectangle.on.rectangle") {
-                    showBroadcast = true
-                }
-                Button("セットアップ", systemImage: "wrench.and.screwdriver", action: openSetup)
-                Button("詳細・履歴", systemImage: "clock.arrow.circlepath", action: openDetails)
-                Button("承認と安全・ログイン", systemImage: "shield.lefthalf.filled", action: openSettings)
-                Button("アフィリエイトコードのプレゼント", systemImage: "gift.fill") { showGift = true }
-                Button(AureaConnectEntrance.menuLabel,
-                       systemImage: "link") { showConnectGuide = true }
-                Button(AureaSharedInbox.menuLabel,
-                       systemImage: "safari") {
-                    showBrowserGuide = true
-                }
-                Button(AureaWorkLog.menuLabel,
-                       systemImage: "clock.arrow.circlepath") {
-                    showWorkLog = true
-                }
-                Button(AureaNoticeInbox.menuLabel(
-                    unread: AureaNoticeInbox.unreadCount(
-                        prefs.notices)),
-                       systemImage: "bell") {
-                    showNotices = true
-                }
-                Button(AureaCreditsPlan.menuLabel,
-                       systemImage: "creditcard") {
-                    showCredits = true
-                }
-                Button(AureaTodaySummary.menuLabel,
-                       systemImage: "sun.max") {
-                    allInOneSection = .today
-                }
-                Button(AureaApprovalInbox.menuLabel(
-                    pending: engine.pendingApproval == nil
-                        ? 0 : 1),
-                       systemImage: "checkmark.shield") {
-                    allInOneSection = .approvals
-                }
-                Button(AureaServiceEntrances.menuLabel,
-                       systemImage: "square.grid.2x2") {
-                    allInOneSection = .services
-                }
-                Button(AureaHelpGuide.menuLabel,
-                       systemImage: "questionmark.circle") {
-                    allInOneSection = .help
-                }
-                Button(AureaRunAi.menuLabel,
-                       systemImage: "play.circle") {
-                    showSellDesk = true
-                }
-                Button(AureaAgentNext.menuLabel,
-                       systemImage: "clock") {
-                    showAgentNext = true
+                Button(AureaMenuLabels.label("voiceMemo"),
+                       systemImage: "waveform") {
+                    showVoiceMemo = true
                 }
             } label: {
                 Image(systemName: "plus")
@@ -2107,6 +2839,27 @@ struct AureaChatHomeView: View {
             }
             .accessibilityIdentifier("composer-plus")
             .accessibilityLabel("その他")
+
+            // Chat stamps (2026-12-26): smiley button
+            // beside the input opens the stamp panel
+            // under the composer.
+            Button {
+                showStampPanel.toggle()
+                if showStampPanel { composerFocused = false }
+            } label: {
+                Image(systemName: "face.smiling")
+                    .font(.body.weight(.semibold))
+                    .frame(width: CGFloat(AureaA11y.minTapTarget), height: CGFloat(AureaA11y.minTapTarget))
+                    .background(showStampPanel
+                                ? Aurea.gold.opacity(0.35)
+                                : Theme.key, in: Circle())
+                    .foregroundStyle(Theme.ink)
+            }
+            .buttonStyle(AureaMicroPressStyle())
+            .accessibilityIdentifier("composer-stamps")
+            .accessibilityLabel(AureaChatStamps
+                .stampsLabel(lang: AureaChatStamps
+                    .currentLang()))
 
             TextField("AUREAに指示する", text: $draft, axis: .vertical)
                 .lineLimit(1...4)
@@ -2121,6 +2874,7 @@ struct AureaChatHomeView: View {
                     .frame(width: CGFloat(AureaA11y.minTapTarget), height: CGFloat(AureaA11y.minTapTarget))
                     .foregroundStyle(Theme.ink2)
             }
+            .buttonStyle(AureaMicroPressStyle())
             .accessibilityIdentifier("composer-mic")
             .accessibilityLabel("マイクで話す")
 
@@ -2135,6 +2889,7 @@ struct AureaChatHomeView: View {
                                      : canSend ? .black : Theme.ink2)
             }
             .disabled(composerAction == .disabled)
+            .buttonStyle(AureaMicroPressStyle())
             .accessibilityIdentifier("chat-send")
             .accessibilityLabel(composerAction == .stop ? "停止" : "送信")
         }
@@ -2145,6 +2900,179 @@ struct AureaChatHomeView: View {
         .shadow(color: Aurea.violet.opacity(0.16),
                 radius: 10, y: 3)
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 6)
+    }
+
+    // MARK: - Chat stamps (2026-12-26)
+
+    /// One stamp: big official-character image with the
+    /// short word over the top (panel cell and sent
+    /// bubble share this shape).
+    private func stampFigure(index: Int, word: String,
+                             side: CGFloat?,
+                             wordSize: CGFloat)
+        -> some View {
+        ZStack(alignment: .top) {
+            Image(AureaChatStamps.imageName(index))
+                .resizable().scaledToFill()
+            LinearGradient(
+                colors: [.black.opacity(0.42), .clear],
+                startPoint: .top, endPoint: .bottom)
+                .frame(height: wordSize * 2.2)
+            Text(word)
+                .font(.system(size: wordSize,
+                              weight: .heavy))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.65),
+                        radius: 3, y: 1)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, 4)
+                .padding(.top, 6)
+        }
+        .frame(width: side, height: side)
+        .aspectRatio(1, contentMode: .fit)
+        .clipShape(RoundedRectangle(
+            cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(
+            cornerRadius: 16, style: .continuous)
+            .strokeBorder(Aurea.gold.opacity(0.65),
+                          lineWidth: 1.5))
+    }
+
+    /// Stamp panel under the composer: history tab +
+    /// stamp-set tab on top, store entry (in
+    /// preparation, disabled) at the right, 4-column
+    /// grid. Labels and words follow the in-app
+    /// 16-language setting.
+    private var stampPanel: some View {
+        let lang = AureaChatStamps.currentLang()
+        let shown = stampTabHistory
+            ? stampRecent
+            : Array(0..<AureaChatStamps.count)
+        return VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Button {
+                    stampTabHistory = true
+                } label: {
+                    Image(systemName: "clock")
+                        .font(.body.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                        .background(
+                            stampTabHistory
+                                ? Aurea.gold.opacity(0.3)
+                                : Color.clear,
+                            in: RoundedRectangle(
+                                cornerRadius: 12))
+                        .foregroundStyle(Theme.ink)
+                }
+                .accessibilityIdentifier("stamp-tab-history")
+                .accessibilityLabel(AureaChatStamps
+                    .historyLabel(lang: lang))
+                Button {
+                    stampTabHistory = false
+                } label: {
+                    Image(AureaChatStamps.imageName(0))
+                        .resizable().scaledToFill()
+                        .frame(width: 36, height: 36)
+                        .clipShape(RoundedRectangle(
+                            cornerRadius: 9))
+                        .padding(4)
+                        .background(
+                            stampTabHistory
+                                ? Color.clear
+                                : Aurea.gold.opacity(0.3),
+                            in: RoundedRectangle(
+                                cornerRadius: 12))
+                }
+                .accessibilityIdentifier("stamp-tab-set")
+                .accessibilityLabel(AureaChatStamps
+                    .stampsLabel(lang: lang))
+                Spacer(minLength: 0)
+                // Store entry: in preparation, disabled.
+                HStack(spacing: 6) {
+                    Image(systemName: "bag")
+                    Text(AureaChatStamps
+                        .storeLabel(lang: lang))
+                    Text(AureaChatStamps
+                        .preparingLabel(lang: lang))
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Theme.key, in: Capsule())
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.ink2)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .overlay(Capsule().strokeBorder(
+                    Theme.hairline, lineWidth: 1))
+                .opacity(0.75)
+                .accessibilityIdentifier("stamp-store")
+                .accessibilityLabel(
+                    AureaChatStamps.storeLabel(lang: lang)
+                    + " " + AureaChatStamps
+                        .preparingLabel(lang: lang))
+            }
+            if shown.isEmpty {
+                Text(AureaChatStamps
+                    .noHistoryLabel(lang: lang))
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                    .frame(maxWidth: .infinity,
+                           minHeight: 44)
+            } else {
+                LazyVGrid(
+                    columns: Array(
+                        repeating: GridItem(
+                            .flexible(), spacing: 8),
+                        count: 4),
+                    spacing: 8) {
+                    ForEach(shown, id: \.self) { index in
+                        Button {
+                            sendStamp(index)
+                        } label: {
+                            stampFigure(
+                                index: index,
+                                word: AureaChatStamps
+                                    .word(index, lang: lang),
+                                side: nil, wordSize: 15)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier(
+                            "stamp-cell-\(index)")
+                        .accessibilityLabel(AureaChatStamps
+                            .word(index, lang: lang))
+                    }
+                }
+            }
+        }
+        .padding(10)
+        .background(Theme.surface, in: RoundedRectangle(
+            cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(
+            cornerRadius: 18, style: .continuous)
+            .strokeBorder(Aurea.gold.opacity(0.35),
+                          lineWidth: 1))
+        .padding(.horizontal, 12).padding(.bottom, 6)
+        .accessibilityIdentifier("stamp-panel")
+    }
+
+    /// Send a stamp: the word goes through the existing
+    /// send path exactly like typed text (so AUREA
+    /// answers and the emergency-stop behaviour is
+    /// unchanged); the history entry carries the stamp
+    /// index so the bubble renders big. A stamp is
+    /// standalone, so any quote is dropped.
+    private func sendStamp(_ index: Int) {
+        guard AureaChatStamps.isValid(index) else { return }
+        let word = AureaChatStamps.word(
+            index, lang: AureaChatStamps.currentLang())
+        guard !word.isEmpty else { return }
+        stampRecent = AureaChatStamps.pushRecent(
+            stampRecent, index)
+        AureaChatStamps.saveRecent(stampRecent)
+        quoteText = nil
+        sendGoal(word, stampIndex: index)
     }
 
     /// Build 83: typing "/" in the composer lists the
@@ -2621,7 +3549,8 @@ struct AureaChatHomeView: View {
         sendGoal(goal)
     }
 
-    private func sendGoal(_ goal: String) {
+    private func sendGoal(_ goal: String,
+                          stampIndex: Int? = nil) {
         // Build 83 slash commands. Unknown slash words
         // fall through to normal chat below.
         if let parsed = AureaSlashCommands.parse(goal) {
@@ -2714,7 +3643,8 @@ struct AureaChatHomeView: View {
         prefs.appendHistory(
             fromUser: true,
             text: AureaChatUx.quoteHistoryText(
-                quote: quote, newText: goal))
+                quote: quote, newText: goal),
+            stampIndex: stampIndex)
         // A manual instruction starts a fresh conversation count.
         conversationTurns = 0
         composerFocused = false
@@ -2728,7 +3658,85 @@ struct AureaChatHomeView: View {
                     notes: prefs.memoryNotes))
             return
         }
+        // AI電話 (2026-12-25, 準備中): a call instruction
+        // becomes a confirm card above the composer.
+        // Nothing dials until approval, and approval
+        // still only reports preparing until the real
+        // line contract and call E2E are done.
+        if let pending = pendingAiPhoneCall,
+           let filled = AureaAiPhoneCall.fillNumber(
+               pending, from: goal) {
+            pendingAiPhoneCall = filled
+            prefs.appendHistory(
+                fromUser: false,
+                text: AureaAiPhoneCall
+                    .confirmCardText(filled))
+            return
+        }
+        if let call = AureaAiPhoneCall.parse(goal) {
+            pendingAiPhoneCall = call
+            prefs.appendHistory(
+                fromUser: false,
+                text: AureaAiPhoneCall
+                    .confirmCardText(call))
+            return
+        }
         engine.start(session: session, goal: goal)
+    }
+
+    // AI電話 confirm card (準備中): recipient / number /
+    // purpose, approval required, emergency stop blocks.
+    private func aiPhoneCallCard(
+        _ call: AureaAiPhoneCall.Draft
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(AureaAiPhoneCall.confirmCardText(call))
+                .font(.subheadline)
+                .foregroundStyle(Theme.ink)
+                .frame(maxWidth: .infinity,
+                       alignment: .leading)
+            HStack(spacing: 10) {
+                Button(AureaAiPhoneCall.approveLabel) {
+                    if safety.emergencyStopped {
+                        prefs.appendHistory(
+                            fromUser: false,
+                            text: AureaAiPhoneCall
+                                .emergencyStoppedText)
+                        return
+                    }
+                    pendingAiPhoneCall = nil
+                    prefs.appendHistory(
+                        fromUser: false,
+                        text: AureaAiPhoneCall
+                            .approvedReport(call))
+                }
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .foregroundStyle(Color.black)
+                .background(AureaReadable.gold,
+                            in: Capsule())
+                .disabled(!call.isComplete)
+                .opacity(call.isComplete ? 1 : 0.45)
+                .accessibilityIdentifier(
+                    "ai-phone-call-approve")
+                Button(AureaAiPhoneCall.cancelLabel) {
+                    pendingAiPhoneCall = nil
+                    prefs.appendHistory(
+                        fromUser: false,
+                        text: AureaAiPhoneCall
+                            .cancelledText)
+                }
+                .font(.headline)
+                .frame(minWidth: 88, minHeight: 48)
+                .foregroundStyle(Theme.ink)
+                .accessibilityIdentifier(
+                    "ai-phone-call-cancel")
+            }
+        }
+        .padding(14)
+        .aureaReadableCard()
+        .padding(.horizontal, 12)
+        .accessibilityIdentifier("ai-phone-call-card")
     }
 
     // MARK: - Bottom nav (build 91: sample 4 tabs)
@@ -2754,6 +3762,7 @@ struct AureaChatHomeView: View {
         showProfile = false
         showPlace = false
         showMenu = false
+        showLocationShare = false
         DispatchQueue.main.asyncAfter(
             deadline: .now() + 0.35) { open() }
     }
@@ -2778,6 +3787,36 @@ struct AureaChatHomeView: View {
             openPhoneDesk: {
                 switchSheet { showPhoneDesk = true }
             },
+            openFriends: {
+                switchSheet { showFriends = true }
+            },
+            openOpenRooms: {
+                switchSheet { showOpenRooms = true }
+            },
+            openUserIdSearch: {
+                switchSheet { showUserIdSearch = true }
+            },
+            openCloudWindows: {
+                switchSheet { showCloudWindows = true }
+            },
+            openAgentInbox: {
+                switchSheet { showAgentInbox = true }
+            },
+            openAgentNotifications: {
+                switchSheet { showAgentNotifications = true }
+            },
+            openTalkCashback: {
+                switchSheet { showTalkCashback = true }
+            },
+            openBulkAccountWizard: {
+                switchSheet { showBulkAccountWizard = true }
+            },
+            openCommandTower: {
+                switchSheet { showCommandTower = true }
+            },
+            openPhoneCleanup: {
+                switchSheet { showPhoneCleanup = true }
+            },
             onChat: { showProfile = false },
             onPlace: { switchSheet { showPlace = true } },
             onOther: { switchSheet { showMenu = true } })
@@ -2791,6 +3830,11 @@ struct AureaChatHomeView: View {
             openSharedSpace: {
                 switchSheet { showSharedSpace = true }
             },
+            openLocationShare: {
+                switchSheet {
+                    showLocationShare = true
+                }
+            },
             onChat: { showPlace = false },
             onProfile: { switchSheet { showProfile = true } },
             onOther: { switchSheet { showMenu = true } })
@@ -2798,86 +3842,318 @@ struct AureaChatHomeView: View {
 
     // MARK: - Sheets
 
+    // Menu row: icon + name + preparing pill +
+    // chevron, like a settings list. Labels are
+    // 16-language (AureaMenuLabels).
+    private func menuItemRow(
+        _ item: AureaMenuLabels.MenuItem
+    ) -> some View {
+        Button { openMenuItem(item) } label: {
+            HStack(spacing: 14) {
+                Image(systemName: item.id == "screenShare"
+                      && active
+                      ? "stop.circle" : item.icon)
+                    .font(.body)
+                    .frame(width: 26)
+                    .foregroundStyle(Theme.ink)
+                Text(menuItemTitle(item))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                if item.preparing {
+                    Text(AureaMenuLabels
+                        .label("preparing"))
+                        .font(.caption2.weight(.bold))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true,
+                                   vertical: false)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            Aurea.warn.opacity(0.18),
+                            in: Capsule())
+                        .foregroundStyle(Aurea.warn)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.ink2)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("menu-item-\(item.id)")
+    }
+
+    private func menuItemTitle(
+        _ item: AureaMenuLabels.MenuItem
+    ) -> String {
+        if item.id == "screenShare" && active {
+            return AureaMenuLabels.label("stopShare")
+        }
+        var title = AureaMenuLabels.displayLabel(item)
+        if item.id == "approvals",
+           engine.pendingApproval != nil {
+            title += " (1)"
+        }
+        if item.id == "notices" {
+            let unread = AureaNoticeInbox
+                .unreadCount(prefs.notices)
+            if unread > 0 { title += " (\(unread))" }
+        }
+        return title
+    }
+
+    /// Preparing items without a dedicated sheet:
+    /// name + 準備中 detail, entrance stays.
+    private func preparingDetailText(
+        _ item: AureaMenuLabels.MenuItem
+    ) -> String {
+        let hubIds = [
+            "earnRoutes": "earn_routes",
+            "freeBenefits": "free_benefits",
+            "copyRevenue": "agent_copy_revenue",
+            "gpuSharing": "gpu_sharing",
+            "communityTech": "community_tech",
+            "gallery": "community_growth",
+            "reviewsRevenue": "agent_reviews_revenue",
+            "usefulTools": "useful_tools",
+        ]
+        var lines = [AureaPreparingHub.note]
+        if let hubId = hubIds[item.id],
+           let hub = AureaPreparingHub.item(hubId) {
+            lines.append(AureaPreparingHub
+                .statusLine(hub, receiverConnected: nil))
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private func closeMenuThen(
+        _ open: @escaping () -> Void
+    ) {
+        showMenu = false
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + 0.35) { open() }
+    }
+
+    private func openMenuItem(
+        _ item: AureaMenuLabels.MenuItem
+    ) {
+        menuCounts = AureaMenuLabels.recordUse(item.id)
+        switch item.id {
+        // Preparing detail (no dedicated sheet yet).
+        case "earnRoutes", "freeBenefits",
+             "copyRevenue", "gpuSharing",
+             "communityTech", "gallery",
+             "reviewsRevenue", "usefulTools":
+            preparingMenuItem = item
+        case "talkCashback":
+            closeMenuThen { showTalkCashback = true }
+        case "affiliateAuto":
+            closeMenuThen { showAutoAffiliate = true }
+        case "sellDesk":
+            closeMenuThen { showSellDesk = true }
+        case "credits":
+            closeMenuThen { showCredits = true }
+        case "inviteCode":
+            closeMenuThen { showGift = true }
+        case "commandTower":
+            closeMenuThen { showCommandTower = true }
+        case "agentInbox":
+            closeMenuThen { showAgentInbox = true }
+        case "agentNotifications":
+            closeMenuThen {
+                showAgentNotifications = true
+            }
+        case "cloudWindows":
+            closeMenuThen { showCloudWindows = true }
+        case "bulkAccount":
+            closeMenuThen {
+                showBulkAccountWizard = true
+            }
+        case "connector":
+            closeMenuThen { showConnectGuide = true }
+        case "services":
+            closeMenuThen { allInOneSection = .services }
+        case "schedule":
+            closeMenuThen { showAgentNext = true }
+        case "features":
+            closeMenuThen { showUnifiedHub = true }
+        case "phoneDesk":
+            closeMenuThen { showPhoneDesk = true }
+        case "browserAi":
+            closeMenuThen { showBrowserGuide = true }
+        case "quickTalk":
+            closeMenuThen { showQuickTalkGuide = true }
+        case "workLog":
+            closeMenuThen { showWorkLog = true }
+        case "phonePc":
+            closeMenuThen { showPhonePcLink = true }
+        case "friends":
+            closeMenuThen { showFriends = true }
+        case "openRooms":
+            closeMenuThen { showOpenRooms = true }
+        case "userIdSearch":
+            closeMenuThen { showUserIdSearch = true }
+        case "shared":
+            closeMenuThen { showSharedSpace = true }
+        case "lineMessage":
+            closeMenuThen { showLineMessage = true }
+        case "locationShare":
+            closeMenuThen { showLocationShare = true }
+        case "today":
+            closeMenuThen { allInOneSection = .today }
+        case "notices":
+            closeMenuThen { showNotices = true }
+        case "phoneCleanup":
+            closeMenuThen { showPhoneCleanup = true }
+        case "memory":
+            closeMenuThen { showMemory = true }
+        case "summary":
+            closeMenuThen { showSummary = true }
+        case "voiceMemo":
+            closeMenuThen { showVoiceMemo = true }
+        case "help":
+            closeMenuThen { allInOneSection = .help }
+        case "profile":
+            closeMenuThen { showProfile = true }
+        case "place":
+            closeMenuThen { showPlace = true }
+        case "setup":
+            showMenu = false; openSetup()
+        case "detailsHistory":
+            showMenu = false; openDetails()
+        case "appStore":
+            closeMenuThen {
+                showOfficialAppStore = true
+            }
+        case "approvalSafety":
+            showMenu = false; openSettings()
+        case "approvals":
+            closeMenuThen {
+                allInOneSection = .approvals
+            }
+        case "screenShare":
+            closeMenuThen { primary() }
+        case "emergencyStop":
+            showMenu = false
+            engine.emergencyStop()
+            if active { primary() }
+        default:
+            preparingMenuItem = item
+        }
+    }
+
     private var menuSheet: some View {
-        NavigationStack {
+        let searching = !menuQuery
+            .trimmingCharacters(
+                in: .whitespacesAndNewlines).isEmpty
+        let visible = AureaMenuLabels.filtered(
+            query: menuQuery) {
+            AureaMenuLabels.displayLabel($0)
+        }
+        return NavigationStack {
             List {
                 Section {
-                    Button("プロフィール") {
-                        switchSheet { showProfile = true }
-                    }
-                    Button("場所") {
-                        switchSheet { showPlace = true }
-                    }
-                    Button(AureaUnifiedHub.menuLabel) {
-                        switchSheet { showUnifiedHub = true }
-                    }
-                    Button(AureaCreditsPlan.menuLabel) {
-                        switchSheet { showCredits = true }
-                    }
-                    Button(AureaPhoneDesk.menuLabel) {
-                        switchSheet { showPhoneDesk = true }
-                    }
-                }
-                Section {
-                    Button(active ? "停止する" : "準備して待機する") {
-                        showMenu = false; primary()
-                    }
-                    Button("履歴") { showMenu = false; openDetails() }
-                    Button(AureaChatSearch.label) {
-                        showMenu = false
-                        showSearch = true
-                    }
-                }
-                Section {
-                    Button("セットアップ") { showMenu = false; openSetup() }
-                    Button("詳細・履歴") { showMenu = false; openDetails() }
-                    Button("承認と安全・ログイン") { showMenu = false; openSettings() }
-                    Button(AureaAffiliateFinish.menuLabel) {
-                        showMenu = false; showGift = true
-                    }
-                    Button(AureaVoiceMemoReal.menuLabel) {
-                        showMenu = false; showVoiceMemo = true
-                    }
-                    Button("共同共有・画面共有") {
-                        showMenu = false; showSharedSpace = true
-                    }
-                    Button("スマホPC連動（準備中）") {
-                        showMenu = false; showPhonePcLink = true
-                    }
-                    Button(AureaConnectEntrance.menuLabel) {
-                        showMenu = false; showConnectGuide = true
-                    }
-                    Button(AureaTodaySummary.menuLabel) {
-                        showMenu = false
-                        allInOneSection = .today
-                    }
-                    Button(AureaApprovalInbox.menuLabel(
-                        pending: engine.pendingApproval
-                            == nil ? 0 : 1)) {
-                        showMenu = false
-                        allInOneSection = .approvals
-                    }
-                    Button(AureaServiceEntrances.menuLabel) {
-                        showMenu = false
-                        allInOneSection = .services
-                    }
-                    Button(AureaHelpGuide.menuLabel) {
-                        showMenu = false
-                        allInOneSection = .help
-                    }
-                    Button(AureaRunAi.menuLabel) {
-                        showMenu = false
-                        showSellDesk = true
-                    }
-                    Button(AureaAgentNext.menuLabel) {
-                        showMenu = false
-                        showAgentNext = true
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundStyle(Theme.ink2)
+                        TextField(
+                            AureaMenuLabels
+                                .label("menuSearch"),
+                            text: $menuQuery)
+                            .textInputAutocapitalization(
+                                .never)
+                            .autocorrectionDisabled()
+                            .accessibilityIdentifier(
+                                "menu-search")
+                        if searching {
+                            Button {
+                                menuQuery = ""
+                            } label: {
+                                Image(systemName:
+                                    "xmark.circle.fill")
+                                    .foregroundStyle(
+                                        Theme.ink2)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Clear")
+                        }
                     }
                 }
-                // Build 78: verified official SNS accounts
-                // only; tapping opens the external app /
-                // browser. No preparing label: links work.
-                AureaOfficialSocialSection()
+                if !searching {
+                    // Plan card first (無料プラン /
+                    // 追加のクレジット / 招待), then
+                    // the agent-mail card.
+                    Section {
+                        AureaPlanCardView(
+                            openCredits: {
+                                switchSheet {
+                                    showCredits = true
+                                }
+                            },
+                            openInvite: {
+                                switchSheet {
+                                    showGift = true
+                                }
+                            })
+                        .listRowInsets(EdgeInsets(
+                            top: 8, leading: 12,
+                            bottom: 8, trailing: 12))
+                        .listRowBackground(Color.clear)
+                    }
+                    Section {
+                        AureaAgentMailCard {
+                            switchSheet { showGift = true }
+                        }
+                        .listRowInsets(EdgeInsets(
+                            top: 8, leading: 12,
+                            bottom: 8, trailing: 12))
+                        .listRowBackground(Color.clear)
+                    }
+                    Section(
+                        AureaMenuLabels
+                            .label("catFrequent")) {
+                        ForEach(
+                            AureaMenuLabels.frequentIds(
+                                counts: menuCounts),
+                            id: \.self) { id in
+                            if let item = AureaMenuLabels
+                                .item(id) {
+                                menuItemRow(item)
+                            }
+                        }
+                    }
+                }
+                ForEach(AureaMenuLabels.categories,
+                        id: \.self) { category in
+                    let rows = visible.filter {
+                        $0.category == category
+                    }
+                    if !rows.isEmpty {
+                        Section(
+                            AureaMenuLabels.label(
+                                AureaMenuLabels
+                                    .categoryLabelKey(
+                                        category))) {
+                            ForEach(rows) { item in
+                                menuItemRow(item)
+                            }
+                        }
+                    }
+                }
+                if searching && visible.isEmpty {
+                    Section {
+                        Text(AureaMenuLabels
+                            .label("noResults"))
+                            .foregroundStyle(Theme.ink2)
+                    }
+                }
+                if !searching {
+                    // Verified official SNS accounts
+                    // only; tapping opens the
+                    // external app / browser.
+                    AureaOfficialSocialSection()
+                }
             }
             .environment(\.defaultMinListRowHeight, 52)
             .safeAreaInset(edge: .bottom) {
@@ -2886,8 +4162,30 @@ struct AureaChatHomeView: View {
                     .padding(.vertical, 8)
                     .accessibilityIdentifier("build-number")
             }
-            .navigationTitle("その他")
+            .navigationTitle(AureaMenuLabels.label("other"))
             .navigationBarTitleDisplayMode(.inline)
+            .alert(
+                preparingMenuItem.map {
+                    AureaMenuLabels.displayLabel($0)
+                        + "（"
+                        + AureaMenuLabels
+                            .label("preparing") + "）"
+                } ?? "",
+                isPresented: Binding(
+                    get: { preparingMenuItem != nil },
+                    set: {
+                        if !$0 { preparingMenuItem = nil }
+                    })) {
+                Button("OK") { preparingMenuItem = nil }
+            } message: {
+                Text(preparingMenuItem.map {
+                    preparingDetailText($0)
+                } ?? "")
+            }
+            .onAppear {
+                menuCounts = AureaMenuLabels
+                    .loadFrequentCounts()
+            }
         }
         .presentationDetents([.medium, .large])
     }
@@ -3086,8 +4384,8 @@ struct AureaChatHomeView: View {
     /// agent-network backend. Invite code -> the other
     /// person approves -> connected; proposals are sent
     /// only with this user's consent and decided by the
-    /// recipient. Screen share inside stays 準備中
-    /// (frame reply unverified on device).
+    /// recipient. Screen share is a separate entrance
+    /// (menu / composer), never inside this sheet.
     private var sharedSpaceSheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -3287,33 +4585,6 @@ struct AureaChatHomeView: View {
                         .font(.subheadline)
                         .foregroundStyle(Theme.ink2)
                 }
-                Divider()
-                HStack(spacing: 8) {
-                    Text("画面共有").font(.subheadline.bold())
-                        .foregroundStyle(Theme.ink)
-                    Text("準備中")
-                        .font(.caption2.weight(.bold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Aurea.warn.opacity(0.18),
-                                    in: Capsule())
-                        .foregroundStyle(Aurea.warn)
-                }
-                Button {
-                    showSharedSpace = false
-                    showBroadcast = true
-                } label: {
-                    Label("スマホの画面共有を始める",
-                          systemImage:
-                            "rectangle.on.rectangle")
-                }
-                .buttonStyle(InstrumentKey(fill: Theme.hero))
-                .font(.subheadline.bold())
-                .accessibilityIdentifier(
-                    "shared-screen-share")
-                Text("画面共有は毎回あなたが開始します。共有した画面を見てAUREAが答えます。")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.ink2)
                 Button("閉じる") {
                     showSharedSpace = false
                 }

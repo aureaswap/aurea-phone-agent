@@ -36,7 +36,7 @@ struct DetailsView: View {
                     status("Keyboard", keyboard.extensionSeen, keyboard.extensionSeen ? "Ready to use" : "Not used yet", keyboard.statusText)
                 } header: { heading("01  status", "Right now") } footer: { Text("The small print gives clues when something does not work.").foregroundStyle(Theme.ink2) }
                 Section {
-                    NavigationLink("承認と安全・ログイン", value: HomeRoute.aureaAgent)
+                    NavigationLink("承認と安全", value: HomeRoute.aureaAgent)
                     NavigationLink("Click test", value: HomeRoute.clickTest).disabled(active)
                     Button {
                         route = []

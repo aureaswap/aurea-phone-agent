@@ -4,7 +4,7 @@ import Foundation
 
 expectEqual(CommandTrace.failure(command: "phone.tap", result: ["ok": false, "error": "another phone action is already running"]),
             "cmd phone.tap failed why=another_phone_action_is_already")
-expectEqual(CommandTrace.failure(command: "phone.type", result: ["ok": false, "error": "iPhone not ready: open Adv Pilot and tap 準備して待機する (hid=true)"]),
+expectEqual(CommandTrace.failure(command: "phone.type", result: ["ok": false, "error": "iPhone not ready: open Adv Pilot and tap 画面共有を始める (hid=true)"]),
             "cmd phone.type failed why=iphone_not_ready", "stops at the colon: nothing of the state after it")
 expectEqual(CommandTrace.failure(command: "phone.tap", result: ["ok": false, "error": "tap failed: メモ (12, 40)"]),
             "cmd phone.tap failed why=tap_failed", "the target's name and position stay out")

@@ -170,7 +170,7 @@ struct HomeStage: View {
         Button {
             actions.primary()
         } label: {
-            Text(snapshot.active ? "Stop" : "Prepare and wait")
+            Text(snapshot.active ? "Stop" : "Start screen sharing")
                 .font(Theme.Typography.button).multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: Theme.Size.primary - 16)
         }

@@ -11,7 +11,7 @@
 import Foundation
 
 enum AureaAgentNetwork {
-    static let menuLabel = "共同共有"
+    static let menuLabel = "みんなで共有"
     static let liveNotice =
         "相手のAUREAとの実接続が使えます。"
         + "招待コードを作って相手に渡し、相手が承認すると接続されます。"

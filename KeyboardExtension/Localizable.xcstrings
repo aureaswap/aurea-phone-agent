@@ -51,12 +51,12 @@
         }
       }
     },
-    "Press “Prepare and wait” in the app to use it": {
+    "Press “Start screen sharing” in the app to use it": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アプリで「準備して待機する」を押すと使えます"
+            "value": "アプリで「画面共有を始める」を押すと使えます"
           }
         }
       }

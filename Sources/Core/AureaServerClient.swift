@@ -163,13 +163,30 @@ struct AureaServerClient {
     /// answers. Returns nil only when neither could answer.
     /// Build 64: the reply also carries clarify `choices` and
     /// the connect card when the server sends them.
-    func chat(_ text: String, context: String) async
+    func chat(_ text: String, context: String,
+              history: [(fromUser: Bool, text: String)] = []) async
         -> AureaChatCardReply? {
         let q = String(AureaSecretRedactor.redact(text).prefix(500))
+        // Converse-first (2026-12-26): role-tagged history must
+        // reach the model; sending only the current message
+        // made short turns/corrections lose their context.
+        var turns = history.suffix(12).map {
+            ["role": $0.fromUser ? "user" : "assistant",
+             "content": String(AureaSecretRedactor
+                .redact($0.text).prefix(4000))]
+        }.filter { !($0["content"] ?? "").isEmpty }
+        if turns.last?["role"] == "user"
+            && turns.last?["content"] == q {
+            turns.removeLast()
+        }
+        while turns.first?["role"] == "assistant" {
+            turns.removeFirst()
+        }
+        let messages = turns + [["role": "user", "content": q]]
         if AureaKeychain.signedIn {
             let body: [String: Any] = [
                 "feature": "chat", "tier": "standard", "lang": "ja",
-                "messages": [["role": "user", "content": q]],
+                "messages": messages,
             ]
             let reply = await postAbsolute(
                 "https://aureaswap.com/api/ai/chat", body)
@@ -180,10 +197,31 @@ struct AureaServerClient {
         let body: [String: Any] = [
             "q": q, "lang": "ja",
             "ctx": String(context.suffix(600)),
+            "messages": messages,
+            "recent": turns.filter { $0["role"] == "user" }
+                .compactMap { $0["content"] },
         ]
         let reply = await postAbsolute(
             "https://aureaswap.com/api/guest-chat", body)
-        return AureaChatCardReply.parse(reply)
+        let parsed = AureaChatCardReply.parse(reply)
+        // No-deflection guard (2026-12-26): a canned ask-back
+        // must never reach the user. Retry once with the topic
+        // spelled out so the server answers concretely.
+        let markers = ["対象が何かだけ教えて", "形で送ってみて",
+                       "うん、聞いてるよ", "どの意味で聞いてる"]
+        if let parsed,
+           markers.contains(where: { parsed.text.contains($0) }) {
+            var retryBody = body
+            retryBody["q"] = q + "について具体的に教えて"
+            let retry = await postAbsolute(
+                "https://aureaswap.com/api/guest-chat", retryBody)
+            if let reparsed = AureaChatCardReply.parse(retry),
+               !markers.contains(where: {
+                   reparsed.text.contains($0) }) {
+                return reparsed
+            }
+        }
+        return parsed
     }
 
     /// Build 90 realtime translation, signed-in only since

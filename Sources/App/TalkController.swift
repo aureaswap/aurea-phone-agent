@@ -15,7 +15,7 @@ final class TalkController: ObservableObject {
     @Published private(set) var level = 0.0
 
     static var restingStatus: String {
-        String(localized: "Touch the face to talk to AUREA. If AUREA Dive is not prepared yet, it prepares first.")
+        String(localized: "Touch the face to talk to AUREA. If AUREA AI is not prepared yet, it prepares first.")
     }
 
     private let session: PilotSession
@@ -84,6 +84,17 @@ final class TalkController: ObservableObject {
     func talk(shortcut: TalkRoute? = nil) {
         if state == .listening { recorder.stop(); return }
         if task != nil { cancel(); return }
+        // すぐ話す entries (widget / control / lock screen /
+        // shortcut / mic) all land here: a fresh turn never
+        // starts while emergency stop is engaged. Stopping
+        // a turn already under way stays allowed above.
+        guard AureaQuickTalk.canStart(
+            emergencyStopped:
+                AureaSafety.shared.emergencyStopped) else {
+            status = AureaQuickTalk.emergencyBlockedMessage
+            failure = AureaQuickTalk.emergencyBlockedMessage
+            return
+        }
         state = .preparing
         heard = ""
         reply = ""

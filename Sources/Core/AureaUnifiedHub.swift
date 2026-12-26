@@ -10,8 +10,8 @@
 import Foundation
 
 enum AureaUnifiedHub {
-    static let menuLabel = "全部入りハブ"
-    static let title = "全部入りハブ"
+    static let menuLabel = "機能一覧"
+    static let title = "機能一覧"
     static let lead =
         "メールも電話も友達とのチャットもAI返信も"
         + "リサーチも、このアプリの中でまとめて"

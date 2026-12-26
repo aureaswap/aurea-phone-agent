@@ -17,7 +17,7 @@
 import Foundation
 
 enum AureaVoiceMemoReal {
-    static let menuLabel = "音声メモを録る（端末内のみ）"
+    static let menuLabel = "音声メモ"
     static let maxSeconds = 120.0
     static let storageNotice =
         "録音と文字起こしはこのiPhoneの中だけで行います。"
@@ -123,7 +123,7 @@ enum AureaConnectEntrance {
     static let menuLabel =
         AureaServiceSettings.menuLabel
     static let entranceLabel =
-        "AIサービス設定を開く"
+        "コネクターを開く"
     static let stateNotice =
         "利用できる連携はそのまま進めます。"
         + "準備中の連携は押せません。"
@@ -131,7 +131,7 @@ enum AureaConnectEntrance {
 }
 
 enum AureaSharedSpaceFinish {
-    static let menuLabel = "共同共有"
+    static let menuLabel = "みんなで共有"
     static let secretExclusionNotice =
         "パスワード・カード番号・支払い情報・秘密鍵は"
         + "共有範囲に入りません。書かれていたら記録しません。"
@@ -192,7 +192,7 @@ enum AureaSharedSpaceFinish {
 }
 
 enum AureaPhonePcFinish {
-    static let menuLabel = "スマホPC連動（準備中）"
+    static let menuLabel = "スマホとPCの連携（準備中）"
     static let unpairLabel = "ペアリングを解除する"
     static let unpairedNotice =
         "ペアリングを解除しました。"
@@ -217,7 +217,7 @@ enum AureaPhonePcFinish {
 }
 
 enum AureaAffiliateFinish {
-    static let menuLabel = "アフィリエイトコードのプレゼント"
+    static let menuLabel = "招待コード"
     static let signInGuide =
         "サインインすると、あなた本人の招待コードを"
         + "表示・コピー・共有できます。"

@@ -106,10 +106,36 @@ expect(!AureaChatUx.quoteHistoryText(
 expectEqual(AureaChatUx.intent(
     newText: "ありがとう", quote: "全部削除して"), .conversation)
 
-// Build 34 long-press menu: emoji only, exact set/order
+// LINE-style long-press: seven emoji, exact set/order,
+// more behind ＋, then 返信/コピー/選択/シェア. The emoji
+// row carries no text label of any kind.
+expectEqual(AureaChatUx.reactions,
+            ["👍", "👎"])
 expectEqual(AureaChatUx.longPressMenuItems,
-            ["👍", "❤️", "😊", "🎉", "🙏"])
-expectEqual(AureaChatUx.longPressMenuItems.count, 5)
+            AureaChatUx.reactions)
+expectEqual(AureaChatUx.longPressMenuItems.count, 2)
+expectEqual(AureaChatUx.moreMenuLabel, "＋")
+expect(AureaChatUx.moreReactions.isEmpty)
+expect(Set(AureaChatUx.moreReactions)
+    .isDisjoint(with: Set(AureaChatUx.reactions)))
+expectEqual(AureaChatUx.longPressActionLabels,
+            ["シェア", "コピー", "部分コピー", "返信",
+             "転送", "メモ", "削除", "通報", "スクショ",
+             "カレンダー", "予約", "リマインド追加",
+             "メッセージ取り消し", "エージェント結成"])
+expectEqual(AureaChatUx.moreEmojiAccessibilityLabel,
+            "その他の絵文字")
+expect(!AureaChatUx.longPressActionLabels.contains {
+    $0.contains("リアクション") })
+expectEqual(AureaA11y.pinLabel(isPinned: false),
+            "ピン留めする")
+expectEqual(
+    AureaChatUx.toggledReaction(current: nil, tapped: "👎"),
+    "👎")
+expect(AureaChatUx.canRecall(mine: true, sentAt: nil, now: 0))
+expect(!AureaChatUx.canRecall(mine: false, sentAt: nil, now: 0))
+expect(!AureaChatUx.menuText("password=hunter2secret")
+    .contains("hunter2secret"))
 expect(AureaChatUx.longPressMenuItems.allSatisfy {
     $0.count <= 2 })
 
@@ -406,8 +432,11 @@ expectEqual(AureaChatUx.intent(
     newText: "ありがとう", quote: "削除して"), .conversation)
 expect(AureaChatUx.quoteHistoryText(
     quote: "前の話", newText: "続き").contains("続き"))
-expectEqual(AureaChatUx.longPressMenuItems.count, 5)
+expectEqual(AureaChatUx.longPressMenuItems.count, 2)
 expect(AureaChatUx.longPressMenuItems.allSatisfy {
+    $0.unicodeScalars.allSatisfy { $0.properties.isEmoji }
+})
+expect(AureaChatUx.moreReactions.allSatisfy {
     $0.unicodeScalars.allSatisfy { $0.properties.isEmoji }
 })
 expectEqual(AureaOfflineQueue.enqueue(["a"], "a"), ["a"])
@@ -425,6 +454,24 @@ expectEqual(AureaBroadcastCopy.phase(
 expectEqual(AureaBroadcastCopy.phase(
     stateText: "finished 100", frameAgeSeconds: 2), .finished)
 expectEqual(AureaBroadcastCopy.statusLabel(.sharing), "共有中です")
+expectEqual(AureaBroadcastCopy.chatBar(
+    emergencyStopped: false, operationActive: false,
+    phase: .notStarted).action, .start)
+expectEqual(AureaBroadcastCopy.chatBar(
+    emergencyStopped: false, operationActive: false,
+    phase: .notStarted).button, "画面共有を始める")
+expectEqual(AureaBroadcastCopy.chatBar(
+    emergencyStopped: false, operationActive: true,
+    phase: .notStarted).status, "アプリ操作中")
+expectEqual(AureaBroadcastCopy.chatBar(
+    emergencyStopped: false, operationActive: false,
+    phase: .sharing).action, .stopBroadcast)
+expectEqual(AureaBroadcastCopy.chatBar(
+    emergencyStopped: false, operationActive: false,
+    phase: .sharing).status, "画面共有中")
+expectEqual(AureaBroadcastCopy.chatBar(
+    emergencyStopped: true, operationActive: true,
+    phase: .sharing).action, .disabled)
 expect(AureaBroadcastCopy.caution.contains("既定OFF"))
 expect(AureaBroadcastCopy.guide.contains("毎回あなたが開始"))
 expectEqual(AureaBroadcastCopy.extensionBundleId,
@@ -943,7 +990,7 @@ expectEqual(AureaVoiceMemoReal.cleanedTranscript("   "), nil)
 expect(AureaVoiceMemoReal.shouldAutoStop(seconds: 120))
 expect(!AureaVoiceMemoReal.shouldAutoStop(seconds: 60))
 expectEqual(AureaConnectEntrance.menuLabel,
-            "AIサービス設定")
+            "コネクター")
 expect(AureaConnectEntrance.stateNotice
     .contains("このスマホAIの中"))
 expect(!AureaAffiliateFinish.menuLabel.contains("準備中"))
@@ -1056,6 +1103,72 @@ expect(!AureaChatUx.dragonMoves(typing: false, running: false,
 expect(!AureaChatUx.dragonMoves(typing: true, running: true,
                                 emergencyStopped: true))
 expect(!AureaChatUx.typingLabel.contains("ヴェルト"))
+
+
+// LINE-style time: only a real stored timestamp shows;
+// old history (nil) and invalid values show nothing.
+let tokyo = TimeZone(identifier: "Asia/Tokyo")!
+expectEqual(AureaChatUx.timeLabel(
+    sentAt: 1_798_169_640, timeZone: tokyo), "12:34")
+expectEqual(AureaChatUx.timeLabel(
+    sentAt: 1_798_169_640,
+    timeZone: TimeZone(secondsFromGMT: 0)!), "3:34")
+expect(AureaChatUx.timeLabel(sentAt: nil) == nil)
+expect(AureaChatUx.timeLabel(sentAt: 0) == nil)
+expect(AureaChatUx.timeLabel(sentAt: -5) == nil)
+expect(AureaChatUx.timeLabel(sentAt: .nan) == nil)
+expect(AureaChatUx.timeLabel(sentAt: .infinity) == nil)
+
+// History timestamps: new entries round-trip, old lines
+// decode with no time, text with tabs/newlines survives.
+let stamped = AureaChatHistory.Entry(
+    fromUser: true, text: "やあ\t次\n行",
+    sentAt: 1_798_169_640)
+let roundTrip = AureaChatHistory.decode(
+    AureaChatHistory.encode([stamped]))
+expectEqual(roundTrip.count, 1)
+expectEqual(roundTrip.first?.text, "やあ\t次\n行")
+expectEqual(roundTrip.first?.sentAt, 1_798_169_640)
+let oldHistory = AureaChatHistory.decode("u\t昔の話\na\t返事")
+expectEqual(oldHistory.count, 2)
+expect(oldHistory.allSatisfy { $0.sentAt == nil })
+expectEqual(oldHistory.first?.text, "昔の話")
+expectEqual(AureaChatHistory.sanitize([stamped]).first?.sentAt,
+            1_798_169_640)
+expect(AureaChatHistory.sanitize([
+    AureaChatHistory.Entry(fromUser: true, text: "x",
+                           sentAt: -1)]).first?.sentAt == nil)
+
+// Answer shaping: long prose leads with the first
+// sentence, then ・ bullets; structured / short / link
+// text keeps its shape.
+let prose = "結論から言うと、明日は晴れるので洗濯物を外に干して大丈夫です。"
+    + "午前中は風が弱く、気温も二十度前後まで上がる見込みです。"
+    + "午後は雲が増えますが、雨の心配はほとんどありません。"
+    + "夜は少し冷えるので、上着を持って出かけると安心です。"
+let shaped = AureaChatUx.formattedReply(prose)
+expect(shaped.hasPrefix("結論から言うと"))
+expect(shaped.contains("\n・午前中は"))
+expect(shaped.contains("\n・午後は"))
+expect(shaped.contains("\n・夜は"))
+let bulleted = "やることは三つです。\n・一つ目\n・二つ目\n・三つ目"
+expectEqual(AureaChatUx.formattedReply(bulleted), bulleted)
+let numbered = "手順です。\n1. 開く\n2. 押す\n3. 待つ"
+expectEqual(AureaChatUx.formattedReply(numbered), numbered)
+expectEqual(AureaChatUx.formattedReply("こんにちは。元気です。"),
+            "こんにちは。元気です。")
+let twoParas = "最初の段落です。ここはそのまま残ります。\n\n"
+    + "二つ目の段落です。こちらもそのまま残ります。"
+expectEqual(AureaChatUx.formattedReply(twoParas), twoParas)
+expectEqual(AureaChatUx.formattedReply("  やあ  "), "やあ")
+expectEqual(AureaChatUx.formattedReply(""), "")
+expectEqual(
+    AureaChatUx.formattedReply("a\n\n\n\nb"), "a\n\nb")
+let withLink = "詳しくはこちらを見てください。"
+    + "https://example.com/page に手順が全部書いてあります。"
+    + "開いたら一番上のボタンから進めてください。"
+    + "分からないところがあれば、その画面の文字を送ってください。"
+expectEqual(AureaChatUx.formattedReply(withLink), withLink)
 
 finish("AureaChatUxTests")
 
@@ -1287,9 +1400,16 @@ expectEqual(AureaConnectCatalog.rowState(
     connectPartner, connected: ["partner"]),
     .preparing)
 expectEqual(AureaConnectRowState.available.buttonLabel,
-            "Connect")
+            "接続する")
 expectEqual(AureaConnectRowState.connected.buttonLabel,
-            "✓ Connected")
+            "✓ 接続済み")
+expectEqual(AureaConnectLabels.languages.count, 16)
+expectEqual(
+    AureaConnectLabels.label(.available, lang: "en"),
+    "Connect")
+expectEqual(
+    AureaConnectLabels.label(.available, lang: "xx"),
+    "接続する")
 expectEqual(AureaConnectRowState.preparing.buttonLabel,
             "準備中")
 expect(AureaConnectCatalog.canMarkConnected(connectX))
@@ -1439,3 +1559,39 @@ expectEqual(decoded100.first?.text, "買い物メモ")
 expectEqual(decoded100.last?.seconds, 5)
 expect(AureaVoiceMemoReal.decodeStored(nil).isEmpty)
 expect(AureaVoiceMemoReal.decodeStored("壊れた行").isEmpty)
+
+// すぐAUREAを出す入口 (preparing, 2026-12-25): one talk
+// URL for widget/control/lock screen, emergency stop
+// blocks a fresh start, guide covers every shortest entry
+// and says why a browser-open overlay cannot exist.
+expect(AureaQuickTalk.isTalkURL(
+    URL(string: "aurea://talk")!))
+expect(!AureaQuickTalk.isTalkURL(
+    URL(string: "aurea://ask")!))
+expect(!AureaQuickTalk.isTalkURL(
+    URL(string: "aurea://auth-callback")!))
+expect(AureaQuickTalk.canStart(emergencyStopped: false))
+expect(!AureaQuickTalk.canStart(emergencyStopped: true))
+expect(AureaQuickTalk.cannotNote.contains("iOSの仕様"))
+expect(AureaQuickTalk.cannotNote.contains("ブラウザ"))
+expect(AureaQuickTalk.emergencyNote.contains("緊急停止中"))
+for word in ["ロック画面", "ホーム画面", "コントロール",
+             "アクションボタン", "背面タップ", "Siri",
+             "Safari"] {
+    expect(AureaQuickTalk.routes.contains {
+        $0.0.contains(word) || $0.1.contains(word)
+    })
+}
+expect(AureaQuickTalk.routes.count == 7)
+expect(AureaQuickTalk.menuLabel.contains("準備中"))
+
+// Long-bubble fold (2026-12-26): over-threshold bubbles
+// collapse with 続きを読む; short ones are untouched.
+let longBubble = String(repeating: "あ", count: 700)
+expect(AureaChatUx.isLongBubble(longBubble))
+expect(!AureaChatUx.isLongBubble("短い返事だよ。"))
+expectEqual(AureaChatUx.collapsedBubbleText(longBubble).count,
+            AureaChatUx.longBubblePreviewCount + 1)
+expectEqual(AureaChatUx.collapsedBubbleText("短い返事だよ。"),
+            "短い返事だよ。")
+expectEqual(AureaChatUx.readMoreLabel, "続きを読む")

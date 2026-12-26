@@ -55,6 +55,29 @@ final class AureaBroadcastState: ObservableObject {
         frame = nil
     }
 
+    /// Phase only, for the chat share bar: reads the
+    /// state text and frame mtime, never loads or
+    /// deletes a frame.
+    func refreshPhaseOnly() {
+        guard let container else {
+            phase = .notStarted
+            return
+        }
+        let stateText = try? String(
+            contentsOf: container.appendingPathComponent(
+                "state.txt"), encoding: .utf8)
+        let modified = (try? FileManager.default
+            .attributesOfItem(atPath: container
+                .appendingPathComponent(
+                    "latest-frame.jpg").path))?[
+                .modificationDate] as? Date
+        phase = AureaBroadcastCopy.phase(
+            stateText: stateText,
+            frameAgeSeconds: modified.map {
+                Date().timeIntervalSince($0)
+            })
+    }
+
     func refresh() {
         guard let container else {
             phase = .notStarted
@@ -150,35 +173,12 @@ struct AureaBroadcastShareView: View {
                 Text(AureaBroadcastCopy.guide)
                     .font(.subheadline)
                     .foregroundStyle(Theme.ink2)
-                ForEach(Array(AureaBroadcastCopy.steps
-                    .enumerated()), id: \.offset) { index, step in
-                    HStack(alignment: .top, spacing: 8) {
-                        Text("\(index + 1)")
-                            .font(.caption.weight(.bold))
-                            .frame(width: 20, height: 20)
-                            .background(Aurea.gold.opacity(0.2),
-                                        in: Circle())
-                            .foregroundStyle(Theme.ink)
-                        Text(step)
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.ink2)
-                    }
-                }
                 Text(AureaBroadcastCopy.nextActionLabel(
                     state.phase))
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(Aurea.gold)
                     .accessibilityIdentifier(
                         "broadcast-next-action")
-                Text(AureaBroadcastCopy.otherAppGuide)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.ink2)
-                Text(AureaBroadcastCopy.returnGuide)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.ink2)
-                Text(AureaBroadcastCopy.caution)
-                    .font(.footnote)
-                    .foregroundStyle(Aurea.warn)
                 AureaBroadcastPicker()
                     .frame(width: 220, height: 52)
                     .accessibilityIdentifier(
@@ -188,6 +188,11 @@ struct AureaBroadcastShareView: View {
                      : "開始はこのボタンから、毎回あなたが押します")
                     .font(.caption)
                     .foregroundStyle(Theme.ink2)
+                if state.phase != .sharing {
+                    Text("パスワード等が映る画面では開始しないでください")
+                        .font(.caption)
+                        .foregroundStyle(Aurea.warn)
+                }
                 if state.phase == .sharing
                     && !safety.emergencyStopped {
                     Button("緊急停止する（送信と保存を止める）") {

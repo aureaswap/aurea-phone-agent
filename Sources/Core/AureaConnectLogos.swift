@@ -1,5 +1,5 @@
 // AUREA Dive build 84: connector brand logos.
-// 38 real brand marks (Simple Icons official paths,
+// 271 real brand marks (38 core + 233 expansion) (Simple Icons official paths,
 // same files as aureaswap.com assets/connectors/*.svg)
 // embedded as path data + brand fill color, drawn with
 // SwiftUI Path. Items without a logo keep the letter
@@ -14,6 +14,7 @@ struct AureaConnectLogo {
 enum AureaConnectLogos {
     static let byID: [String: AureaConnectLogo] =
         byIDPart1.merging(byIDPart2) { first, _ in first }
+            .merging(byIDExtra) { first, _ in first }
 
     private static let byIDPart1: [String: AureaConnectLogo] = [
         "gmail": AureaConnectLogo(

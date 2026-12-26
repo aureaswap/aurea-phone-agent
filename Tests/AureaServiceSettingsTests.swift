@@ -3,7 +3,7 @@
 import Foundation
 
 expectEqual(AureaServiceSettings.title,
-            "AIサービス設定")
+            "コネクター")
 expect(AureaServiceSettings.lead
     .contains("このスマホAIの中で"))
 expectEqual(AureaServiceSettings.connectorsLine,

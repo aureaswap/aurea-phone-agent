@@ -1,9 +1,9 @@
 import Foundation
 
-/// Build 78: official SNS links shown in the menu.
-/// Fixed list of verified official accounts only.
-/// No freelance / work accounts, no guessed handles.
-/// The links themselves work today, so this section
+/// Official SNS links shown in the menu.
+/// User order 2026-12-25: agent X only
+/// (@AureaAgentAI). No other accounts here.
+/// The link works today, so this section
 /// carries no preparing label.
 enum AureaOfficialSocial {
     static let sectionTitle = "公式SNS"
@@ -37,23 +37,8 @@ enum AureaOfficialSocial {
     }
 
     static let links: [Link] = [
-        Link(platform: .x, handle: "@aureaswap",
-             note: "AUREA公式",
-             urlString: "https://x.com/aureaswap"),
         Link(platform: .x, handle: "@AureaAgentAI",
              note: "AUREAエージェント公式",
              urlString: "https://x.com/AureaAgentAI"),
-        Link(platform: .x, handle: "@aureanews",
-             note: "AUREAニュース",
-             urlString: "https://x.com/aureanews"),
-        Link(platform: .telegram, handle: "@aureaswap",
-             note: "AUREA公式",
-             urlString: "https://t.me/aureaswap"),
-        Link(platform: .telegram, handle: "@aureanews",
-             note: "AUREAニュース",
-             urlString: "https://t.me/aureanews"),
-        Link(platform: .instagram, handle: "@aureaswap",
-             note: "AUREA公式",
-             urlString: "https://www.instagram.com/aureaswap/"),
     ]
 }

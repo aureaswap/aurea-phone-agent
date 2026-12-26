@@ -20,9 +20,9 @@ enum AureaPhoneDesk {
     static let brandName = "AUREA Dive"
     static let brandBadge = "DIVE"
     static let preparingPill = "準備中"
-    static let menuLabel = "電話デスク（準備中）"
-    static let setupUSD = 4.90
-    static let callCredits = 0.5
+    static let menuLabel = "電話（準備中）"
+    static let setupUSD = 9.80
+    static let callCredits = 1.0
 
     static let loginLead =
         "予定合わせも電話も支払いも、話しかけるだけで"
@@ -46,31 +46,39 @@ enum AureaPhoneDesk {
 
     static let countries: [AureaPhoneCountry] = [
         .init(id: "JP", flag: "🇯🇵", name: "日本",
-              dialCode: "+81", monthlyUSD: 7.90,
+              dialCode: "+81", monthlyUSD: 15.80,
               needsDocuments: true),
         .init(id: "US", flag: "🇺🇸", name: "アメリカ",
-              dialCode: "+1", monthlyUSD: 2.90,
+              dialCode: "+1", monthlyUSD: 5.80,
               needsDocuments: false),
         .init(id: "CA", flag: "🇨🇦", name: "カナダ",
-              dialCode: "+1", monthlyUSD: 2.90,
+              dialCode: "+1", monthlyUSD: 5.80,
               needsDocuments: false),
         .init(id: "GB", flag: "🇬🇧", name: "イギリス",
-              dialCode: "+44", monthlyUSD: 4.90,
+              dialCode: "+44", monthlyUSD: 9.80,
               needsDocuments: false),
         .init(id: "KR", flag: "🇰🇷", name: "韓国",
               dialCode: "+82", monthlyUSD: nil,
               needsDocuments: true),
+        // Germany / France: not offered (resale
+        // prohibited), so no price is shown.
         .init(id: "DE", flag: "🇩🇪", name: "ドイツ",
-              dialCode: "+49", monthlyUSD: 2.90,
+              dialCode: "+49", monthlyUSD: nil,
               needsDocuments: true),
         .init(id: "FR", flag: "🇫🇷", name: "フランス",
-              dialCode: "+33", monthlyUSD: 2.90,
+              dialCode: "+33", monthlyUSD: nil,
               needsDocuments: true),
         .init(id: "AU", flag: "🇦🇺", name: "オーストラリア",
-              dialCode: "+61", monthlyUSD: 4.90,
+              dialCode: "+61", monthlyUSD: 9.80,
+              needsDocuments: true),
+        .init(id: "MX", flag: "🇲🇽", name: "メキシコ",
+              dialCode: "+52", monthlyUSD: 25.80,
+              needsDocuments: true),
+        .init(id: "BR", flag: "🇧🇷", name: "ブラジル",
+              dialCode: "+55", monthlyUSD: 39.80,
               needsDocuments: true),
         .init(id: "HK", flag: "🇭🇰", name: "香港",
-              dialCode: "+852", monthlyUSD: 19.90,
+              dialCode: "+852", monthlyUSD: 39.80,
               needsDocuments: true),
     ]
 
@@ -78,7 +86,7 @@ enum AureaPhoneDesk {
         countries.first { $0.id == id }
     }
 
-    /// "$7.90" style; USD only, never JPY.
+    /// "$15.80" style; USD only, never JPY.
     static func usd(_ value: Double) -> String {
         String(format: "$%.2f", value)
     }
@@ -101,6 +109,83 @@ enum AureaPhoneDesk {
     static func unknownDash(_ value: String?) -> String {
         guard let value, !value.isEmpty else { return "—" }
         return value
+    }
+
+    // MARK: - 電話の形 (call modes, 準備中)
+    // 勝手に自分の番号を名乗ってサーバーからかける
+    // ことはできない (なりすまし防止)。できる形は
+    // この4つだけ。選択は端末内保存のみで、実発信・
+    // 契約・課金はここから起きない。
+    static let callModeDefaultsKey = "phoneDeskCallMode"
+    static let callModeHeading = "電話の形を選ぶ"
+    static let callModeLead =
+        "自分の番号でできる形と、専用番号の形があります。"
+        + "勝手に自分の番号を名乗ってサーバーから"
+        + "かけることはできません（なりすまし防止）。"
+    static let callModeNote =
+        "選んだ形はこの端末に保存されます。"
+        + "実発信・契約は準備中で、ここで選んでも"
+        + "電話はかからず、課金もされません。"
+
+    struct CallMode: Identifiable, Equatable {
+        let id: String
+        let icon: String
+        let title: String
+        let sub: String
+        let body: String
+        let guide: String
+    }
+
+    static let callModes: [CallMode] = [
+        .init(
+            id: "own_device", icon: "iphone",
+            title: "スマホ本体からかける",
+            sub: "自分の番号が表示されます",
+            body: "本人がタップして発信します。AIは台本と"
+                + "文字表示で補助します。通話の音をAIが"
+                + "直接受け取って代わりに話す形は、"
+                + "端末の制限で未対応です。",
+            guide: "相手と台本を確認 → 発信は本人がタップ"
+                + " → 通話中は文字で補助"),
+        .init(
+            id: "forwarding", icon: "arrow.turn.up.right",
+            title: "転送で受ける",
+            sub: "自分の番号にかかってきた電話",
+            body: "普段の番号から専用番号へ転送すると、"
+                + "AIが代わりに出ます。転送設定は本人が"
+                + "通信会社側で行います。",
+            guide: "通信会社で転送を設定 → 会議中などに"
+                + "AIが代わりに出る → 文字で確認"),
+        .init(
+            id: "verified_caller_id",
+            icon: "person.text.rectangle",
+            title: "事業者の回線で自分の番号を表示",
+            sub: "持ち主確認と契約が前提",
+            body: "番号の持ち主確認と事業者契約が前提です。"
+                + "携帯番号の表示は事業者によって"
+                + "できない場合があります。かけ直しで"
+                + "つながる確保も必要です。",
+            guide: "持ち主確認 → 事業者契約 → 表示できるか"
+                + "確認してから使う"),
+        .init(
+            id: "dedicated", icon: "phone.fill",
+            title: "専用番号でかける",
+            sub: "AI専用番号が表示されます",
+            body: "既存の形です。冒頭でAIであることを"
+                + "伝えます。台本を確認して承認した時だけ"
+                + "発信します。1通話 \(callCredits)クレジット。",
+            guide: "国を選ぶ → 台本を確認して承認"
+                + " → AIが発信"),
+    ]
+
+    static func callMode(id: String?) -> CallMode {
+        callModes.first { $0.id == id } ?? callModes[3]
+    }
+
+    static func callModeSelectedText(_ mode: CallMode)
+        -> String {
+        "「\(mode.title)」を選びました。"
+            + "実発信・契約は準備中です。"
     }
 
     enum Screen: String, CaseIterable {

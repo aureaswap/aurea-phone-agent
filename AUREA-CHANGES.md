@@ -493,3 +493,41 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   only). Real-device verification is still pending;
   installed stays build 65-66 until the overwrite
   install is done.
+- 2026-12-25 LINE-style message UI (source only, not
+  built/installed, preparing kept): seven emoji
+  (👍❤️😂😮😢🙏🔥) in a ControlGroup row atop the
+  long-press menu, more behind ＋, then 返信 (quote) /
+  コピー (UIPasteboard) / 選択 (selectable-text sheet) /
+  シェア (ShareLink); copy/share/select text is
+  secret-redacted. History entries written from now on
+  carry a real append timestamp (old lines decode with
+  none and show no time); 既読 + time sit at the bubble's
+  lower side. Long prose replies display conclusion-first
+  with ・ bullets (structured/short/link text untouched;
+  stored text unchanged). Linux: no Xcode/swiftc, so no
+  build or test run; pure logic mirrored in Python only.
+- 2026-12-25 visible operation (source only, not
+  built/installed, preparing kept): user proposal to
+  operate the screen with a visible mouse/typing.
+  iOS gives an app no public API to tap, type, or
+  draw over another app, so the honest in-app form
+  is a mirror stage inside AUREA Dive
+  (Sources/Core/AureaVisibleOperation.swift +
+  Sources/App/AureaVisibleOperationView.swift):
+  cursor glide to the real target, tap ripple, typed
+  text revealed per character, short caption of the
+  step now executing. The engine publishes only real
+  steps (look/open/tap/type/swipe/home/back/approval/
+  stopped); conversation publishes none. Speed choice
+  見える操作 (default) / 速い操作 in settings, persisted
+  on device, display only -- approval, emergency
+  stop, password refusal and board speed unchanged.
+  Settings footer states the iOS limit and the board
+  route (Bluetooth HID mouse/keyboard + AssistiveTouch
+  ON + consented screen sharing; the board alone
+  cannot see the screen). Other-app operation stays
+  conditional on the board; firmware untouched in
+  this change. Linux: no Xcode/swiftc, so no build or
+  test run; check-project.py PASS and pure logic
+  mirrored in Python. Real-device check still pending;
+  installed stays build 65-66.

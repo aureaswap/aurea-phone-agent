@@ -10,13 +10,17 @@ import Foundation
 
 enum AureaServiceSettings {
     static let title = "AIサービス設定"
-    static let menuLabel = "AIサービス設定"
+    static let menuLabel = "コネクター"
     static let lead =
         "連携・保管庫・LINEリモコンの設定は、"
         + "このスマホAIの中で行います。"
     static let connectorsTitle = "連携コネクタ"
     static let vaultTitle = "パスワード保管庫"
     static let lineTitle = "LINEリモコン"
+    static let preparingHubTitle = "準備中の機能（25件）"
+    static var preparingHubLine: String {
+        "\(AureaPreparingHub.items.count)件すべて準備中・実機確認待ち"
+    }
 
     /// Connector counts come from the catalog itself
     /// (resynced to production 2026-12-24:
@@ -124,6 +128,44 @@ enum AureaServiceSettings {
         + "状態が変わる操作はスマホAIでの承認が必須で、"
         + "パスワードなどの秘密はLINEに送らないでください。"
     static let lineCheckLabel = "状態を確認する"
+
+    // MARK: - LINEからメッセージ (2026-12-25:
+    // official account @328hbcdw is live --
+    // webhook verified, real message round trip
+    // confirmed, status 200 configured/ready.
+    // Execution from LINE stays preparing and
+    // approval-required; the in-app toggle only
+    // records this phone's on/off choice.)
+
+    static let lineMenuTitle = "LINEからメッセージ"
+    static let lineAccountId = "@328hbcdw"
+    static let lineFriendURL =
+        "https://line.me/R/ti/p/@328hbcdw"
+    static let lineEnabledKey = "aurea.line.enabled"
+    static let lineLead =
+        "LINEの公式アカウント"
+        + "「AUREA」（@328hbcdw）に"
+        + "メッセージを送ると、"
+        + "AUREAが受け取って返事します。"
+    static let lineHowTo =
+        "1. 下のボタンで友だち追加する\n"
+        + "2. LINEのトークでお願いを送る\n"
+        + "3. 状態が変わる操作は、"
+        + "このスマホAIでの承認が必須です"
+    static let lineSafetyNotice =
+        "パスワードなどの秘密は"
+        + "LINEに送らないでください。"
+        + "緊急停止中は実行されません。"
+        + "LINEからの操作の実行は準備中です。"
+    static let lineFriendLabel = "LINEで友だち追加する"
+    static let lineCopyIdLabel = "IDをコピーする"
+    static let lineEnableLabel = "LINE連携を有効にする"
+
+    static func lineEnabledLine(_ enabled: Bool) -> String {
+        enabled
+            ? "このスマホでは有効です"
+            : "このスマホでは無効です"
+    }
 
     enum LineState: Equatable {
         case unknown

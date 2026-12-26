@@ -5,7 +5,8 @@
 // Safety: quote text is secret-redacted and never re-executes an
 // old operation; reactions/voice memos stay on-device; shared and
 // phone-PC actions need approval before any external send;
-// emergency stop blocks operations, never ordinary conversation.
+// emergency stop blocks operations and, since 2026-12-25,
+// starting a voice turn from any quick-talk entry.
 import Foundation
 
 enum AureaChatUx {
@@ -18,10 +19,162 @@ enum AureaChatUx {
                             emergencyStopped: Bool) -> Bool {
         (typing || running) && !emergencyStopped
     }
-    static let reactions = ["👍", "❤️", "😊", "🎉", "🙏"]
-    // Build 34: the long-press menu is these emoji only,
-    // with no text label of any kind.
+    // LINE-style long-press (2026-12-25): seven emoji in
+    // a row at the top of the menu, more behind ＋, then
+    // 返信 / コピー / シェア / 選択 (copy and share always
+    // side by side, 2026-12-25 user order). Emoji only:
+    // no text label for the emoji row, ever.
+    // 2026-12-26 user order: reactions are 👍/👎 only.
+    static let reactions = ["👍", "👎"]
+    static let moreReactions: [String] = []
     static let longPressMenuItems = reactions
+    static let replyMenuLabel = "返信"
+    static let copyMenuLabel = "コピー"
+    static let selectMenuLabel = "選択"
+    static let shareMenuLabel = "シェア"
+    static let moreMenuLabel = "＋"
+    /// VoiceOver name for the ＋ cell (the cell itself
+    /// shows the plus sign only, no word).
+    static let moreEmojiAccessibilityLabel =
+        "その他の絵文字"
+    static let partialMenuLabel = "部分コピー"
+    static let forwardMenuLabel = "転送"
+    static let memoMenuLabel = "メモ"
+    static let deleteMenuLabel = "削除"
+    static let reportMenuLabel = "通報"
+    static let screenshotMenuLabel = "スクショ"
+    static let calendarMenuLabel = "カレンダー"
+    static let reserveMenuLabel = "予約"
+    static let remindMenuLabel = "リマインド追加"
+    static let recallMenuLabel = "メッセージ取り消し"
+    static let agentTeamMenuLabel = "エージェント結成"
+    static let recalledLabel = "メッセージを取り消しました"
+    static let recallWindowSeconds = 24.0 * 3600.0
+    /// Recall is own messages only, within 24h when the
+    /// send time is known (unknown time: local recall).
+    static func canRecall(mine: Bool, sentAt: Double?,
+                          now: Double) -> Bool {
+        guard mine else { return false }
+        guard let sentAt, sentAt > 0 else { return true }
+        return now - sentAt <= recallWindowSeconds
+    }
+    static let longPressActionLabels = [
+        shareMenuLabel, copyMenuLabel, partialMenuLabel,
+        replyMenuLabel, forwardMenuLabel, memoMenuLabel,
+        deleteMenuLabel, reportMenuLabel,
+        screenshotMenuLabel, calendarMenuLabel,
+        reserveMenuLabel, remindMenuLabel,
+        recallMenuLabel, agentTeamMenuLabel,
+    ]
+    /// Copy / share / select-sheet text: secret-redacted,
+    /// exactly like quote and pin, so a secret-shaped
+    /// string never leaves through the long-press menu.
+    static func menuText(_ text: String) -> String {
+        AureaSecretRedactor.redact(text)
+    }
+
+    /// LINE-style bubble time "H:mm". Only a real stored
+    /// timestamp produces a label: history written before
+    /// timestamps existed (nil) and invalid values show
+    /// nothing -- a time is never invented.
+    static func timeLabel(sentAt: Double?,
+                          timeZone: TimeZone = .current)
+        -> String? {
+        guard let sentAt, sentAt.isFinite,
+              sentAt >= 946_684_800,      // 2000-01-01 UTC
+              sentAt <= 4_102_444_800     // 2100-01-01 UTC
+        else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents(
+            [.hour, .minute],
+            from: Date(timeIntervalSince1970: sentAt))
+        guard let hour = parts.hour,
+              let minute = parts.minute else { return nil }
+        return "\(hour):\(minute < 10 ? "0" : "")\(minute)"
+    }
+
+    // Long-bubble fold (2026-12-26 user screenshot: a long
+    // reply filled the screen and looked cut off). Bubbles
+    // over the threshold show the first part plus a
+    // 続きを読む button; the full text is always one tap
+    // away and copy/share still use the whole message.
+    static let longBubbleThreshold = 600
+    static let longBubblePreviewCount = 500
+    static let readMoreLabel = "続きを読む"
+    static let readLessLabel = "閉じる"
+    static func isLongBubble(_ text: String) -> Bool {
+        text.count > longBubbleThreshold
+    }
+    static func collapsedBubbleText(_ text: String) -> String {
+        guard isLongBubble(text) else { return text }
+        return String(text.prefix(longBubblePreviewCount)) + "…"
+    }
+
+    /// Answer shaping for display only (the stored /
+    /// quoted / copied text is untouched): a long prose
+    /// answer leads with its first sentence, then one
+    /// ・ bullet per following sentence. Anything already
+    /// structured (bullets, numbers, headings, paragraphs,
+    /// links, code) keeps its shape; short chat is left
+    /// exactly as written.
+    static func formattedReply(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return trimmed }
+        // Collapse 3+ blank lines; keep single blanks.
+        var lines: [String] = []
+        var blankRun = 0
+        for line in trimmed.split(
+            separator: "\n",
+            omittingEmptySubsequences: false) {
+            let flat = String(line).trimmingCharacters(
+                in: .whitespaces)
+            if flat.isEmpty {
+                blankRun += 1
+                if blankRun == 1 { lines.append("") }
+            } else {
+                blankRun = 0
+                lines.append(flat)
+            }
+        }
+        let collapsed = lines.joined(separator: "\n")
+        let structured = lines.contains { line in
+            line.hasPrefix("・") || line.hasPrefix("- ")
+                || line.hasPrefix("* ") || line.hasPrefix("•")
+                || line.hasPrefix("#")
+                || (line.first?.isNumber == true
+                    && (line.contains(". ")
+                        || line.contains("．")
+                        || line.contains("、")))
+        }
+        if structured || lines.count > 1
+            || collapsed.contains("http")
+            || collapsed.contains("`")
+            || collapsed.count < 80 {
+            return collapsed
+        }
+        // Split into sentences, keeping the punctuation.
+        var sentences: [String] = []
+        var current = ""
+        for ch in collapsed {
+            current.append(ch)
+            if "。！？!?".contains(ch) {
+                let done = current.trimmingCharacters(
+                    in: .whitespaces)
+                if !done.isEmpty { sentences.append(done) }
+                current = ""
+            }
+        }
+        let rest = current.trimmingCharacters(
+            in: .whitespaces)
+        if !rest.isEmpty { sentences.append(rest) }
+        guard sentences.count >= 3 else { return collapsed }
+        let bullets = sentences.dropFirst()
+            .map { "・\($0)" }
+        return ([sentences[0], ""] + bullets)
+            .joined(separator: "\n")
+    }
 
     // Build 32: typing shows from send until the reply lands
     // (or the send is cancelled); it never stays on after.
@@ -74,7 +227,9 @@ enum AureaChatUx {
     /// Toggle a reaction: same tap again removes it.
     static func toggledReaction(current: String?,
                                 tapped: String) -> String? {
-        guard reactions.contains(tapped) else { return current }
+        guard reactions.contains(tapped)
+            || moreReactions.contains(tapped)
+        else { return current }
         return current == tapped ? nil : tapped
     }
 
@@ -924,6 +1079,59 @@ enum AureaBroadcastCopy {
             return "緊急停止中です。共有そのものは画面上部の赤い表示から止めてください"
         }
     }
+    // 2026-12-25: chat-screen share bar (above the
+    // composer, not buried in the menu). One tap goes
+    // straight to the OS picker; while sharing or
+    // operating, the same bar shows the state and a
+    // stop button. Emergency stop wins over every
+    // other state and disables starting.
+    enum ChatBarAction: Equatable {
+        case start, stopOperation, stopBroadcast
+        case disabled
+    }
+    struct ChatBar: Equatable {
+        let status: String
+        let button: String
+        let action: ChatBarAction
+        var sharing: Bool {
+            action == .stopOperation
+                || action == .stopBroadcast
+        }
+    }
+    static func chatBar(emergencyStopped: Bool,
+                        operationActive: Bool,
+                        phase: Phase) -> ChatBar {
+        if emergencyStopped {
+            return ChatBar(
+                status: "緊急停止中",
+                button: "画面共有を始める",
+                action: .disabled)
+        }
+        if operationActive {
+            return ChatBar(
+                status: "アプリ操作中",
+                button: "停止する",
+                action: .stopOperation)
+        }
+        switch phase {
+        case .sharing:
+            return ChatBar(
+                status: "画面共有中",
+                button: "停止する",
+                action: .stopBroadcast)
+        case .paused:
+            return ChatBar(
+                status: "画面共有は一時停止中",
+                button: "停止する",
+                action: .stopBroadcast)
+        case .notStarted, .finished,
+             .emergencyStopped:
+            return ChatBar(
+                status: "画面共有・アプリ操作",
+                button: "画面共有を始める",
+                action: .start)
+        }
+    }
     static func frameFreshnessLabel(ageSeconds: Double?)
         -> String {
         guard let age = ageSeconds else {
@@ -1172,6 +1380,74 @@ enum AureaSharedInbox {
     }
 }
 
+
+/// すぐAUREAを出す入口 (preparing, 2026-12-25): iOS does
+/// not let an app draw over other apps, notice that a
+/// browser opened, or start screen sharing without the
+/// user's consent, so there is no always-on overlay and
+/// no browser-open trigger. The shortest allowed entries
+/// are the lock-screen / home-screen widget, the control,
+/// and the 「AUREAと話す」 shortcut (Action button, Back
+/// Tap, Siri). Every one of them lands on the same single
+/// mic path (aurea://talk or TalkToPilotIntent), and none
+/// of them starts a turn while emergency stop is engaged.
+enum AureaQuickTalk {
+    static let scheme = "aurea"
+    static let host = "talk"
+    static let menuLabel = "すぐAUREAを出す（準備中）"
+    static let title = "すぐAUREAを出す"
+    static let cannotNote =
+        "「ブラウザを開くと自動でAUREAが出る」形は、"
+        + "iOSの仕様でできません。他のアプリの上に常時"
+        + "表示すること、ブラウザを開いたことを検知する"
+        + "こと、同意なしに画面共有を始めることは、"
+        + "どのアプリにも許可されていません。"
+        + "代わりに、下の入口を置いておくと"
+        + "タップ1回（またはボタン1回）で話せます。"
+    static let emergencyNote =
+        "緊急停止中は、どの入口からでも会話は始まりません。"
+        + "先に緊急停止を解除してください。"
+    /// (heading, steps) in shortest-first order.
+    static let routes: [(String, String)] = [
+        ("ロック画面ウィジェット（最短）",
+         "ロック画面を長押し → カスタマイズ → ロック画面"
+         + " → ウィジェットを追加 → 「AUREA すぐ話す」を選ぶ。"
+         + "以後はロック画面のマイクをタップするだけです。"),
+        ("ホーム画面ウィジェット",
+         "ホーム画面を長押し → 左上の「+」 → "
+         + "「AUREA すぐ話す」→ 小・中・大から選んで追加。"
+         + "タップで音声会話が始まります。"),
+        ("コントロール（ロック画面下部・コントロールセンター）",
+         "コントロールセンターを開いて長押し → 「+」→ "
+         + "「AUREAと話す」を追加（iOS 18以降）。"
+         + "ロック画面下部のボタンにも割り当てられます。"),
+        ("アクションボタン（対応機種のみ）",
+         "設定 → アクションボタン → ショートカット → "
+         + "「AUREAと話す」を選ぶ。以後はボタン長押しで話せます。"),
+        ("背面タップ",
+         "先にショートカットアプリで「AUREAと話す」を"
+         + "マイショートカットに追加し、設定 → "
+         + "アクセシビリティ → タッチ → 背面タップ → "
+         + "ダブルタップ（またはトリプルタップ）に割り当てます。"),
+        ("声で呼ぶ（Siri）",
+         "「AUREA Diveに話しかける」と言うと会話が始まります。"),
+        ("ブラウザのページについて聞く",
+         "Safariでページを開く → 共有ボタン → AUREA Dive。"
+         + "質問が入力欄に入るので、確認して送信してください。"),
+    ]
+    static func isTalkURL(_ url: URL) -> Bool {
+        url.scheme == scheme && url.host == host
+    }
+    /// A new turn may start only when emergency stop is
+    /// off. Cancelling a turn already under way is always
+    /// allowed, so callers check this only for a fresh
+    /// start.
+    static func canStart(emergencyStopped: Bool) -> Bool {
+        !emergencyStopped
+    }
+    static let emergencyBlockedMessage =
+        "緊急停止中です。解除してから話しかけてください。"
+}
 
 /// Build 69 work log + undo: a visible, on-device list
 /// of recent local actions (memory add/remove/clear,

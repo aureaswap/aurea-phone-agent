@@ -34,7 +34,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>107</string>
+	<string>108</string>
 	<key>INAlternativeAppNames</key>
 	<array>
 		<dict>
@@ -51,6 +51,12 @@
 	</dict>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>AUREA Dive moves this iPhone's pointer and types through the connected ESP32 board.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>AUREA Dive shows your location on the map only while you allow location sharing with a friend or another agent. Sharing ends at the time you pick and can be stopped any time.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>AUREA Dive shows today's calendar plans in your morning summary on this iPhone only. Event titles are never uploaded.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>AUREA Dive shows today's calendar plans in your morning summary on this iPhone only. Event titles are never uploaded.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>AUREA Dive connects to your PC on the same Wi-Fi so you can approve or stop PC work from this phone.</string>
 	<key>NSMicrophoneUsageDescription</key>

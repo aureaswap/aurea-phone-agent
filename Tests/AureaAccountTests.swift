@@ -33,6 +33,11 @@ expectEqual(
         enabled: false, code: nil, reason: nil,
         signedIn: true),
     .preparing)
+expectEqual(
+    AureaAccountLogic.classifyAffiliate(
+        enabled: true, code: nil,
+        reason: "wallet_not_linked", signedIn: true),
+    .walletLinkRequired)
 // A malformed code from the server is never shown.
 expectEqual(
     AureaAccountLogic.classifyAffiliate(
@@ -97,3 +102,29 @@ expect(AureaAccountLogic.oauthAccessToken(
     callback: "aurea://auth-callback") == nil)
 expect(AureaAccountLogic.oauthAccessToken(
     callback: "aurea://auth-callback#access_token=") == nil)
+
+// In-app agent-mail registration (2026-12-25)
+expectEqual(AureaAccountLogic.normalizeMailName(
+    " Your-Name "), "your-name")
+expectEqual(AureaAccountLogic.normalizeMailName(
+    "your.name@aureamail.com"), "your.name")
+expect(AureaAccountLogic.normalizeMailName("ab") == nil)
+expect(AureaAccountLogic.normalizeMailName("-abc") == nil)
+expect(AureaAccountLogic.normalizeMailName("a..b") == nil)
+expect(AureaAccountLogic.normalizeMailName("名前abc") == nil)
+expectEqual(AureaAccountLogic.classifyReserve(
+    reserved: true, reason: nil,
+    address: "your-name@aureamail.com", verified: true),
+    .issued(address: "your-name@aureamail.com",
+            verified: true))
+expectEqual(AureaAccountLogic.classifyReserve(
+    reserved: false, reason: "taken",
+    address: nil, verified: false), .taken)
+expectEqual(AureaAccountLogic.classifyReserve(
+    reserved: false, reason: "reserved_word",
+    address: nil, verified: false), .reservedWord)
+expectEqual(AureaAccountLogic.classifyReserve(
+    reserved: false, reason: "not_signed_in",
+    address: nil, verified: false), .signInRequired)
+expect(AureaAccountLogic.ReserveResult.invalid.message
+    .contains("3〜30文字"))

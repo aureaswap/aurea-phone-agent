@@ -23,10 +23,13 @@ struct AureaAccountView: View {
     @State private var mail: AureaAccountLogic.MailState =
         .preparing
     @State private var bindInput = ""
+    @State private var mailNameInput = ""
     @State private var copied = ""
     // Build 100: show 確認中 until the first refresh
     // lands, instead of flashing a false 準備中.
     @State private var loaded = false
+    @State private var planCard:
+        AureaPlanCard.State? = nil
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -137,6 +140,16 @@ struct AureaAccountView: View {
             Text("あなたの招待コード（6桁、あなた専用）")
                 .font(.subheadline.bold())
                 .foregroundStyle(Theme.ink)
+            if let planCard {
+                Text(planCard.inviteLine)
+                    .font(.subheadline.bold())
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityIdentifier(
+                        "affiliate-invite-progress")
+                Text(planCard.inviteNote)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+            }
             switch affiliate {
             case .issued(let code, let link):
                 HStack(spacing: 8) {
@@ -167,10 +180,34 @@ struct AureaAccountView: View {
                 Text("サインインするとコードが表示されます。")
                     .font(.subheadline)
                     .foregroundStyle(Theme.ink2)
-            case .preparing:
-                Text("コードの発行は準備中です。")
+            case .walletLinkRequired:
+                Text("コード発行にはウォレット連携が"
+                    + "必要です。Webで連携すると、"
+                    + "ここにあなたのコードが表示されます。")
                     .font(.subheadline)
                     .foregroundStyle(Theme.ink2)
+                Link(destination: URL(
+                    string: "https://aureaswap.com/ai")!) {
+                    Label("Webでウォレットを連携する",
+                          systemImage: "arrow.up.right.square")
+                        .frame(minHeight: 44)
+                }
+                Button("コードを再確認する") {
+                    Task { await refresh() }
+                }
+                .disabled(busy)
+                .frame(minHeight: 44)
+            case .preparing:
+                Text("コードの発行は準備中です。"
+                    + "サインイン済みなら、この画面で"
+                    + "再確認できます。")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.ink2)
+                Button("コードを再確認する") {
+                    Task { await refresh() }
+                }
+                .disabled(busy)
+                .frame(minHeight: 44)
             }
         }
     }
@@ -193,20 +230,40 @@ struct AureaAccountView: View {
                             .frame(minHeight: 44)
                     }
                 }
-                Text("あなた本人のアドレスです"
+                Text("エージェント専用のアドレスです"
                     + "（表示名「AUREA Agent」）。")
                     .font(.footnote).foregroundStyle(Theme.ink2)
             case .notIssued:
-                Text("まだ未発行です。名前を予約すると"
-                    + "あなたのアドレスが発行されます。")
+                Text("まだ未発行です。この画面で名前を"
+                    + "入力して予約すると、あなたの"
+                    + "アドレスが発行されます。")
                     .font(.subheadline)
                     .foregroundStyle(Theme.ink2)
-                Link(destination: URL(
-                    string: "https://aureaswap.com/ai#ai-email")!) {
-                    Label("アドレスを予約する",
-                          systemImage: "arrow.up.right.square")
+                HStack(spacing: 6) {
+                    TextField("名前（例: your-name）",
+                              text: $mailNameInput)
+                        .autocapitalization(.none)
+                        .autocorrectionDisabled()
+                        .keyboardType(.asciiCapable)
                         .frame(minHeight: 44)
+                        .accessibilityIdentifier("mail-name")
+                    Text("@aureamail.com")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink2)
                 }
+                Text("3〜30文字の英小文字・数字・"
+                    + "「.」「_」「-」（先頭と末尾は英数字）。")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                Button(busy ? "発行中…"
+                       : "この名前で予約して発行する") {
+                    Task { await reserveMail() }
+                }
+                .disabled(busy)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .buttonStyle(InstrumentKey(fill: Theme.hero))
+                .font(.subheadline.bold())
+                .accessibilityIdentifier("mail-reserve")
             case .signInRequired:
                 Text("サインインすると、あなた本人の"
                     + "エージェントメールアドレスを表示します。")
@@ -238,6 +295,7 @@ struct AureaAccountView: View {
         signedIn = client.signedIn
         affiliate = await client.affiliateState()
         mail = await client.mailState()
+        planCard = await client.planCardState()
         loaded = true
     }
 
@@ -294,12 +352,141 @@ struct AureaAccountView: View {
         }
     }
 
+    private func reserveMail() async {
+        busy = true
+        defer { busy = false }
+        let result = await client.reserveMail(mailNameInput)
+        notice = result.message
+        if case .issued = result { mailNameInput = "" }
+        await refresh()
+    }
+
     private func bind() async {
         busy = true
         defer { busy = false }
         notice = await client.bindCode(bindInput).message
         bindInput = ""
         await refresh()
+    }
+}
+
+/// Prominent agent-mail card (2026-12-25): shown at the
+/// top of その他 and on the profile, so the agent's own
+/// address (名前@aureamail.com / AUREA Agent) is visible
+/// at a glance. Issued: address + copy + share.
+/// Not issued: in-app name reserve. Not signed in:
+/// opens the account sheet. Real state only.
+struct AureaAgentMailCard: View {
+    var openAccount: () -> Void
+
+    private let client = AureaAccountClient()
+    @State private var mail: AureaAccountLogic.MailState? = nil
+    @State private var nameInput = ""
+    @State private var busy = false
+    @State private var notice = ""
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: "envelope.fill")
+                    .font(.title3).foregroundStyle(Aurea.gold)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("エージェント専用メール")
+                        .font(.headline).foregroundStyle(Theme.ink)
+                    Text("表示名「AUREA Agent」")
+                        .font(.footnote).foregroundStyle(Theme.ink2)
+                }
+                Spacer(minLength: 0)
+            }
+            switch mail {
+            case .issued(let address):
+                Text(address)
+                    .font(.title3.bold())
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityIdentifier("agent-mail-card")
+                HStack(spacing: 10) {
+                    Button {
+                        UIPasteboard.general.string = address
+                        copied = true
+                        notice = "コピーしました。"
+                    } label: {
+                        Label(copied ? "コピーしました" : "コピー",
+                              systemImage: "doc.on.doc")
+                            .frame(minHeight: 44)
+                    }
+                    ShareLink(item: address) {
+                        Label("共有",
+                              systemImage: "square.and.arrow.up")
+                            .frame(minHeight: 44)
+                    }
+                }
+            case .notIssued:
+                Text("まだ未発行です。名前を入力すると、"
+                    + "この画面でアドレスを発行できます。")
+                    .font(.subheadline).foregroundStyle(Theme.ink2)
+                HStack(spacing: 6) {
+                    TextField("名前（例: your-name）",
+                              text: $nameInput)
+                        .autocapitalization(.none)
+                        .autocorrectionDisabled()
+                        .keyboardType(.asciiCapable)
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("agent-mail-name")
+                    Text("@aureamail.com")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink2)
+                }
+                Button(busy ? "発行中…"
+                       : "この名前で予約して発行する") {
+                    Task { await reserve() }
+                }
+                .disabled(busy)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .buttonStyle(InstrumentKey(fill: Theme.hero))
+                .font(.subheadline.bold())
+                .accessibilityIdentifier("agent-mail-reserve")
+            case .signInRequired:
+                Text("サインインすると、エージェント専用の"
+                    + "アドレス（名前@aureamail.com）を"
+                    + "ここに表示します。")
+                    .font(.subheadline).foregroundStyle(Theme.ink2)
+                Button("サインインして表示する") { openAccount() }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .buttonStyle(InstrumentKey(fill: Theme.hero))
+                    .font(.subheadline.bold())
+                    .accessibilityIdentifier("agent-mail-signin")
+            case .preparing:
+                Text("エージェントメールは準備中です。")
+                    .font(.subheadline).foregroundStyle(Theme.ink2)
+            case nil:
+                Text("確認中…")
+                    .font(.subheadline).foregroundStyle(Theme.ink2)
+            }
+            if !notice.isEmpty {
+                Text(notice)
+                    .font(.footnote).foregroundStyle(Theme.ink2)
+            }
+        }
+        .padding(16)
+        .background(Theme.surface,
+                    in: RoundedRectangle(cornerRadius: 20,
+                                         style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20,
+                                  style: .continuous)
+            .strokeBorder(Aurea.gold.opacity(0.55), lineWidth: 1))
+        .task { mail = await client.mailState() }
+    }
+
+    private func reserve() async {
+        busy = true
+        defer { busy = false }
+        let result = await client.reserveMail(nameInput)
+        notice = result.message
+        if case .issued = result { nameInput = "" }
+        mail = await client.mailState()
     }
 }
 

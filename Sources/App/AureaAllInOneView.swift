@@ -31,6 +31,11 @@ struct AureaAllInOneView: View {
     // Build 79: remaining weekly free percent, only
     // from a real RPC reply (nil stays 準備中 line).
     @State private var freeQuotaPercent: Int? = nil
+    @State private var showServiceHub = false
+    @State private var showAppStore = false
+    // Bumped after the calendar connect answer so the
+    // morning lines re-read today's plans.
+    @State private var calendarTick = 0
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -61,6 +66,16 @@ struct AureaAllInOneView: View {
             freeQuotaPercent = await AureaAccountClient()
                 .weeklyFreeState().remainingPct
         }
+        .sheet(isPresented: $showServiceHub) {
+            AureaServiceHubView(
+                emergencyStopped: safety.emergencyStopped,
+                close: { showServiceHub = false })
+        }
+        .sheet(isPresented: $showAppStore) {
+            AureaOfficialAppStoreView(
+                emergencyStopped: safety.emergencyStopped,
+                close: { showAppStore = false })
+        }
     }
 
     private func heading(_ text: String,
@@ -84,6 +99,22 @@ struct AureaAllInOneView: View {
         }
     }
 
+    /// 朝のまとめ等12件 (2026-12-26): real on-device
+    /// values only (notice unread + approvals = 2/6).
+    /// Plans / weather / mail stay 準備中.
+    private var morningLines: [String] {
+        _ = calendarTick
+        let input = AureaMorningHelpers.localInput(
+            noticesUnread: AureaNoticeInbox
+                .unreadCount(prefs.notices),
+            approvalWaiting:
+                engine.pendingApproval == nil ? 0 : 1,
+            plans: AureaCalendarToday.todayPlans())
+        return [AureaMorningHelpers.statusLine(input)]
+            + AureaMorningHelpers.morningLines(input)
+            + AureaMorningHelpers.catalogLines()
+    }
+
     private var todaySection: some View {
         VStack(alignment: .leading, spacing: 10) {
             heading(AureaTodaySummary.title,
@@ -99,12 +130,24 @@ struct AureaAllInOneView: View {
                             .map(\.at),
                         now: Date()),
                 emergencyStopped: safety.emergencyStopped,
-                freeQuotaPercent: freeQuotaPercent),
+                freeQuotaPercent: freeQuotaPercent)
+                + morningLines,
                     id: \.self) { line in
                 Text(line).font(.subheadline)
                     .foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity,
                            alignment: .leading)
+            }
+            if !AureaCalendarToday.hasAccess {
+                Button("カレンダーをつなぐ"
+                       + "（朝のまとめ・準備中）") {
+                    AureaCalendarToday.requestAccess { _ in
+                        calendarTick += 1
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .accessibilityIdentifier(
+                    "calendar-connect")
             }
         }
         .accessibilityIdentifier("today-summary")
@@ -183,6 +226,20 @@ struct AureaAllInOneView: View {
         VStack(alignment: .leading, spacing: 10) {
             heading(AureaServiceEntrances.title,
                     icon: "square.grid.2x2")
+            Button("サービス入口を開く") {
+                showServiceHub = true
+            }
+            .font(.subheadline.bold())
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .buttonStyle(InstrumentKey(fill: Aurea.gold))
+            .accessibilityIdentifier("service-hub-open")
+            Button("公式アプリと更新（準備中）を開く") {
+                showAppStore = true
+            }
+            .font(.subheadline.bold())
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .buttonStyle(InstrumentKey(fill: Aurea.card))
+            .accessibilityIdentifier("app-store-open")
             ForEach(AureaServiceEntrances.entries,
                     id: \.name) { entry in
                 VStack(alignment: .leading, spacing: 4) {

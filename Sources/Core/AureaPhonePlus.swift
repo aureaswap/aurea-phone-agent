@@ -144,11 +144,32 @@ enum AureaConversationLoop {
 
 enum AureaChatHistory {
     static let maxEntries = 30
-    static let maxEntryChars = 500
+    // 4000 (2026-12-26): 500 truncated long numbered
+    // answers in stored history, so "4くわしく" lost
+    // the item it referred to before history was sent.
+    static let maxEntryChars = 4000
 
     struct Entry: Equatable {
         let fromUser: Bool
         let text: String
+        /// Real append time (epoch seconds) for entries
+        /// written since 2026-12-25; nil for older history,
+        /// which therefore shows no time (never invented).
+        let sentAt: Double?
+        /// Chat-stamp index (2026-12-26, AureaChatStamps)
+        /// for a user entry sent as a stamp; the text
+        /// stays the stamp word, so search / quote / copy
+        /// and the AI context keep working. nil = plain
+        /// text bubble (all older history).
+        let stampIndex: Int?
+        init(fromUser: Bool, text: String,
+             sentAt: Double? = nil,
+             stampIndex: Int? = nil) {
+            self.fromUser = fromUser
+            self.text = text
+            self.sentAt = sentAt
+            self.stampIndex = stampIndex
+        }
     }
 
     static func sanitize(_ entries: [Entry]) -> [Entry] {
@@ -156,15 +177,37 @@ enum AureaChatHistory {
             Entry(fromUser: $0.fromUser,
                   text: String($0.text
                       .trimmingCharacters(in: .whitespacesAndNewlines)
-                      .prefix(maxEntryChars)))
+                      .prefix(maxEntryChars)),
+                  sentAt: ($0.sentAt?.isFinite == true
+                           && ($0.sentAt ?? 0) > 0)
+                      ? $0.sentAt : nil,
+                  stampIndex: ($0.fromUser
+                               && AureaChatStamps
+                                   .isValid($0.stampIndex))
+                      ? $0.stampIndex : nil)
         }.filter { !$0.text.isEmpty }
         return Array(cleaned.suffix(maxEntries))
     }
 
-    /// One entry per line: "u\t<escaped>" / "a\t<escaped>".
+    /// One entry per line: "u\t<escaped>" (old),
+    /// "u\t<epoch>\t<escaped>" (with a real timestamp) or
+    /// "u\t<epoch>\ts<stamp>\t<escaped>" (chat stamp,
+    /// 2026-12-26). Escaped text never contains a raw
+    /// tab, so the shapes cannot be confused; old
+    /// history decodes with sentAt / stampIndex nil.
     static func encode(_ entries: [Entry]) -> String {
         sanitize(entries).map { entry in
-            (entry.fromUser ? "u" : "a") + "\t" + escape(entry.text)
+            let who = entry.fromUser ? "u" : "a"
+            if let stamp = entry.stampIndex {
+                return who
+                    + "\t\(Int(entry.sentAt ?? 0))"
+                    + "\ts\(stamp)\t" + escape(entry.text)
+            }
+            if let sentAt = entry.sentAt {
+                return who + "\t\(Int(sentAt))\t"
+                    + escape(entry.text)
+            }
+            return who + "\t" + escape(entry.text)
         }.joined(separator: "\n")
     }
 
@@ -172,12 +215,38 @@ enum AureaChatHistory {
         guard let raw, !raw.trimmingCharacters(
             in: .whitespacesAndNewlines).isEmpty else { return [] }
         let entries: [Entry] = raw.split(separator: "\n").compactMap { line in
-            guard let tab = line.firstIndex(of: "\t"),
-                  tab > line.startIndex else { return nil }
-            let who = String(line[line.startIndex..<tab])
-            guard who == "u" || who == "a" else { return nil }
-            return Entry(fromUser: who == "u",
-                         text: unescape(String(line[line.index(after: tab)...])))
+            let parts = line.split(
+                separator: "\t",
+                omittingEmptySubsequences: false)
+                .map(String.init)
+            guard parts.count >= 2,
+                  parts[0] == "u" || parts[0] == "a"
+            else { return nil }
+            if parts.count >= 4, parts[2].hasPrefix("s"),
+               let stamp = Int(parts[2].dropFirst()),
+               AureaChatStamps.isValid(stamp) {
+                let epoch = Double(parts[1]) ?? 0
+                return Entry(
+                    fromUser: parts[0] == "u",
+                    text: unescape(
+                        parts.dropFirst(3)
+                            .joined(separator: "\t")),
+                    sentAt: epoch > 0 ? epoch : nil,
+                    stampIndex: stamp)
+            }
+            if parts.count >= 3, let epoch = Double(parts[1]),
+               epoch > 0 {
+                return Entry(
+                    fromUser: parts[0] == "u",
+                    text: unescape(
+                        parts.dropFirst(2)
+                            .joined(separator: "\t")),
+                    sentAt: epoch)
+            }
+            return Entry(fromUser: parts[0] == "u",
+                         text: unescape(
+                            parts.dropFirst()
+                                .joined(separator: "\t")))
         }
         return sanitize(entries)
     }
@@ -319,7 +388,7 @@ enum AureaScreenShareRecovery {
 
     static func noticeMessage() -> String {
         "画面共有が止まりました。もう一度使う場合は、"
-            + "「準備して待機する」から許可してください。"
+            + "「画面共有を始める」から許可してください。"
     }
 }
 
@@ -333,6 +402,10 @@ final class AureaPhonePreferences: ObservableObject {
 
     @Published private(set) var voicePersona: AureaVoicePersona
     @Published private(set) var conversationMode: Bool
+    /// Visible-operation stage speed (2026-12-25,
+    /// preparing): display only, default 見える操作.
+    @Published private(set) var operationSpeed:
+        AureaOperationSpeed
     @Published private(set) var history: [AureaChatHistory.Entry]
     /// Build 40: pinned message (redacted), on-device only.
     @Published private(set) var pinnedText: String?
@@ -373,6 +446,9 @@ final class AureaPhonePreferences: ObservableObject {
         }
         conversationMode = defaults.object(
             forKey: Self.conversationKey) as? Bool == true
+        operationSpeed = AureaOperationSpeed.normalize(
+            defaults.string(
+                forKey: AureaOperationSpeed.defaultsKey))
         history = AureaChatHistory.decode(
             defaults.string(forKey: Self.historyKey))
         let pin = defaults.string(forKey: Self.pinKey)
@@ -519,14 +595,23 @@ final class AureaPhonePreferences: ObservableObject {
         defaults.set(on, forKey: Self.conversationKey)
     }
 
+    func setOperationSpeed(_ speed: AureaOperationSpeed) {
+        operationSpeed = speed
+        defaults.set(speed.rawValue,
+                     forKey: AureaOperationSpeed.defaultsKey)
+    }
+
     /// History is redacted before it is stored, exactly like the
     /// on-screen log sink.
-    func appendHistory(fromUser: Bool, text: String) {
+    func appendHistory(fromUser: Bool, text: String,
+                       stampIndex: Int? = nil) {
         history = AureaChatHistory.append(
             history,
             AureaChatHistory.Entry(
                 fromUser: fromUser,
-                text: AureaSecretRedactor.redact(text)))
+                text: AureaSecretRedactor.redact(text),
+                sentAt: Date().timeIntervalSince1970,
+                stampIndex: stampIndex))
         defaults.set(AureaChatHistory.encode(history),
                      forKey: Self.historyKey)
     }

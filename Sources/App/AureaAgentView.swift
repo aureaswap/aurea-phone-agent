@@ -219,6 +219,43 @@ struct AureaAgentView: View {
             }
 
             Section {
+                // Visible operation (2026-12-25,
+                // preparing): speed of the in-app stage
+                // only; gates and board speed unchanged.
+                ForEach(AureaOperationSpeed.allCases,
+                        id: \.self) { speed in
+                    Button {
+                        prefs.setOperationSpeed(speed)
+                    } label: {
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading,
+                                   spacing: 2) {
+                                Text(speed.label)
+                                    .foregroundStyle(Theme.ink)
+                                Text(speed.detail)
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.ink2)
+                            }
+                            Spacer()
+                            if prefs.operationSpeed == speed {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(
+                                        Aurea.goldDeep)
+                            }
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier(
+                        "operation-speed-\(speed.rawValue)")
+                }
+            } header: {
+                Text(AureaVisibleOperation.settingsHeader)
+            } footer: {
+                Text(AureaVisibleOperation.settingsFooter)
+            }
+
+            Section {
                 Toggle("パスワード自動保存（準備中）", isOn: $vaultAutoSave)
                 Toggle("パスワード自動入力（準備中）", isOn: $vaultAutoFill)
                 Toggle("暗号化してサーバー同期（準備中）", isOn: $vaultSync)
@@ -297,7 +334,7 @@ struct AureaAgentView: View {
                     .accessibilityIdentifier("perf-log-summary")
             }
         }
-        .navigationTitle("承認と安全・ログイン")
+        .navigationTitle("承認と安全")
         .confirmationDialog(
             "承認をOFFにしますか？",
             isPresented: Binding(get: { confirmCategory != nil },

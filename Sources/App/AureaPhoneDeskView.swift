@@ -52,6 +52,10 @@ struct AureaPhoneDeskView: View {
     @State private var country: AureaPhoneCountry? = nil
     @State private var weeklyFree:
         AureaCreditsPlan.WeeklyFreeState? = nil
+    // 電話の形の選択は端末内保存のみ (準備中)。
+    @AppStorage(AureaPhoneDesk.callModeDefaultsKey)
+    private var callModeId: String = "dedicated"
+    @State private var callModeNotice: String? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -157,6 +161,14 @@ struct AureaPhoneDeskView: View {
                 .foregroundStyle(Theme.ink)
             Text(AureaPhoneDesk.countryLead)
                 .foregroundStyle(Theme.ink2)
+            Button("電話の形を選ぶ（自分の番号・転送・専用番号）") {
+                screen = .myPage
+            }
+            .font(.headline)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .foregroundStyle(Theme.ink)
+            .aureaReadableCard()
+            .accessibilityIdentifier("phone-desk-call-modes-entry")
             ForEach(AureaPhoneDesk.countries) { c in
                 Button {
                     guard !c.preparing else { return }
@@ -274,6 +286,7 @@ struct AureaPhoneDeskView: View {
                 .foregroundStyle(Theme.ink)
             planCard
             callCard
+            callModesSection
             VStack(spacing: 0) {
                 AureaReadableRow(
                     icon: "link", title: "つながり",
@@ -370,6 +383,92 @@ struct AureaPhoneDeskView: View {
         }
         .padding(18)
         .aureaReadableCard()
+    }
+
+    // MARK: - 電話の形4つ (選択入口と説明、準備中)
+
+    private var callModesSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(AureaPhoneDesk.callModeHeading)
+                .font(.system(size: 22, weight: .heavy))
+                .foregroundStyle(Theme.ink)
+            Text(AureaPhoneDesk.callModeLead)
+                .font(.subheadline)
+                .foregroundStyle(Theme.ink2)
+            if let callModeNotice {
+                Text(callModeNotice)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(AureaReadable.gold)
+                    .accessibilityIdentifier(
+                        "phone-desk-call-mode-notice")
+            }
+            ForEach(AureaPhoneDesk.callModes) { mode in
+                let active = mode.id
+                    == AureaPhoneDesk.callMode(id: callModeId).id
+                Button {
+                    callModeId = mode.id
+                    callModeNotice = AureaPhoneDesk
+                        .callModeSelectedText(mode)
+                } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 12) {
+                            Image(systemName: mode.icon)
+                                .font(.system(
+                                    size: 20, weight: .semibold))
+                                .foregroundStyle(
+                                    AureaReadable.gold)
+                                .frame(width: 36, height: 36)
+                            VStack(alignment: .leading,
+                                   spacing: 2) {
+                                Text(mode.title)
+                                    .font(.headline)
+                                    .foregroundStyle(Theme.ink)
+                                    .multilineTextAlignment(
+                                        .leading)
+                                Text(mode.sub)
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.ink2)
+                            }
+                            Spacer(minLength: 0)
+                            AureaReadablePill(
+                                text: active
+                                    ? "選択中"
+                                    : AureaPhoneDesk
+                                        .preparingPill)
+                        }
+                        Text(mode.body)
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.ink2)
+                            .multilineTextAlignment(.leading)
+                        Text(mode.guide)
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(AureaReadable.gold)
+                            .multilineTextAlignment(.leading)
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity,
+                           alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .aureaReadableCard()
+                .overlay(
+                    RoundedRectangle(
+                        cornerRadius: AureaReadable.cardRadius,
+                        style: .continuous)
+                        .strokeBorder(
+                            active ? AureaReadable.gold
+                                   : Color.clear,
+                            lineWidth: 2))
+                .accessibilityIdentifier(
+                    "phone-desk-call-mode-\(mode.id)")
+                .accessibilityLabel(
+                    mode.title + " " + mode.sub
+                    + (active ? " 選択中" : ""))
+            }
+            Text(AureaPhoneDesk.callModeNote)
+                .font(.caption).foregroundStyle(Theme.ink2)
+        }
     }
 
     // MARK: - Bottom tabs (AI / チャット / 電話 / 自分)

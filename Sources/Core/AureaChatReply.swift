@@ -37,16 +37,11 @@ enum AureaChatReply {
                            calendar: Calendar = .current) -> String? {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let lower = t.lowercased()
-        if ["てすと", "テスト", "test", "あ", "あー"].contains(lower) {
-            return "届いています。普通に話しかけてください。スマホの操作も頼めます。"
-        }
-        if t.contains("こんにちは") || t.contains("こんばんは")
-            || t.contains("おはよう") || lower == "hello" || lower == "hi" {
-            return "こんにちは。AUREAです。今日は何をしましょうか？"
-        }
-        if t.contains("ありがとう") {
-            return "どういたしまして。またいつでも声をかけてください。"
-        }
+        // Converse-first (2026-12-26): greetings/thanks/test
+        // turns go to the model with history like everything
+        // else; on-device replies keep only real-data answers
+        // (date/time) and the emergency-stop guidance below.
+        _ = lower
         if t.contains("何曜日") || t.contains("何日") || t.contains("今日は") && t.contains("日") {
             let f = DateFormatter()
             f.locale = Locale(identifier: "ja_JP")

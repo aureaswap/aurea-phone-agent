@@ -215,10 +215,11 @@ final class ReplySpeaker: NSObject, AVSpeechSynthesizerDelegate {
             try? audio.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
             try? audio.setActive(true)
         }
-        // Brand reading is always オーリア (never あうれあ); display text keeps AUREA.
-        let spoken = text.replacingOccurrences(of: "AUREA", with: "オーリア", options: .caseInsensitive)
-            .replacingOccurrences(of: "あうれあ", with: "オーリア")
-            .replacingOccurrences(of: "アウレア", with: "オーリア")
+        // Fixed readings + laughter/pauses, speech text only; display
+        // text is never changed. Dictionary mirrors
+        // aurea-chibi-runtime-2026-12-25/aurea-words.tsv (13 entries;
+        // katakana names already read as written).
+        let spoken = Self.speechText(text)
         let utterance = AVSpeechUtterance(string: spoken)
         utterance.voice = Self.voice
         // Build 64 voice profile on the device TTS fallback:
@@ -230,6 +231,13 @@ final class ReplySpeaker: NSObject, AVSpeechSynthesizerDelegate {
         utterance.volume = Float(persona.profile.peakLimit)
         pending.insert(ObjectIdentifier(utterance))
         synthesizer.speak(utterance)
+    }
+
+    /// Reading dictionary and pause shaping for the spoken string
+    /// (shared normalize: fixed readings incl. AUREA=オーリア,
+    /// laughter/pauses; display text unchanged).
+    static func speechText(_ text: String) -> String {
+        AureaSpeechReading.normalize(text)
     }
 
     func stop() {

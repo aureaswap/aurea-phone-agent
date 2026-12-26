@@ -194,6 +194,16 @@ struct AureaProfileReadableView: View {
     var openSharedSpace: () -> Void
     // Build 107: phone desk (preparing) in-app screens.
     var openPhoneDesk: () -> Void = {}
+    var openFriends: () -> Void = {}
+    var openOpenRooms: () -> Void = {}
+    var openUserIdSearch: () -> Void = {}
+    var openCloudWindows: () -> Void = {}
+    var openAgentInbox: () -> Void = {}
+    var openAgentNotifications: () -> Void = {}
+    var openTalkCashback: () -> Void = {}
+    var openBulkAccountWizard: () -> Void = {}
+    var openCommandTower: () -> Void = {}
+    var openPhoneCleanup: () -> Void = {}
     var onChat: () -> Void
     var onPlace: () -> Void
     var onOther: () -> Void
@@ -207,7 +217,21 @@ struct AureaProfileReadableView: View {
                     AureaDiveBrandHeader(logoSize: 34)
                     header
                     profileCard
-                    planCard
+                    // 2026-12-25: agent-mail card right
+                    // under the profile, prominent.
+                    AureaAgentMailCard(openAccount: openAccount)
+                    // 2026-12-25: shared plan card
+                    // (無料プラン / 追加のクレジット /
+                    // 招待○/20人), same as その他先頭.
+                    AureaPlanCardView(
+                        openCredits: openCredits,
+                        openInvite: openAccount)
+                    // 2026-12-26: big-number usage /
+                    // learning / revenue cards right
+                    // under the plan card.
+                    AureaUsageDisplayView(
+                        openTalkCashback:
+                            openTalkCashback)
                     creditCard
                     menuCard
                 }
@@ -294,132 +318,6 @@ struct AureaProfileReadableView: View {
         .accessibilityLabel("プロフィール")
     }
 
-    private var planCard: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("プラン")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(Theme.ink2)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 0)
-                Text(weeklyFree?.usedPct.map {
-                        "\($0)%使用済み"
-                    } ?? "無料プラン")
-                    .font(.system(size: 19, weight: .heavy))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("無料プラン")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                Text(weeklyFree?.resetDateLabel.map {
-                        "1週間の上限は\($0)にリセットされます"
-                    } ?? "1週間の上限は毎週月曜00:00 UTCにリセット")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Theme.ink2)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 0)
-                if let used = weeklyFree?.usedPct {
-                    Text("\(used)%使用済み")
-                        .font(.system(size: 22, weight: .heavy))
-                        .foregroundStyle(AureaReadable.gold)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true,
-                                   vertical: false)
-                        .accessibilityIdentifier(
-                            "profile-weekly-free")
-                }
-            }
-            .padding(.top, 9)
-            if let fraction = weeklyFree?.usedFraction {
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Theme.ink.opacity(0.12))
-                        Capsule()
-                            .fill(LinearGradient(
-                                colors: [AureaReadable.purple,
-                                         AureaReadable.gold],
-                                startPoint: .leading,
-                                endPoint: .trailing))
-                            .frame(width: geo.size.width
-                                   * min(max(fraction, 0), 1))
-                    }
-                }
-                .frame(height: 10)
-                .padding(.top, 8)
-                .accessibilityIdentifier("profile-weekly-bar")
-            } else {
-                Text(weeklyFree?.message
-                     ?? "無料プランを確認しています…")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.ink2)
-                    .lineLimit(2)
-                    .padding(.top, 6)
-                    .accessibilityIdentifier(
-                        "profile-weekly-free")
-            }
-            if let resetLine = weeklyFree?.resetLine {
-                Text(resetLine)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.ink2)
-                    .lineLimit(1)
-                    .padding(.top, 7)
-            }
-            Button(action: openCredits) {
-                HStack(spacing: 8) {
-                    Text("アップグレード")
-                        .font(.system(size: 16, weight: .heavy))
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true,
-                                   vertical: false)
-                    Text("準備中")
-                        .font(.system(size: 11, weight: .heavy))
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true,
-                                   vertical: false)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
-                        .overlay(Capsule().strokeBorder(
-                            Color.black.opacity(0.45),
-                            lineWidth: 1))
-                }
-                .foregroundStyle(Color(red: 0x23 / 255,
-                                       green: 0x1A / 255,
-                                       blue: 0x04 / 255))
-                .frame(maxWidth: .infinity, minHeight: 46)
-                .background(LinearGradient(
-                    colors: [Color(red: 1.0, green: 0xE0 / 255,
-                                   blue: 0x8A / 255),
-                             Color(red: 1.0, green: 0xB5 / 255,
-                                   blue: 0x2E / 255)],
-                    startPoint: .leading, endPoint: .trailing),
-                    in: RoundedRectangle(cornerRadius: 16,
-                                         style: .continuous))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 10)
-            .accessibilityIdentifier("profile-upgrade")
-            // Build 94: special plan summary (preparing).
-            Text(AureaPlanUpgrade.specialLine)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(Theme.ink2)
-                .lineLimit(2)
-                .padding(.top, 8)
-                .accessibilityIdentifier(
-                    "profile-special-plan")
-        }
-        .padding(.horizontal, AureaReadable.screenPadding)
-        .padding(.vertical, 14)
-        .aureaReadableCard(plan: true)
-    }
-
     private var creditSub: String {
         switch creditBalance {
         case .amount(let value):
@@ -468,6 +366,27 @@ struct AureaProfileReadableView: View {
                              identifier: "profile-phone",
                              action: openPhoneDesk)
             divider
+            AureaReadableRow(icon: "person.2.fill",
+                             title: "友達・メッセージ",
+                             sub: "友達追加・AIが間に入るメッセージ",
+                             pill: "準備中",
+                             identifier: "profile-friends",
+                             action: openFriends)
+            divider
+            AureaReadableRow(icon: "person.3.fill",
+                             title: "オープンチャット",
+                             sub: "テーマごとの部屋を作って話す",
+                             pill: "準備中",
+                             identifier: "profile-open-rooms",
+                             action: openOpenRooms)
+            divider
+            AureaReadableRow(icon: "person.crop.circle.badge.magnifyingglass",
+                             title: "ユーザーID・検索",
+                             sub: "自分のIDを決めてID・電話番号で探す",
+                             pill: "準備中",
+                             identifier: "profile-user-id",
+                             action: openUserIdSearch)
+            divider
             AureaReadableRow(icon: "sparkles",
                              title: "スキル",
                              sub: "できることの一覧",
@@ -480,6 +399,55 @@ struct AureaProfileReadableView: View {
                              pill: "準備中",
                              identifier: "profile-pc-link",
                              action: openPcLink)
+            divider
+            AureaReadableRow(icon: "tray.full.fill",
+                             title: "入力待ち・承認",
+                             sub: "複数エージェントの待ち一覧・QRペアリング",
+                             pill: "準備中",
+                             identifier: "profile-agent-inbox",
+                             action: openAgentInbox)
+            divider
+            AureaReadableRow(icon: "bell.badge.fill",
+                             title: "通知一覧",
+                             sub: "エージェントとあなたのやり取り・確認待ち",
+                             pill: "準備中",
+                             identifier: "profile-agent-notifications",
+                             action: openAgentNotifications)
+            divider
+            AureaReadableRow(icon: "bubble.left.and.bubble.right.fill",
+                             title: "学習キャッシュバック",
+                             sub: "話すだけで貯まる・今日の質問・受け取り",
+                             pill: "準備中",
+                             identifier: "profile-talk-cashback",
+                             action: openTalkCashback)
+            divider
+            AureaReadableRow(icon: "cloud.fill",
+                             title: "クラウドWindows",
+                             sub: "スマホからクラウドのWindowsを使う",
+                             pill: "準備中",
+                             identifier: "profile-cloud-windows",
+                             action: openCloudWindows)
+            divider
+            AureaReadableRow(icon: "person.crop.circle.badge.plus",
+                             title: "アカウント一括作成",
+                             sub: "表示名・希望IDを決めて順番に作る",
+                             pill: "準備中",
+                             identifier: "profile-bulk-account",
+                             action: openBulkAccountWizard)
+            divider
+            AureaReadableRow(icon: "building.2.fill",
+                             title: "司令塔",
+                             sub: "承認・通知・端末を1画面で",
+                             pill: "準備中",
+                             identifier: "profile-command-tower",
+                             action: openCommandTower)
+            divider
+            AureaReadableRow(icon: "internaldrive.fill",
+                             title: "容量クリーンアップ",
+                             sub: "空き容量・重複写真・大きなファイル",
+                             pill: "準備中",
+                             identifier: "profile-phone-cleanup",
+                             action: openPhoneCleanup)
             divider
             AureaReadableRow(icon: "key.fill",
                              title: "セキュアな認証情報ストレージ",
@@ -521,6 +489,7 @@ struct AureaProfileReadableView: View {
 struct AureaPlaceReadableView: View {
     var openPcLink: () -> Void
     var openSharedSpace: () -> Void
+    var openLocationShare: () -> Void = {}
     var onChat: () -> Void
     var onProfile: () -> Void
     var onOther: () -> Void
@@ -571,6 +540,18 @@ struct AureaPlaceReadableView: View {
                             pill: "準備中",
                             identifier: "place-shared",
                             action: openSharedSpace)
+                        Divider()
+                            .overlay(Theme.ink.opacity(0.07))
+                            .padding(.horizontal,
+                                     AureaReadable.screenPadding)
+                        AureaReadableRow(
+                            icon: "location.fill",
+                            title: "位置情報の共有",
+                            sub: "許可した時だけ・時間付き",
+                            pill: "準備中",
+                            identifier:
+                                "place-location-share",
+                            action: openLocationShare)
                     }
                     .padding(.vertical, 4)
                     .aureaReadableCard()

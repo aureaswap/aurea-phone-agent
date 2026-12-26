@@ -58,6 +58,7 @@ enum AureaAccountLogic {
     enum AffiliateState: Equatable {
         case issued(code: String, link: String)
         case signInRequired
+        case walletLinkRequired
         case preparing
     }
 
@@ -71,6 +72,11 @@ enum AureaAccountLogic {
         }
         if !signedIn || reason == "not_signed_in" {
             return .signInRequired
+        }
+        // Pre-#680 servers gate issuance on a linked
+        // wallet; show that real state, not preparing.
+        if reason == "wallet_not_linked" {
+            return .walletLinkRequired
         }
         return .preparing
     }
@@ -93,6 +99,89 @@ enum AureaAccountLogic {
         if !signedIn { return .signInRequired }
         if enabled == false { return .preparing }
         return .notIssued
+    }
+
+    /// In-app agent-mail registration (2026-12-25):
+    /// name input -> ai_email_reserve -> verify owner,
+    /// all inside the app. Local-part rules mirror the
+    /// server (3-30 chars, a-z0-9._-, no leading/trailing
+    /// separator, no ".."); reserved words and taken
+    /// names are decided by the server reply only.
+    static func normalizeMailName(_ raw: String) -> String? {
+        var name = raw.trimmingCharacters(
+            in: .whitespacesAndNewlines).lowercased()
+        if name.hasSuffix("@aureamail.com") {
+            name = String(name.dropLast(
+                "@aureamail.com".count))
+        }
+        let allowed = CharacterSet(
+            charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789._-")
+        let ends = CharacterSet(
+            charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789")
+        guard (3...30).contains(name.count),
+              !name.contains(".."),
+              name.unicodeScalars.allSatisfy({
+                  allowed.contains($0) }),
+              let first = name.unicodeScalars.first,
+              let last = name.unicodeScalars.last,
+              ends.contains(first), ends.contains(last)
+        else { return nil }
+        return name
+    }
+
+    enum ReserveResult: Equatable {
+        case issued(address: String, verified: Bool)
+        case taken, alreadyReserved(address: String?)
+        case reservedWord, badName, disabled
+        case signInRequired, invalid, failed
+        var message: String {
+            switch self {
+            case .issued(let address, let verified):
+                return "アドレスを発行しました: " + address
+                    + (verified ? "（確認済み）"
+                       : "（確認は数分以内に自動で有効化されます）")
+            case .taken:
+                return "その名前は既に使われています。"
+                    + "別の名前を入力してください。"
+            case .alreadyReserved(let address):
+                return "既にアドレスが発行されています"
+                    + (address.map { ": " + $0 } ?? "。")
+            case .reservedWord:
+                return "その名前は使えません。"
+                    + "別の名前を入力してください。"
+            case .badName, .invalid:
+                return "名前は3〜30文字の英小文字・数字・"
+                    + "「.」「_」「-」で入力してください"
+                    + "（先頭と末尾は英数字）。"
+            case .disabled:
+                return "エージェントメールは準備中です。"
+            case .signInRequired:
+                return "先にサインインしてください。"
+            case .failed:
+                return "発行できませんでした。"
+                    + "通信を確認してもう一度どうぞ。"
+            }
+        }
+    }
+
+    static func classifyReserve(
+        reserved: Bool, reason: String?,
+        address: String?, verified: Bool) -> ReserveResult {
+        if reserved, let address,
+           address.lowercased().hasSuffix("@aureamail.com") {
+            return .issued(address: address,
+                           verified: verified)
+        }
+        switch reason {
+        case "taken": return .taken
+        case "already_reserved":
+            return .alreadyReserved(address: address)
+        case "reserved_word": return .reservedWord
+        case "bad_name": return .badName
+        case "disabled": return .disabled
+        case "not_signed_in": return .signInRequired
+        default: return .failed
+        }
     }
 
     /// Google OAuth (準備中): authorize URL + callback
@@ -299,6 +388,29 @@ struct AureaAccountClient {
             signedIn: signedInFlag)
     }
 
+    /// Reserve + verify the agent-mail name in-app.
+    /// Login required; the server decides taken /
+    /// reserved words. No external page is opened.
+    func reserveMail(_ raw: String) async
+        -> AureaAccountLogic.ReserveResult {
+        guard signedIn else { return .signInRequired }
+        guard let name = AureaAccountLogic
+            .normalizeMailName(raw) else { return .invalid }
+        let json = await rpc("ai_email_reserve",
+                             ["p_local": name])
+        let reserved = json["reserved"] as? Bool ?? false
+        var verified = false
+        if reserved {
+            let v = await rpc("ai_email_verify_owner", [:])
+            verified = v["verified"] as? Bool ?? false
+        }
+        return AureaAccountLogic.classifyReserve(
+            reserved: reserved,
+            reason: json["reason"] as? String,
+            address: json["address"] as? String,
+            verified: verified)
+    }
+
     /// Build 74: real credit balance for the signed-in
     /// account (credit_balance RPC, same as the web).
     /// Not signed in / not linked / unreadable replies
@@ -346,6 +458,59 @@ struct AureaAccountClient {
             usedPct: pct("used_pct"),
             remainingPct: pct("remaining_pct"),
             resetAt: json["reset_at"] as? String)
+    }
+
+    /// Plan card state (2026-12-25): ai_plan_card_state
+    /// (#681) when live; otherwise an honest fallback
+    /// from the weekly-free, balance and kit-referral
+    /// RPCs. Invite progress is successful invites out
+    /// of 20 plus the real credit total when the server
+    /// provides it; nothing is invented.
+    func planCardState() async -> AureaPlanCard.State {
+        guard signedIn else {
+            return AureaPlanCard.fallback(
+                signedIn: false,
+                weekly: await weeklyFreeState(),
+                balance: await creditBalanceState(),
+                inviteCount: nil,
+                perInviteCredits: nil)
+        }
+        let json = await rpc("ai_plan_card_state", [:])
+        func num(_ key: String) -> Double? {
+            (json[key] as? NSNumber)?.doubleValue
+        }
+        func pct(_ key: String) -> Int? {
+            num(key).map { Int($0.rounded()) }
+        }
+        let weekly = json["weekly"] as? [String: Any]
+        if let state = AureaPlanCard.classify(
+            signedIn: true,
+            live: json["live"] as? Bool,
+            registered: json["registered"] as? Bool,
+            weeklyUsedPct: (weekly?["used_pct"]
+                as? NSNumber).map {
+                    Int($0.doubleValue.rounded())
+                },
+            weeklyResetAt: weekly?["reset_at"] as? String,
+            balance: num("balance"),
+            additionalUsedPct: pct("additional_used_pct"),
+            inviteCount: pct("my_successful_invites"),
+            inviteCreditsTotal:
+                num("my_invite_credits_total"),
+            perInviteCredits:
+                num("my_next_referrer_amount")) {
+            return state
+        }
+        let referral = await rpc("kit_referral_state", [:])
+        return AureaPlanCard.fallback(
+            signedIn: true,
+            weekly: await weeklyFreeState(),
+            balance: await creditBalanceState(),
+            inviteCount: (referral["my_successful_invites"]
+                as? NSNumber).map { Int($0.doubleValue) },
+            perInviteCredits:
+                (referral["my_next_referrer_amount"]
+                    as? NSNumber)?.doubleValue)
     }
 
     private func rpc(_ name: String, _ body: [String: Any])

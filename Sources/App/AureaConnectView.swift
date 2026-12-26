@@ -254,6 +254,17 @@ private struct AureaConnectDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var consent = false
     @State private var keyText = ""
+    @State private var accounts:
+        [AureaConnectAccount] = []
+    @State private var selectedIDs:
+        [String: String] = [:]
+    @State private var newAccountName = ""
+    @ObservedObject private var safety = AureaSafety.shared
+    @State private var loginSite = ""
+    @State private var loginID = ""
+    @State private var loginPassword = ""
+    @State private var loginConsent = false
+    @State private var loginSaved = false
 
     var body: some View {
         ScrollView {
@@ -279,6 +290,8 @@ private struct AureaConnectDetailView: View {
                 Text(AureaConnectCatalog.recordNotice)
                     .font(.footnote)
                     .foregroundStyle(Theme.ink2)
+                accountsSection
+                idPasswordSection
                 actions
                 Button("閉じる") { dismiss() }
                     .frame(maxWidth: .infinity,
@@ -292,6 +305,357 @@ private struct AureaConnectDetailView: View {
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier(
             "connect-detail-\(item.id)")
+        .onAppear { loadAccounts() }
+    }
+
+    private var myAccounts: [AureaConnectAccount] {
+        AureaConnectAccounts.accounts(
+            accounts, for: item.id)
+    }
+
+    private var chosenAccount:
+        AureaConnectAccount? {
+        AureaConnectAccounts.selected(
+            accounts, serviceID: item.id,
+            selectedIDs: selectedIDs)
+    }
+
+    /// Multiple accounts for this service: add a
+    /// second / third account with a name, choose
+    /// which one to use. Names only are recorded
+    /// on this device; real wiring is preparing.
+    private var accountsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text(AureaConnectAccounts.title)
+                    .font(.subheadline.bold())
+                    .foregroundStyle(Aurea.goldDeep)
+                Text(AureaConnectAccounts
+                        .preparingPill)
+                    .font(.caption.bold())
+                    .foregroundStyle(Aurea.goldDeep)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 24)
+                    .overlay(
+                        Capsule().strokeBorder(
+                            Aurea.goldDeep))
+            }
+            Text(AureaConnectAccounts.lead)
+                .font(.footnote)
+                .foregroundStyle(Theme.ink2)
+            if myAccounts.isEmpty {
+                Text(AureaConnectAccounts.emptyLabel)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+            }
+            ForEach(myAccounts) { account in
+                HStack(spacing: 10) {
+                    Text(account.name)
+                        .font(.subheadline.bold())
+                        .foregroundStyle(Theme.ink)
+                    Spacer()
+                    if chosenAccount?.id == account.id {
+                        Text(AureaConnectAccounts
+                                .usingLabel)
+                            .font(.caption.bold())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 36)
+                            .background(
+                                Theme.signal,
+                                in: Capsule())
+                    } else {
+                        Button(AureaConnectAccounts
+                                .useLabel) {
+                            choose(account)
+                        }
+                        .font(.caption.bold())
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 36)
+                        .background(
+                            Aurea.gold, in: Capsule())
+                    }
+                    Button(AureaConnectAccounts
+                            .removeLabel) {
+                        remove(account)
+                    }
+                    .font(.caption.bold())
+                    .foregroundStyle(Theme.stop)
+                    .frame(minHeight: 36)
+                }
+            }
+            HStack(spacing: 8) {
+                Button(AureaConnectAccounts
+                        .workLabel) {
+                    newAccountName =
+                        AureaConnectAccounts.workLabel
+                }
+                .font(.caption.bold())
+                .frame(minHeight: 40)
+                .padding(.horizontal, 12)
+                .background(
+                    Theme.surface, in: Capsule())
+                .overlay(
+                    Capsule().strokeBorder(
+                        Theme.hairline))
+                Button(AureaConnectAccounts
+                        .personalLabel) {
+                    newAccountName =
+                        AureaConnectAccounts
+                            .personalLabel
+                }
+                .font(.caption.bold())
+                .frame(minHeight: 40)
+                .padding(.horizontal, 12)
+                .background(
+                    Theme.surface, in: Capsule())
+                .overlay(
+                    Capsule().strokeBorder(
+                        Theme.hairline))
+            }
+            TextField(
+                AureaConnectAccounts.nameFieldLabel,
+                text: $newAccountName)
+                .font(.subheadline)
+                .autocorrectionDisabled()
+                .padding(.horizontal, 12)
+                .frame(minHeight: 48)
+                .background(
+                    Theme.surface,
+                    in: RoundedRectangle(
+                        cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(Theme.hairline))
+                .accessibilityIdentifier(
+                    "connect-account-name")
+            Button(AureaConnectAccounts.addLabel) {
+                addAccount()
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .font(.subheadline.bold())
+            .foregroundStyle(.black)
+            .background(
+                Aurea.gold,
+                in: RoundedRectangle(
+                    cornerRadius: 10))
+            .disabled(AureaConnectAccounts
+                .cleanName(newAccountName) == nil)
+            Text(AureaConnectAccounts.approvalLine(
+                serviceName: item.name,
+                account: chosenAccount,
+                action: "送信"))
+                .font(.subheadline.bold())
+                .foregroundStyle(Theme.ink)
+                .padding(12)
+                .frame(maxWidth: .infinity,
+                       alignment: .leading)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(Aurea.goldDeep,
+                                      lineWidth: 2))
+            Text(AureaConnectAccounts.approvalNote)
+                .font(.footnote)
+                .foregroundStyle(Theme.ink2)
+            Text(AureaConnectAccounts.secretNotice)
+                .font(.footnote)
+                .foregroundStyle(Theme.ink2)
+        }
+    }
+
+    private func loadAccounts() {
+        accounts = AureaConnectAccounts.decode(
+            UserDefaults.standard.string(
+                forKey: AureaConnectAccounts
+                    .storageKey) ?? "")
+        selectedIDs = AureaConnectAccounts
+            .decodeSelected(
+                UserDefaults.standard.string(
+                    forKey: AureaConnectAccounts
+                        .selectedKey) ?? "")
+    }
+
+    private func saveAccounts() {
+        UserDefaults.standard.set(
+            AureaConnectAccounts.encode(accounts),
+            forKey: AureaConnectAccounts.storageKey)
+        UserDefaults.standard.set(
+            AureaConnectAccounts
+                .encodeSelected(selectedIDs),
+            forKey: AureaConnectAccounts.selectedKey)
+    }
+
+    private func addAccount() {
+        let before = accounts.count
+        accounts = AureaConnectAccounts.adding(
+            accounts, serviceID: item.id,
+            name: newAccountName,
+            newID: UUID().uuidString)
+        if accounts.count > before,
+           let added = accounts.last {
+            selectedIDs[item.id] = added.id
+            newAccountName = ""
+        }
+        saveAccounts()
+    }
+
+    private func choose(
+        _ account: AureaConnectAccount
+    ) {
+        selectedIDs[item.id] = account.id
+        saveAccounts()
+    }
+
+    private func remove(
+        _ account: AureaConnectAccount
+    ) {
+        accounts = AureaConnectAccounts.removing(
+            accounts, id: account.id)
+        if selectedIDs[item.id] == account.id {
+            selectedIDs[item.id] =
+                myAccounts.first?.id
+        }
+        saveAccounts()
+    }
+
+
+    /// ID + password linking form (2026-12-25):
+    /// in addition to enabling on this phone, the
+    /// user can register an ID and password here.
+    /// The password is never stored in plain text:
+    /// it goes to the iOS Keychain (this device
+    /// only) via AureaKeychainVault, bound to the
+    /// exact registrable domain entered. Sync, when
+    /// enabled elsewhere, holds ciphertext only.
+    /// Emergency stop disables the form entirely;
+    /// saving needs explicit consent (approval).
+    /// Saving does not mark the service connected:
+    /// no login is attempted here.
+    private var idPasswordSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("IDとパスワードで紐付け")
+                .font(.subheadline.bold())
+                .foregroundStyle(Aurea.goldDeep)
+            Text("このスマホで有効化する形に加えて、"
+                + "IDとパスワードを登録できます。"
+                + "パスワードは平文で保存せず、この端末の"
+                + "保管庫に暗号化して入れます。同期する"
+                + "場合もサーバーは暗号文だけを預かります。"
+                + "チャットには入力しないでください。")
+                .font(.footnote)
+                .foregroundStyle(Theme.ink2)
+            if safety.emergencyStopped {
+                Text("緊急停止中のため入力できません。"
+                    + "解除してから登録してください。")
+                    .font(.footnote.bold())
+                    .foregroundStyle(Theme.stop)
+            }
+            TextField(
+                "公式サイト（https://…）",
+                text: $loginSite)
+                .font(.subheadline)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .keyboardType(.URL)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 48)
+                .background(
+                    Theme.surface,
+                    in: RoundedRectangle(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(Theme.hairline))
+                .disabled(safety.emergencyStopped)
+                .accessibilityIdentifier("connect-login-site")
+            TextField("ID（メールアドレス等）",
+                      text: $loginID)
+                .font(.subheadline)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 48)
+                .background(
+                    Theme.surface,
+                    in: RoundedRectangle(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(Theme.hairline))
+                .disabled(safety.emergencyStopped)
+                .accessibilityIdentifier("connect-login-id")
+            SecureField("パスワード",
+                        text: $loginPassword)
+                .font(.subheadline)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 48)
+                .background(
+                    Theme.surface,
+                    in: RoundedRectangle(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(Theme.hairline))
+                .disabled(safety.emergencyStopped)
+                .accessibilityIdentifier(
+                    "connect-login-password")
+            if let domain = AureaVaultDomain
+                .domain(ofURLString: loginSite) {
+                Text("紐付け先ドメイン: \(domain)"
+                    + "（完全一致した時だけ使います）")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+            }
+            Toggle(isOn: $loginConsent) {
+                Text("この端末の保管庫に暗号化して"
+                    + "保存することに同意します。"
+                    + "使う時は承認画面を出します。")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink)
+            }
+            .tint(Theme.signal)
+            .disabled(safety.emergencyStopped)
+            Button("保管庫に保存する") {
+                saveLogin()
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .font(.subheadline.bold())
+            .foregroundStyle(.white)
+            .background(
+                Theme.signal,
+                in: RoundedRectangle(cornerRadius: 10))
+            .disabled(!canSaveLogin)
+            .opacity(canSaveLogin ? 1 : 0.45)
+            if loginSaved {
+                Text("保管庫に暗号化して保存しました。"
+                    + "ログイン確認はまだ行っていません。")
+                    .font(.footnote.bold())
+                    .foregroundStyle(Theme.signal)
+            }
+        }
+    }
+
+    private var canSaveLogin: Bool {
+        !safety.emergencyStopped && loginConsent
+            && AureaVaultDomain.domain(
+                ofURLString: loginSite) != nil
+            && !loginID.trimmingCharacters(
+                in: .whitespaces).isEmpty
+            && !loginPassword.isEmpty
+    }
+
+    private func saveLogin() {
+        guard canSaveLogin,
+              let domain = AureaVaultDomain.domain(
+                ofURLString: loginSite)
+        else { return }
+        let ok = AureaKeychainVault().put(
+            site: domain,
+            username: loginID.trimmingCharacters(
+                in: .whitespaces),
+            secret: loginPassword)
+        loginPassword = ""
+        loginSaved = ok
     }
 
     private var canEnable: Bool {

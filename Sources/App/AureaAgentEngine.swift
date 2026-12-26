@@ -64,6 +64,12 @@ final class AureaAgentEngine: ObservableObject {
     @Published private(set) var latestWorkedMs: Int?
     private var lastSession: PilotSession?
     @Published private(set) var log: [String] = []
+    /// Visible-operation stage (2026-12-25, preparing):
+    /// the real step now executing, mirrored inside the
+    /// app (cursor / ripple / typing). Nil outside a run;
+    /// conversation never publishes one.
+    @Published private(set) var visibleAction:
+        AureaVisibleAction?
     @Published private(set) var status = "指示待ち"
     @Published var pendingApproval: PendingApproval?
 
@@ -103,6 +109,7 @@ final class AureaAgentEngine: ObservableObject {
             return
         }
         running = true
+        visibleAction = nil
         chatTyping = true; refreshTyping()
         status = "考え中"
         latestChoices = []
@@ -121,7 +128,10 @@ final class AureaAgentEngine: ObservableObject {
                 let context = history.suffix(4)
                     .map(\.text).joined(separator: "\n")
                 if let answer = await client.chat(
-                    trimmed, context: context) {
+                    trimmed, context: context,
+                    history: history.suffix(31).map {
+                        (fromUser: $0.fromUser, text: $0.text)
+                    }) {
                     cardReply = answer
                     reply = answer.text
                 } else {
@@ -190,7 +200,10 @@ final class AureaAgentEngine: ObservableObject {
             let history = AureaPhonePreferences.shared.history
             let context = history.suffix(4)
                 .map(\.text).joined(separator: "\n")
-            let answer = await client.chat(question, context: context)?.text
+            let answer = await client.chat(question, context: context,
+                history: history.suffix(31).map {
+                    (fromUser: $0.fromUser, text: $0.text)
+                })?.text
                 ?? "サーバーへつながらないため「\(name)」の要点は答えられませんでした。上の先頭部分は端末で読めています。"
             guard !Task.isCancelled else {
                 attachmentTyping = false; refreshTyping()
@@ -239,7 +252,7 @@ final class AureaAgentEngine: ObservableObject {
             return
         }
         guard session.prepared else {
-            append("先にホームで「準備して待機する」を押して、画面共有を始めてください。")
+            append("先にホームで「画面共有を始める」を押してください。")
             return
         }
         // Re-running the same goal after a failure reuses the intent key,
@@ -253,6 +266,7 @@ final class AureaAgentEngine: ObservableObject {
             lastIntentGoal = trimmed
         }
         running = true
+        visibleAction = AureaVisibleAction(kind: .look)
         status = "実行中"
         task = Task { await run(session: session, goal: trimmed, idempotencyKey: key) }
     }
@@ -292,6 +306,7 @@ final class AureaAgentEngine: ObservableObject {
     }
 
     func stopByUser() {
+        visibleAction = AureaVisibleAction(kind: .stopped)
         replyGeneration += 1
         chatTyping = false; attachmentTyping = false
         refreshTyping()
@@ -304,6 +319,7 @@ final class AureaAgentEngine: ObservableObject {
     }
 
     func emergencyStop() {
+        visibleAction = AureaVisibleAction(kind: .stopped)
         replyGeneration += 1
         chatTyping = false; attachmentTyping = false
         refreshTyping()
@@ -367,6 +383,8 @@ final class AureaAgentEngine: ObservableObject {
         guard approvalContinuation == nil, pendingApproval == nil
         else { return false }
         let safeLabel = AureaSecretRedactor.redact(label)
+        visibleAction = AureaVisibleAction(
+            kind: .approval, label: safeLabel)
         append("承認待ち: 「\(safeLabel)」(\(category)) — AUREA AIアプリで承認してください")
         status = "承認待ち"
         FinishNotifier.shared.postApprovalNeeded(label: safeLabel)
@@ -423,6 +441,8 @@ final class AureaAgentEngine: ObservableObject {
 
         let parsed = AureaGoalParser.parse(goal)
         if let app = parsed.appName {
+            visibleAction = AureaVisibleAction(
+                kind: .open, label: app)
             let opened = await session.runPhoneCommand("phone.open", params: ["name": app])
             let ok = opened["ok"] as? Bool == true
             append("アプリ起動 \(app): \(ok ? "成功" : "失敗")")
@@ -449,6 +469,8 @@ final class AureaAgentEngine: ObservableObject {
             if Task.isCancelled || AureaSafety.shared.emergencyStopped {
                 finish("緊急停止しました"); return
             }
+            visibleAction = AureaVisibleAction(
+                kind: .look, step: steps + 1)
             guard let snap = await session.screen.captureSnapshot(includeImage: false) else {
                 finish("画面を読み取れませんでした（画面共有を確認）"); return
             }
@@ -726,6 +748,22 @@ final class AureaAgentEngine: ObservableObject {
                 return
             }
 
+            // Mirror the real step on the in-app stage
+            // before the board executes it in the other
+            // app. Unknown kinds publish nothing.
+            if let stageKind =
+                AureaVisibleAction.kind(forEngineKind: kind) {
+                visibleAction = AureaVisibleAction(
+                    kind: stageKind, label: label,
+                    text: kind == "type" ? (text ?? "") : "",
+                    x: AureaVisibleAction.fraction(
+                        points: specX,
+                        extent: Double(size.width)),
+                    y: AureaVisibleAction.fraction(
+                        points: specY,
+                        extent: Double(size.height)),
+                    step: steps + 1)
+            }
             let executed: Bool
             switch kind {
             case "tap":
