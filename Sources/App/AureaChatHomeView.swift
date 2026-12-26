@@ -83,6 +83,11 @@ struct AureaChatHomeView: View {
     // opening another app; iOS cannot auto-tap it.
     @State private var pendingAppLaunch:
         AureaIOSAppLaunch.Target?
+    // In-chat image/video creation card (2026-12-26):
+    // natural-language request -> confirm card above
+    // the composer -> finished media inside the chat.
+    @StateObject private var mediaStore =
+        AureaMediaCardStore()
     @State private var showFriends = false
     @State private var showOpenRooms = false
     @State private var showUserIdSearch = false
@@ -90,6 +95,7 @@ struct AureaChatHomeView: View {
     @State private var showAgentInbox = false
     @State private var showAgentNotifications = false
     @State private var showTalkCashback = false
+    @State private var showEarnRoutes = false
     @State private var showBulkAccountWizard = false
     @State private var showCommandTower = false
     @State private var showPhoneCleanup = false
@@ -289,14 +295,28 @@ struct AureaChatHomeView: View {
             if let call = pendingAiPhoneCall {
                 aiPhoneCallCard(call)
             }
+            AureaMediaCreateCardView(
+                store: mediaStore,
+                emergencyStopped:
+                    safety.emergencyStopped,
+                onHistory: { text in
+                    prefs.appendHistory(
+                        fromUser: false, text: text)
+                })
             if let target = pendingAppLaunch {
                 appLaunchCard(target)
             }
             chatWorkbar
+            // Build 110: composer + bottom nav keep
+            // their height first; cards/bars above
+            // them are capped/scrollable instead of
+            // pushing the input off-screen.
             composer
+                .layoutPriority(2)
             if showStampPanel { stampPanel }
             aiSuggestionBar
             bottomNav
+                .layoutPriority(2)
         }
         .alert("お知らせ", isPresented: Binding(
             get: { !chatLineNotice.isEmpty },
@@ -399,6 +419,10 @@ struct AureaChatHomeView: View {
             AureaTalkCashbackView(
                 emergencyStopped: safety.emergencyStopped,
                 close: { showTalkCashback = false })
+        }
+        .sheet(isPresented: $showEarnRoutes) {
+            AureaEarnRoutesView(
+                close: { showEarnRoutes = false })
         }
         .sheet(isPresented: $showBulkAccountWizard) {
             AureaBulkAccountWizardView(
@@ -3067,6 +3091,11 @@ struct AureaChatHomeView: View {
                     .frame(maxWidth: .infinity,
                            minHeight: 44)
             } else {
+                // Build 110: cap the grid and scroll
+                // inside the panel; an uncapped 3-row
+                // panel pushed the composer/bottom nav
+                // off-screen together with other bars.
+                ScrollView {
                 LazyVGrid(
                     columns: Array(
                         repeating: GridItem(
@@ -3090,6 +3119,8 @@ struct AureaChatHomeView: View {
                             .word(index, lang: lang))
                     }
                 }
+                }
+                .frame(maxHeight: 200)
             }
         }
         .padding(10)
@@ -3742,6 +3773,24 @@ struct AureaChatHomeView: View {
                     .confirmCardText(target))
             return
         }
+        // In-chat image/video creation (2026-12-26):
+        // 「犬の画像を作って」「〇〇の動画を作って」
+        // and edits of the previous media
+        // (「これを夜にして」) become a confirm card
+        // in this chat; nothing is charged until the
+        // card's create button is tapped.
+        if let media = AureaMediaCreate.detect(
+            goal, previous: mediaStore.lastRequest) {
+            mediaStore.offer(media)
+            prefs.appendHistory(
+                fromUser: false,
+                text: AureaMediaCreate.label(
+                    media.kind == .image ? 0 : 1)
+                    + ": " + media.prompt + "\n"
+                    + AureaMediaCreate.priceLine(
+                        media, probe: mediaStore.probe))
+            return
+        }
         engine.start(session: session, goal: goal)
     }
 
@@ -4062,8 +4111,12 @@ struct AureaChatHomeView: View {
     ) {
         menuCounts = AureaMenuLabels.recordUse(item.id)
         switch item.id {
+        // Build 110: earn routes have a real list
+        // sheet now (statuses stay as in Core).
+        case "earnRoutes":
+            closeMenuThen { showEarnRoutes = true }
         // Preparing detail (no dedicated sheet yet).
-        case "earnRoutes", "freeBenefits",
+        case "freeBenefits",
              "copyRevenue", "gpuSharing",
              "communityTech", "gallery",
              "reviewsRevenue", "usefulTools":

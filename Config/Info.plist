@@ -34,7 +34,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>109</string>
+	<string>110</string>
 	<key>INAlternativeAppNames</key>
 	<array>
 		<dict>
@@ -63,6 +63,8 @@
 	<string>What you say goes to your connected AUREA as an instruction. Your voice is not saved on this iPhone.</string>
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>While the screen is shared, each operation AUREA asks for sends AUREA the text read from the screen. When AUREA asks, a picture of the screen goes too. Pictures sent may stay with AUREA (the last one is also kept as a file on AUREA's VM). No recording is kept on this iPhone.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>AUREA Dive saves an image or video you created in chat to your photo library only when you tap Save on the creation card.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Your spoken instruction is turned into text on this iPhone so AUREA Dive can act on it.</string>
 	<key>NSSupportsLiveActivities</key>

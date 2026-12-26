@@ -199,3 +199,18 @@ server = (root/'Sources/Core/AureaServerClient.swift').read_text()
 assert 'AureaAutoLearn.payload' in server
 assert (root/'Tests/AureaAutoLearnTests.swift').exists()
 print('Autonomous learning +5 (gap/opfail/pref/habit/SNS, preparing, payload): PASS')
+# Build 110: media card / stamp panel are capped and scroll
+# inside, composer + bottom nav keep height first, and the
+# earn-routes menu entry opens the real list sheet.
+media_card = (root/'Sources/App/AureaMediaCreateCard.swift').read_text()
+assert '.frame(maxHeight: 380)' in media_card
+assert '.frame(maxHeight: 240)' in media_card
+home_src = (root/'Sources/App/AureaChatHomeView.swift').read_text()
+assert '.frame(maxHeight: 200)' in home_src
+assert home_src.count('.layoutPriority(2)') == 2
+assert 'showEarnRoutes' in home_src
+assert 'AureaEarnRoutesView(' in home_src
+earn_view = (root/'Sources/App/AureaEarnRoutesView.swift').read_text()
+assert 'AureaEarnRoutes.routes' in earn_view
+assert 'route.status.rawValue' in earn_view
+print('Build 110 card caps + earn routes sheet: PASS')
