@@ -586,6 +586,108 @@ final class AureaPhonePreferences: ObservableObject {
         saveAutoLearn()
     }
 
+    // Five added sections (2026-12-26, source only):
+    // gap queue / operation failures / preferences /
+    // habits / SNS reactions. Same on-device store;
+    // capture wiring is captureAutoLearn above.
+    func addAutoLearnGap(_ question: String,
+                         sourceURL: String = "") {
+        autoLearnState = AureaAutoLearn.enqueueGap(
+            autoLearnState, question: question,
+            sourceURL: sourceURL)
+        saveAutoLearn()
+    }
+
+    func markAutoLearnGapLearned(at index: Int,
+                                 sourceURL: String = "") {
+        autoLearnState = AureaAutoLearn.markGapLearned(
+            autoLearnState, index: index,
+            sourceURL: sourceURL)
+        saveAutoLearn()
+    }
+
+    func removeAutoLearnGap(at index: Int) {
+        autoLearnState = AureaAutoLearn.removeGap(
+            autoLearnState, index: index)
+        saveAutoLearn()
+    }
+
+    func clearAutoLearnGaps() {
+        autoLearnState = AureaAutoLearn.clearGaps(
+            autoLearnState)
+        saveAutoLearn()
+    }
+
+    func addAutoLearnOpFail(app: String, reason: String,
+                            fix: String = "") {
+        autoLearnState = AureaAutoLearn.recordOpFailure(
+            autoLearnState, app: app, reason: reason,
+            fix: fix)
+        saveAutoLearn()
+    }
+
+    func removeAutoLearnOpFail(at index: Int) {
+        autoLearnState = AureaAutoLearn.removeOpFail(
+            autoLearnState, index: index)
+        saveAutoLearn()
+    }
+
+    func clearAutoLearnOpFails() {
+        autoLearnState = AureaAutoLearn.clearOpFails(
+            autoLearnState)
+        saveAutoLearn()
+    }
+
+    func removeAutoLearnPref(at index: Int) {
+        autoLearnState = AureaAutoLearn.removePref(
+            autoLearnState, index: index)
+        saveAutoLearn()
+    }
+
+    func removeAutoLearnWorkType(at index: Int) {
+        autoLearnState = AureaAutoLearn.removeWorkType(
+            autoLearnState, index: index)
+        saveAutoLearn()
+    }
+
+    func clearAutoLearnPrefs() {
+        autoLearnState = AureaAutoLearn.clearPrefs(
+            autoLearnState)
+        saveAutoLearn()
+    }
+
+    func removeAutoLearnHabit(at index: Int) {
+        autoLearnState = AureaAutoLearn.removeHabit(
+            autoLearnState, index: index)
+        saveAutoLearn()
+    }
+
+    func clearAutoLearnHabits() {
+        autoLearnState = AureaAutoLearn.clearHabits(
+            autoLearnState)
+        saveAutoLearn()
+    }
+
+    func addAutoLearnSnsPost(title: String, likes: Int,
+                             views: Int, bookmarks: Int) {
+        autoLearnState = AureaAutoLearn.recordSnsPost(
+            autoLearnState, title: title, likes: likes,
+            views: views, bookmarks: bookmarks)
+        saveAutoLearn()
+    }
+
+    func removeAutoLearnSnsPost(at index: Int) {
+        autoLearnState = AureaAutoLearn.removeSnsPost(
+            autoLearnState, index: index)
+        saveAutoLearn()
+    }
+
+    func clearAutoLearnSnsPosts() {
+        autoLearnState = AureaAutoLearn.clearSnsPosts(
+            autoLearnState)
+        saveAutoLearn()
+    }
+
     func addMemoryNote(_ text: String) {
         let before = memoryNotes
         memoryNotes = AureaMemoryNotes.adding(

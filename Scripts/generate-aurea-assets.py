@@ -61,33 +61,3 @@ for name in STAMPS:
         "info": {"author": "xcode", "version": 1},
     }))
     print(manifest.relative_to(ROOT), manifest.stat().st_size)
-
-# TEMP diagnostic (build109 failure): typecheck main target
-# sources and surface compiler errors as annotations.
-import subprocess, glob
-try:
-    sdk = subprocess.check_output(
-        ["xcrun", "--sdk", "iphoneos",
-         "--show-sdk-path"], text=True).strip()
-    files = sorted(glob.glob(str(ROOT / "Sources/App/*.swift"))
-                   + glob.glob(str(ROOT / "Sources/Core/*.swift"))
-                   + glob.glob(str(ROOT / "Sources/Device/*.swift")))
-    r = subprocess.run(
-        ["xcrun", "swiftc", "-typecheck", "-sdk", sdk,
-         "-target", "arm64-apple-ios27.0",
-         "-swift-version", "5",
-         "-import-objc-header",
-         str(ROOT / "Sources/App/MuseBridge.h")] + files,
-        capture_output=True, text=True, timeout=600)
-    errs = [l for l in (r.stderr + r.stdout).splitlines()
-            if " error: " in l]
-    print("DIAG typecheck rc", r.returncode,
-          "errors", len(errs))
-    for l in errs[:10]:
-        print("::error::DIAG " +
-              l.replace("%", "%25").replace("\r", " ")[:400])
-    if not errs:
-        print("::error::DIAG no typecheck errors rc=" +
-              str(r.returncode))
-except Exception as e:
-    print("::error::DIAG failed " + str(e)[:300])

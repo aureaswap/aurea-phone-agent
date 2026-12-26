@@ -164,3 +164,38 @@ for char in ['dragon', 'owl', 'chick', 'goma', 'cat',
              'fox', 'robot', 'eagle', 'golem']:
     assert (root/'Scripts'/f'stamp{char}.b64').exists(), char
 print('Chat stamps (panel, 16x16 words, store preparing, send path): PASS')
+# Autonomous learning +5 (2026-12-26, source only):
+# gap refill queue, operation-failure patterns,
+# explicit preferences, habit suggestion cards and
+# SNS reaction learning live in Core + the existing
+# auto-learn sheet, keep their 準備中 marks until
+# real-device E2E, learn only from explicit reports
+# (secrets refused), and never auto-execute or order
+# boosts. Preferences and op-fail warnings ride the
+# existing memory payload in AureaServerClient.chat.
+autolearn = (root/'Sources/Core/AureaAutoLearn.swift').read_text()
+for word in ['答えられなかった質問の補充', '操作失敗パターン',
+             '好み・口調・よく使う言い方',
+             '時間帯・よく使うアプリの提案', 'SNS投稿の反応',
+             'queued', 'learned', 'sourceURL',
+             '承認なしに実行しない', '自動実行なし',
+             'ブースト注文はしません', '新しい方が勝ちます']:
+    assert word in autolearn, word
+assert autolearn.count('": [') == 16
+learn_view = (root/'Sources/App/AureaAutoLearnView.swift').read_text()
+for ident in ['auto-learn-gap-add', 'auto-learn-gap-reset',
+              'auto-learn-opfail-add', 'auto-learn-opfail-reset',
+              'auto-learn-pref-reset', 'auto-learn-habit-card-',
+              'auto-learn-habit-reset', 'auto-learn-sns-add',
+              'auto-learn-sns-reset']:
+    assert ident in learn_view, ident
+assert 'AureaAutoLearn.preparing' in learn_view
+prefs_src = (root/'Sources/Core/AureaPhonePlus.swift').read_text()
+for fn in ['addAutoLearnGap', 'markAutoLearnGapLearned',
+           'addAutoLearnOpFail', 'clearAutoLearnPrefs',
+           'clearAutoLearnHabits', 'addAutoLearnSnsPost']:
+    assert fn in prefs_src, fn
+server = (root/'Sources/Core/AureaServerClient.swift').read_text()
+assert 'AureaAutoLearn.payload' in server
+assert (root/'Tests/AureaAutoLearnTests.swift').exists()
+print('Autonomous learning +5 (gap/opfail/pref/habit/SNS, preparing, payload): PASS')
