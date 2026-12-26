@@ -75,7 +75,9 @@ try:
     r = subprocess.run(
         ["xcrun", "swiftc", "-typecheck", "-sdk", sdk,
          "-target", "arm64-apple-ios27.0",
-         "-swift-version", "5"] + files,
+         "-swift-version", "5",
+         "-import-objc-header",
+         str(ROOT / "Sources/App/MuseBridge.h")] + files,
         capture_output=True, text=True, timeout=600)
     errs = [l for l in (r.stderr + r.stdout).splitlines()
             if " error: " in l]
