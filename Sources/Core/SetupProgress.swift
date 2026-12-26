@@ -1,6 +1,6 @@
 struct SetupProgress: Equatable {
     enum Permission: Equatable { case unknown, granted, denied }
-    /// In the order the checklist shows them, which is the order they can be done in: AUREA Dive needs the board and
+    /// In the order the checklist shows them, which is the order they can be done in: AUREA AI needs the board and
     /// the pointer before it can set up the round button and the keyboard by itself.
     enum Item: CaseIterable {
         case board, assistiveTouch, muse, permissions, roundButton, keyboard
@@ -25,7 +25,7 @@ struct SetupProgress: Equatable {
     var musePaired = false, boardSeen = false, assistiveTouch = false
     var microphone = Permission.unknown, notifications = Permission.unknown
     var liveActivities = false, roundButtonUsed = false, keyboardSeen = false
-    /// AUREA Dive saw the shortcut on the Single-Tap row / both keyboard switches on after setting them itself.
+    /// AUREA AI saw the shortcut on the Single-Tap row / both keyboard switches on after setting them itself.
     var roundButtonAssigned = false, keyboardEnabled = false
 
     static func assistiveTouchOn(api: Bool, pointerSeen: Bool) -> Bool {
@@ -43,7 +43,7 @@ struct SetupProgress: Equatable {
         }
     }
 
-    /// AUREA Dive can set up the rest itself once its board has connected and the pointer works.
+    /// AUREA AI can set up the rest itself once its board has connected and the pointer works.
     var canSetUpRest: Bool { boardSeen && assistiveTouch }
 
     var doneCount: Int { Item.allCases.filter(done).count }

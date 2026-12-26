@@ -100,7 +100,7 @@ enum Autorun {
                 return
             }
             if spec == "setup" {
-                // "Let AUREA Dive set up the rest" from the setup screen's state as it is; results are task names and codes.
+                // "Let AUREA AI set up the rest" from the setup screen's state as it is; results are task names and codes.
                 session.setUpByItself()
                 while session.busy || session.selfSetup.running { await session.clock.sleep(0.2) }
                 for task in SelfSetup.order { log("task \(task.rawValue) \(session.selfSetup.state(of: task))") }

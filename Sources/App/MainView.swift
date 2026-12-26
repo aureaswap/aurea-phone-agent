@@ -14,9 +14,8 @@ struct MainView: View {
     @ObservedObject private var selfSetup: SelfSetupState
     @ObservedObject private var showAgent = ShowAgentRequests.shared
     @StateObject private var watcher = SetupWatcher()
-    // One engine for the chat home and the instruction/settings screen, so
-    // an approval raised from either surface resolves through the same
-    // sheet and gate (build 23 chat-centered home).
+    // One engine for the chat home and the settings screen, so an approval
+    // raised from either surface resolves through the same sheet and gate.
     @StateObject private var engine = AureaAgentEngine()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -143,7 +142,7 @@ struct MainView: View {
     }
 
     private var actions: HomeActions {
-        HomeActions(talk: { route.append(.aureaAgent) }, primary: {
+        HomeActions(talk: { talker.talk() }, primary: {
             if active { session.stop() } else {
                 Task {
                     await FinishNotifier.shared.askIfNeeded()

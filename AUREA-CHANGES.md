@@ -542,3 +542,25 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   (LINE link code, app launch, 画面を見ています, wallet logos,
   bulk-account wizard, number save, KYC provision,
   self-diagnosis). Real-device install still pending.
+- 2026-12-26 autonomous learning +5 (source only,
+  not built/installed, each new section keeps 準備中
+  until real-device E2E, no announcement, no new
+  pricing): (1) unanswered-question refill queue
+  (weak/researched/repeat counts, source URL,
+  queued -> learned), (2) operation-failure patterns
+  (app/reason/fix/count, advance warning in the
+  memory payload; approval gate and emergency stop
+  unchanged, never auto-executed), (3) explicit
+  preference/tone/phrasing learning (reply length,
+  call name, tone, favourite phrasing; newest wins)
+  plus requested-work-type counts, (4) hour x app
+  habit counts with proposal-only suggestion cards,
+  (5) SNS post reaction learning from reported real
+  likes/views/bookmarks aggregated by post type (no
+  invented numbers, no boost ordering). Wired into
+  the existing send-time capture (explicit statements
+  only, secrets refused) and the existing memory
+  payload; the auto-learn sheet shows real counts
+  with per-item delete and per-section reset; labels
+  in 16 languages. Legacy saved state decodes with
+  the new sections empty.

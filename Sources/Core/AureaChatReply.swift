@@ -27,6 +27,12 @@ enum AureaChatReply {
         if operationPhrases.contains(where: { t.contains($0) }) {
             return .operation
         }
+        // 代わりに動く (2026-12-26): everyday delegation
+        // (「○○やって」「返信して」…) is work for the
+        // phone, not chat that ends as an explanation.
+        if AureaProactiveChat.isWorkRequest(text) {
+            return .operation
+        }
         return .conversation
     }
 

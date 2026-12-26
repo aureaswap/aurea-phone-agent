@@ -12,7 +12,7 @@ struct BridgeView: View {
     @State private var confirmForget = false
 
     private static var howItWorks: String {
-        String(localized: "While connected, AUREA Dive asks for instructions only while waiting. It answers with one word (checked / not checked / not run) and never sends what is on the screen.")
+        String(localized: "While connected, AUREA AI asks for instructions only while waiting. It answers with one word (checked / not checked / not run) and never sends what is on the screen.")
     }
 
     var body: some View {

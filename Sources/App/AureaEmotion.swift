@@ -185,8 +185,7 @@ enum AureaEmotion {
 }
 
 /// Wellness tendency check (preparing, consent-gated, on-device).
-/// 健康チェック / ストレス傾向 / 美容チェック / 歯の見え方チェック.
-/// NOT a medical
+/// 健康チェック / ストレス傾向 / 美容チェック. NOT a medical
 /// diagnosis, never names a disease: coarse tendencies only, for
 /// the user themselves. Missing signals yield nil (no invented
 /// score). Raw frames/audio never enter, are never stored or
@@ -197,7 +196,6 @@ struct AureaWellnessConsent {
     var health = false
     var stress = false
     var beauty = false
-    var dental = false
 
     static func load() -> AureaWellnessConsent {
         let d = UserDefaults.standard
@@ -205,8 +203,7 @@ struct AureaWellnessConsent {
             enabled: d.bool(forKey: "aurea.wellness.consent"),
             health: d.bool(forKey: "aurea.wellness.health"),
             stress: d.bool(forKey: "aurea.wellness.stress"),
-            beauty: d.bool(forKey: "aurea.wellness.beauty"),
-            dental: d.bool(forKey: "aurea.wellness.dental"))
+            beauty: d.bool(forKey: "aurea.wellness.beauty"))
     }
 
     func save() {
@@ -215,7 +212,6 @@ struct AureaWellnessConsent {
         d.set(health, forKey: "aurea.wellness.health")
         d.set(stress, forKey: "aurea.wellness.stress")
         d.set(beauty, forKey: "aurea.wellness.beauty")
-        d.set(dental, forKey: "aurea.wellness.dental")
     }
 }
 
@@ -227,39 +223,6 @@ struct AureaWellnessSignals {
     var skinShine: Double?
     var skinRedness: Double?
     var underEyeShadow: Double?
-    var teethWhiteness: Double?
-    var teethStain: Double?
-    var plaqueVisibility: Double?
-    var gumRedness: Double?
-    var headForward: Double?
-    var shoulderTilt: Double?
-    var shoulderRaise: Double?
-    var neckAngleDeviation: Double?
-    var yawnRate: Double?
-    var slowBlinkRate: Double?
-    var headStability: Double?
-    var breathingRateDeviation: Double?
-    var breathingDepth: Double?
-    var voiceHoarseness: Double?
-    var throatClearingRate: Double?
-    var coughRate: Double?
-    var eyeRedness: Double?
-    var jawClench: Double?
-    var screenSessionLength: Double?
-    var sedentaryRatio: Double?
-    var movementLevel: Double?
-    var noseRubRate: Double?
-    var sneezeRate: Double?
-    var pulseRateDeviation: Double?
-    var facePuffiness: Double?
-    var lipDryness: Double?
-    var lipColorEvenness: Double?
-    var hairShine: Double?
-    var hairFrizz: Double?
-    var scalpRedness: Double?
-    var skinTanUnevenness: Double?
-    var skinDryness: Double?
-    var skinFlaking: Double?
 }
 
 struct AureaWellnessCheck {
@@ -272,28 +235,6 @@ struct AureaWellnessCheck {
     var voiceVitality: Double?
     var stressTendency: Double?
     var skinAppearance: Double?
-    var teethAppearance: Double?
-    var postureTendency: Double?
-    var neckShoulderTension: Double?
-    var sleepinessTendency: Double?
-    var concentrationTendency: Double?
-    var breathingShallowness: Double?
-    var voiceStrain: Double?
-    var throatDiscomfortTendency: Double?
-    var eyeRednessTendency: Double?
-    var jawClenchTendency: Double?
-    var screenBreakNeed: Double?
-    var activityShortageTendency: Double?
-    var allergyLikeTendency: Double?
-    var pulseDeviationTendency: Double?
-    var smileRichness: Double?
-    var relaxationTendency: Double?
-    var facePuffinessTendency: Double?
-    var lipAppearance: Double?
-    var hairAppearance: Double?
-    var sunburnAppearanceTendency: Double?
-    var underEyeTendency: Double?
-    var skinDrynessTendency: Double?
     var levels: [String: String] = [:]
     var advice: [String] = []
     var missing: [String] = []
@@ -302,8 +243,7 @@ struct AureaWellnessCheck {
 enum AureaWellness {
     static let disclaimer =
         "これは医療診断ではありません。表情・声から見た傾向の目安です（準備中）。"
-        + "虫歯の有無は判定できません。体調や歯に不安があるときは"
-        + "医療機関・歯科医院に相談してください。"
+        + "体調に不安があるときは医療機関に相談してください。"
 
     private static func c(_ v: Double?) -> Double? {
         v.map { max(0, min(1, $0)) }
@@ -320,8 +260,7 @@ enum AureaWellness {
                       _ consent: AureaWellnessConsent)
         -> AureaWellnessCheck {
         guard consent.enabled,
-              consent.health || consent.stress || consent.beauty
-                || consent.dental else {
+              consent.health || consent.stress || consent.beauty else {
             return AureaWellnessCheck(status: "disabled")
         }
         var out = AureaWellnessCheck(status: "insufficient")
@@ -343,34 +282,6 @@ enum AureaWellness {
                 [s.browDown, s.lipPress, s.browInnerUp])
             out.voiceVitality = need("voice_vitality",
                 [s.voiceEnergy, s.pitchVariability, s.speechRate])
-            out.postureTendency = need("posture", [w.headTilt, w.headForward, w.shoulderTilt, w.neckAngleDeviation])
-            if (out.postureTendency ?? 0) >= 0.65 { out.advice.append("姿勢の崩れの傾向が高めです。画面の高さと椅子を調整し、背筋を伸ばして休憩を挟んでみてください。") }
-            out.neckShoulderTension = need("neck_shoulder", [w.shoulderRaise, w.headTilt, w.neckAngleDeviation, s.browDown])
-            if (out.neckShoulderTension ?? 0) >= 0.65 { out.advice.append("首・肩の力みの傾向が高めです。肩を回したり温めたりして、こまめに動いてみてください。") }
-            out.sleepinessTendency = need("sleepiness", [w.yawnRate, w.slowBlinkRate, inv(w.eyeOpenness), s.pauseRatio, inv(s.voiceEnergy)])
-            if (out.sleepinessTendency ?? 0) >= 0.65 { out.advice.append("眠気・睡眠不足の傾向が高めです。今夜は睡眠を優先し、運転など危険な作業は避けてください。") }
-            out.concentrationTendency = need("concentration", [s.gazeOnScreen, inv(s.gazeAversion), w.headStability, inv(w.slowBlinkRate)])
-            if let v = out.concentrationTendency, v < 0.35 { out.advice.append("集中の傾向が低めです。作業を一つに絞るか、短い休憩を挟んでみてください。") }
-            out.breathingShallowness = need("breathing", [w.breathingRateDeviation, inv(w.breathingDepth), w.shoulderRaise])
-            if (out.breathingShallowness ?? 0) >= 0.65 { out.advice.append("呼吸の浅さの傾向が高めです。ゆっくり息を吐く深呼吸を数回試してみてください。息苦しさがあるときは医療機関に相談してください。") }
-            out.voiceStrain = need("voice_strain", [w.voiceHoarseness, w.throatClearingRate, w.coughRate])
-            if (out.voiceStrain ?? 0) >= 0.65 { out.advice.append("声の疲れの傾向が高めです。声を休めて水分を取り、大きな声を避けてみてください。") }
-            out.throatDiscomfortTendency = need("throat", [w.coughRate, w.throatClearingRate, w.voiceHoarseness])
-            if (out.throatDiscomfortTendency ?? 0) >= 0.65 { out.advice.append("咳・喉の違和感の傾向が高めです。休養と水分を心がけ、続くときや熱があるときは医療機関に相談してください。") }
-            out.eyeRednessTendency = need("eye_redness", [w.eyeRedness, s.eyeSquint, inv(w.eyeOpenness)])
-            if (out.eyeRednessTendency ?? 0) >= 0.65 { out.advice.append("目の赤み・乾きの見え方の傾向が高めです。目を休めてこすらず、痛みや見え方の変化があるときは眼科に相談してください。") }
-            out.jawClenchTendency = need("jaw_clench", [w.jawClench, s.lipPress, s.browDown])
-            if (out.jawClenchTendency ?? 0) >= 0.65 { out.advice.append("食いしばりの傾向が高めです。歯を離して顎の力を抜き、続くときは歯科医院に相談してみてください。") }
-            out.screenBreakNeed = need("screen_break", [w.screenSessionLength, s.eyeSquint, w.blinkRate, s.gazeOnScreen])
-            if (out.screenBreakNeed ?? 0) >= 0.65 { out.advice.append("休憩不足の傾向が高めです。画面から離れて立ち上がり、遠くを見る時間を作ってみてください。") }
-            out.activityShortageTendency = need("activity_shortage", [w.sedentaryRatio, inv(w.movementLevel), w.screenSessionLength])
-            if (out.activityShortageTendency ?? 0) >= 0.65 { out.advice.append("活動量不足の傾向が高めです。短い散歩やストレッチなど、無理のない範囲で体を動かしてみてください。") }
-            out.allergyLikeTendency = need("eye_nose", [w.eyeRedness, w.noseRubRate, w.sneezeRate])
-            if (out.allergyLikeTendency ?? 0) >= 0.65 { out.advice.append("目鼻の違和感の傾向が高めです。顔を洗い、つらさが続くときは医療機関に相談してください。") }
-            out.pulseDeviationTendency = need("pulse", [w.pulseRateDeviation, w.breathingRateDeviation, s.voiceEnergy])
-            if (out.pulseDeviationTendency ?? 0) >= 0.65 { out.advice.append("脈の速さの傾向が高めです。運動直後や緊張でも上がります。胸の痛みや息苦しさがあるときはすぐに医療機関に相談してください。") }
-            out.smileRichness = need("smile_richness", [s.smile, s.cheekRaise, inv(s.lipPress)])
-            if let v = out.smileRichness, v < 0.35 { out.advice.append("笑顔・表情の豊かさが低めです。無理に笑う必要はありません。休憩や好きなことを挟んでみてください。") }
             if (out.fatigueTendency ?? 0) >= 0.65 {
                 out.advice.append(
                     "疲れの傾向が高めです。休憩と睡眠を優先してみてください。")
@@ -385,8 +296,6 @@ enum AureaWellness {
             out.stressTendency = need("stress",
                 [s.browDown, s.lipPress, s.speechRate, s.voiceEnergy,
                  inv(s.smile)])
-            out.relaxationTendency = need("relaxation", [s.smile, s.cheekRaise, inv(s.browDown), inv(s.lipPress)])
-            if let v = out.relaxationTendency, v < 0.35 { out.advice.append("リラックスの傾向が低めです。深呼吸や短い休憩で力を抜いてみてください。") }
             if (out.stressTendency ?? 0) >= 0.65 {
                 out.advice.append(
                     "ストレスの傾向が高めです。深呼吸や短い休憩を挟んで"
@@ -398,34 +307,10 @@ enum AureaWellness {
             out.skinAppearance = need("skin_appearance",
                 [w.skinUniformity, inv(w.skinShine), inv(w.skinRedness),
                  inv(w.underEyeShadow)])
-            out.facePuffinessTendency = need("face_puffiness", [w.facePuffiness, w.underEyeShadow, inv(w.eyeOpenness)])
-            if (out.facePuffinessTendency ?? 0) >= 0.65 { out.advice.append("顔のむくみの見え方の傾向が高めです。睡眠と水分、塩分の取りすぎに気をつけてみてください。") }
-            out.lipAppearance = need("lip_appearance", [inv(w.lipDryness), w.lipColorEvenness])
-            if let v = out.lipAppearance, v < 0.35 { out.advice.append("唇の乾燥の見え方が気になる傾向です。保湿と水分補給を心がけてみてください。") }
-            out.hairAppearance = need("hair_appearance", [w.hairShine, inv(w.hairFrizz), inv(w.scalpRedness)])
-            if let v = out.hairAppearance, v < 0.35 { out.advice.append("髪の見え方が気になる傾向です。洗いすぎを避け、頭皮のかゆみや赤みが続くときは皮膚科に相談してください。") }
-            out.sunburnAppearanceTendency = need("sunburn", [w.skinRedness, w.skinTanUnevenness, w.skinDryness])
-            if (out.sunburnAppearanceTendency ?? 0) >= 0.65 { out.advice.append("日焼け・赤みの見え方の傾向が高めです。冷やして保湿し、日焼け対策を強めてみてください。痛みが強いときは皮膚科に相談してください。") }
-            out.underEyeTendency = need("under_eye", [w.underEyeShadow, w.facePuffiness, inv(w.eyeOpenness)])
-            if (out.underEyeTendency ?? 0) >= 0.65 { out.advice.append("目元の影の見え方の傾向が高めです。睡眠と目の休憩を優先してみてください。") }
-            out.skinDrynessTendency = need("skin_dryness", [w.skinDryness, w.skinFlaking, w.lipDryness])
-            if (out.skinDrynessTendency ?? 0) >= 0.65 { out.advice.append("肌の乾燥の見え方の傾向が高めです。保湿と洗顔の見直し、水分補給を心がけてみてください。") }
             if out.skinAppearance != nil {
                 out.advice.append(
                     "美容チェックは見え方の目安です。保湿と日焼け対策、"
                     + "睡眠が基本です。")
-            }
-        }
-        if consent.dental {
-            out.teethAppearance = need("teeth_appearance",
-                [w.teethWhiteness, inv(w.teethStain),
-                 inv(w.plaqueVisibility), inv(w.gumRedness)])
-            if out.teethAppearance != nil {
-                out.advice.append(
-                    "歯の見え方の目安です。虫歯の有無は判定できません。"
-                    + "歯みがき・フロスと定期的な歯科検診が基本です。"
-                    + "痛み・出血・しみる感じがあるときは歯科医院に"
-                    + "相談してください。")
             }
         }
         for (name, v) in [("fatigue", out.fatigueTendency),
@@ -433,9 +318,7 @@ enum AureaWellness {
                           ("facial_tension", out.facialTension),
                           ("voice_vitality", out.voiceVitality),
                           ("stress", out.stressTendency),
-                          ("skin_appearance", out.skinAppearance),
-                          ("teeth_appearance", out.teethAppearance),
-                          ("posture", out.postureTendency), ("neck_shoulder", out.neckShoulderTension), ("sleepiness", out.sleepinessTendency), ("concentration", out.concentrationTendency), ("breathing", out.breathingShallowness), ("voice_strain", out.voiceStrain), ("throat", out.throatDiscomfortTendency), ("eye_redness", out.eyeRednessTendency), ("jaw_clench", out.jawClenchTendency), ("screen_break", out.screenBreakNeed), ("activity_shortage", out.activityShortageTendency), ("eye_nose", out.allergyLikeTendency), ("pulse", out.pulseDeviationTendency), ("smile_richness", out.smileRichness), ("relaxation", out.relaxationTendency), ("face_puffiness", out.facePuffinessTendency), ("lip_appearance", out.lipAppearance), ("hair_appearance", out.hairAppearance), ("sunburn", out.sunburnAppearanceTendency), ("under_eye", out.underEyeTendency), ("skin_dryness", out.skinDrynessTendency)] {
+                          ("skin_appearance", out.skinAppearance)] {
             if let v { out.levels[name] = level(v) }
         }
         if !out.levels.isEmpty { out.status = "ok" }

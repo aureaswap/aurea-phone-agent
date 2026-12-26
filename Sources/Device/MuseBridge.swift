@@ -363,7 +363,7 @@ final class MuseBridge: ObservableObject {
                 "timeout_ms": 45000,
             ],
             "phone.type": [
-                "description": "Type in the focused field or supply x,y or label with optional index to tap first. Use enter=true to tap, type and request Enter in one call. Returns tapped_x and tapped_y when tapped. Auto uses HID for single-line ASCII and tries keyboard_ext for Unicode/newlines. Auto can fall back to clipboard_hop only if the AUREA Dive keyboard never received the text or confirmed it skipped insertion. committed=true means verified insertion by document context or a new normalized OCR match in changed content (one OCR error per 8 characters; the last two must read exactly). False or missing is unconfirmed, not permission to retry. Check the field first. keyboard_ext and clipboard_hop failures include payload.stage. If verification fails, requested Enter is skipped (enter_sent=false). keyboard_ext reports cycles, used_globe_menu, claimed, acked and inserted (true/false/null for confirmed/skipped/unknown). clipboard_hop reports open_outcome, open_reason, failed_step, open_trace (stage names, counts and positions only), returned_to_app (screen match; return_* are codes, counts and ratios, never screen text; return_basis is text or keyboard, return_check is ok or the failed check) and verify_* counts and distance. On fallback see fallback_from and nested keyboard_ext. HID/romaji commit_requested is intent only.",
+                "description": "Type in the focused field or supply x,y or label with optional index to tap first. Use enter=true to tap, type and request Enter in one call. Returns tapped_x and tapped_y when tapped. Auto uses HID for single-line ASCII and tries keyboard_ext for Unicode/newlines. Auto can fall back to clipboard_hop only if the AUREA AI keyboard never received the text or confirmed it skipped insertion. committed=true means verified insertion by document context or a new normalized OCR match in changed content (one OCR error per 8 characters; the last two must read exactly). False or missing is unconfirmed, not permission to retry. Check the field first. keyboard_ext and clipboard_hop failures include payload.stage. If verification fails, requested Enter is skipped (enter_sent=false). keyboard_ext reports cycles, used_globe_menu, claimed, acked and inserted (true/false/null for confirmed/skipped/unknown). clipboard_hop reports open_outcome, open_reason, failed_step, open_trace (stage names, counts and positions only), returned_to_app (screen match; return_* are codes, counts and ratios, never screen text; return_basis is text or keyboard, return_check is ok or the failed check) and verify_* counts and distance. On fallback see fallback_from and nested keyboard_ext. HID/romaji commit_requested is intent only.",
                 "required": [
                     "text": ["type": "string", "description": "Exact UTF-8 text to enter (supports Japanese, Kanji, English, spaces, emoji, newlines)."],
                 ],
@@ -375,7 +375,7 @@ final class MuseBridge: ObservableObject {
                     "enter": ["type": "boolean", "description": "Press Enter/Return after entering text (default false)."],
                     "clear": ["type": "boolean", "description": "Select all and delete existing text before entering (default false)."],
                     "refocus": ["type": "boolean", "description": "Only with method clipboard_hop or paste and clear=true: after the app hop, repeat the last single phone.tap before selecting all, if no other input command came after it (default true). Auto never re-taps."],
-                    "method": ["type": "string", "description": "auto (default) uses HID for single-line ASCII, otherwise keyboard_ext. It tries clipboard_hop only when the AUREA Dive keyboard did not receive the text or confirmed it skipped insertion. Explicit options are keyboard_ext, clipboard_hop, hid, paste and romaji."],
+                    "method": ["type": "string", "description": "auto (default) uses HID for single-line ASCII, otherwise keyboard_ext. It tries clipboard_hop only when the AUREA AI keyboard did not receive the text or confirmed it skipped insertion. Explicit options are keyboard_ext, clipboard_hop, hid, paste and romaji."],
                 ],
                 "timeout_ms": 60000,
             ],
@@ -429,7 +429,7 @@ final class MuseBridge: ObservableObject {
                 "timeout_ms": 120000,
             ],
             "device.health": [
-                "description": "Report iPhone AUREA Dive status: the ESP32 board's Bluetooth HID, ScreenCaptureKit, pointer calibration, and screen dimensions.",
+                "description": "Report iPhone AUREA AI status: the ESP32 board's Bluetooth HID, ScreenCaptureKit, pointer calibration, and screen dimensions.",
                 "required": [String: Any](),
                 "optional": [String: Any](),
                 "timeout_ms": 15000,
@@ -448,12 +448,12 @@ final class MuseBridge: ObservableObject {
     }
 
     /// The name AUREA lists this phone under.
-    nonisolated static let displayName = "AUREA Dive iPhone"
+    nonisolated static let displayName = "Adv Pilot iPhone"
 
     static let deviceGuide = """
-    # AUREA Dive iPhone Controller
+    # Adv Pilot iPhone Controller
 
-    This gadget is the AUREA Dive app (AUREA Dive for iPhone) running directly on the user's iPhone. It captures the iPhone's live screen via ScreenCaptureKit and operates any app on the iPhone through a paired ESP32 board (Cardputer, Stack-chan, or another board running the AUREA Dive firmware) acting as a Bluetooth mouse and keyboard.
+    This gadget is the AUREA AI app (AUREA AI for iPhone) running directly on the user's iPhone. It captures the iPhone's live screen via ScreenCaptureKit and operates any app on the iPhone through a paired ESP32 board (Cardputer, Stack-chan, or another board running the AUREA AI firmware) acting as a Bluetooth mouse and keyboard.
 
     ## How to operate any app (Observe -> Act -> Verify)
 
@@ -468,7 +468,7 @@ final class MuseBridge: ObservableObject {
     ## Notes
     - When top_hidden=true, the top 19% may contain a banner. OCR omits that strip and the JPEG remains unchanged. A `phone.tap` label found only there waits for the banner to go, then taps.
     - Screen coordinates are logical points with origin `(0, 0)` at top-left (typically `390 x 844`).
-    - Commands require the AUREA Dive app to be actively waiting (ScreenCaptureKit sharing on and the ESP32 board's HID connected). Call `device.health` if an action reports not ready.
+    - Commands require the AUREA AI app to be actively waiting (ScreenCaptureKit sharing on and the ESP32 board's HID connected). Call `device.health` if an action reports not ready.
     - Never assume a previous screen layout is still open; apps reopen wherever they were left.
     """
 }
@@ -597,7 +597,7 @@ final class ActiveNoiseSession {
                     "version": "0.2.0",
                     "device_family": "gadget",
                     "model_id": "advpilot-iphone",
-                    "metadata": ["model_name": "AUREA Dive iPhone"],
+                    "metadata": ["model_name": "Adv Pilot iPhone"],
                     "is_wakeup_supported": false,
                     "commands_v2": commands,
                 ] as [String: Any],

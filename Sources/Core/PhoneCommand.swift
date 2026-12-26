@@ -38,7 +38,7 @@ enum PhoneCommand {
     static func focus(_ params: [String: Any]) -> [String: Any]? {
         let label = (params["label"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !label.isEmpty || params["x"] is NSNumber || params["y"] is NSNumber else { return nil }
-        return params.filter { ["x", "y", "label", "index", "aurea_approved"].contains($0.key) && !($0.value is NSNull) }
+        return params.filter { ["x", "y", "label", "index"].contains($0.key) && !($0.value is NSNull) }
     }
 
     static func focusIsComplete(_ target: [String: Any]) -> Bool {

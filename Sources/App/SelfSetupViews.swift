@@ -2,7 +2,7 @@
 import SwiftUI
 import AppIntents
 
-/// "Let AUREA Dive set up the rest" on the checklist: what it does, the button, and the last run's results with the
+/// "Let AUREA AI set up the rest" on the checklist: what it does, the button, and the last run's results with the
 /// steps left to do by hand.
 struct SelfSetupModule: View {
     let progress: SetupProgress
@@ -54,7 +54,7 @@ struct SelfSetupModule: View {
     }
 }
 
-/// The run's progress, alone on the setup screen while AUREA Dive works. Nothing on it moves by itself (a spinner
+/// The run's progress, alone on the setup screen while AUREA AI works. Nothing on it moves by itself (a spinner
 /// would keep the screen from ever coming to rest), and its link to Shortcuts is the one the run clicks.
 struct SelfSetupRunPanel: View {
     @ObservedObject var selfSetup: SelfSetupState

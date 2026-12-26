@@ -2,7 +2,7 @@
 import ActivityKit
 import UIKit
 
-/// Live progress of "Let AUREA Dive set up the rest", for the setup screen.
+/// Live progress of "Let AUREA AI set up the rest", for the setup screen.
 @MainActor
 final class SelfSetupState: ObservableObject {
     enum TaskState: Equatable {
@@ -56,7 +56,7 @@ final class SelfSetupState: ObservableObject {
 extension PilotSession {
     /// From one press on the setup screen: brings up the board, the sharing and the pointer as a plan would, then
     /// carries out every setup task in one run (so the sharing is never stopped between them) and comes back to
-    /// AUREA Dive. Tasks already done are skipped; each task's result is kept for the setup screen and IntentTrace.
+    /// AUREA AI. Tasks already done are skipped; each task's result is kept for the setup screen and IntentTrace.
     func setUpByItself() {
         guard !busy else { return }
         let id = selfSetup.begin()
@@ -136,7 +136,7 @@ extension PilotSession {
         return await UIApplication.shared.open(url)
     }
 
-    /// What AUREA Dive saw itself set up counts on the checklist before the round button or the keyboard is first used.
+    /// What AUREA AI saw itself set up counts on the checklist before the round button or the keyboard is first used.
     private func remember(_ result: SetupResult) {
         guard result.outcome == .done || result.outcome == .alreadyDone else { return }
         switch result.task {

@@ -85,6 +85,12 @@ final class AureaAgentEngine: ObservableObject {
     /// One UUID per run intent; pair retries reuse it (no double charge).
     private var lastIntentKey: String?
     private var lastIntentGoal: String?
+    /// 代わりに動く (2026-12-26): a work goal blocked by
+    /// screen-share OFF / emergency stop, or failed, stays
+    /// pending so 「始めて」 or the one-tap choice starts
+    /// it as soon as the device is connected. Cleared on
+    /// start, success, user stop and emergency stop.
+    private var pendingProactiveGoal: String?
     // Deterministic action-safety state (2026-12-20,
     // AureaActionGuard): approvals bound to one concrete action +
     // screen, unknown outcomes never auto-retried, completion
@@ -228,8 +234,17 @@ final class AureaAgentEngine: ObservableObject {
     }
 
     func start(session: PilotSession, goal: String) {
-        let trimmed = goal.trimmingCharacters(in: .whitespacesAndNewlines)
+        var trimmed = goal.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        // 代わりに動く: 「始めて」「やって」 resumes the
+        // pending blocked/failed goal as-is (typed or
+        // voice, same start path), instead of chatting
+        // about it.
+        if !running, let pending = pendingProactiveGoal,
+           AureaProactiveChat.isResumeCommand(trimmed) {
+            trimmed = pending
+            pendingProactiveGoal = nil
+        }
         lastSession = session
         guard !running else {
             // Build 37: queue it; the queue bar shows it and
@@ -248,11 +263,27 @@ final class AureaAgentEngine: ObservableObject {
         latestConnectCard = nil
         latestWorkedMs = nil
         if AureaSafety.shared.emergencyStopped {
-            append("緊急停止中なので操作は実行しません。会話はそのままできます。解除は画面の緑の「緊急停止を解除する」ボタンからです。")
+            // 代わりに動く: keep the goal pending; the
+            // one-tap choice appears once released.
+            pendingProactiveGoal = trimmed
+            latestChoices = [AureaProactiveChat.resumeChoice]
+            let blocked = AureaProactiveChat.blockedText(
+                .emergencyStop, goal: trimmed)
+            append(blocked)
+            AureaPhonePreferences.shared.appendHistory(
+                fromUser: false, text: blocked)
             return
         }
         guard session.prepared else {
-            append("先にホームで「画面共有を始める」を押してください。")
+            // 代わりに動く: never fake it. Say the one
+            // last tap and keep the goal pending.
+            pendingProactiveGoal = trimmed
+            latestChoices = [AureaProactiveChat.resumeChoice]
+            let blocked = AureaProactiveChat.blockedText(
+                .screenShareOff, goal: trimmed)
+            append(blocked)
+            AureaPhonePreferences.shared.appendHistory(
+                fromUser: false, text: blocked)
             return
         }
         // Re-running the same goal after a failure reuses the intent key,
@@ -265,6 +296,13 @@ final class AureaAgentEngine: ObservableObject {
             lastIntentKey = key
             lastIntentGoal = trimmed
         }
+        // 代わりに動く: plan card in chat first (steps +
+        // approval stops), then the existing engine runs
+        // observe -> act -> verify; result returns here.
+        pendingProactiveGoal = nil
+        AureaPhonePreferences.shared.appendHistory(
+            fromUser: false,
+            text: AureaProactiveChat.planCard(trimmed))
         running = true
         visibleAction = AureaVisibleAction(kind: .look)
         status = "実行中"
@@ -306,6 +344,7 @@ final class AureaAgentEngine: ObservableObject {
     }
 
     func stopByUser() {
+        pendingProactiveGoal = nil
         visibleAction = AureaVisibleAction(kind: .stopped)
         replyGeneration += 1
         chatTyping = false; attachmentTyping = false
@@ -319,6 +358,7 @@ final class AureaAgentEngine: ObservableObject {
     }
 
     func emergencyStop() {
+        pendingProactiveGoal = nil
         visibleAction = AureaVisibleAction(kind: .stopped)
         replyGeneration += 1
         chatTyping = false; attachmentTyping = false
@@ -361,7 +401,28 @@ final class AureaAgentEngine: ObservableObject {
         // renders both, so writing both duplicated the bubble.
         if !wasRunning { append(reason) }
         if wasRunning {
-            AureaPhonePreferences.shared.appendHistory(fromUser: false, text: reason)
+            // 代わりに動く: result + next hand in chat.
+            // A failed goal stays pending for one-tap
+            // retry (intent key is reused, no double
+            // charge); stop/emergency already cleared it.
+            let success = reason == "完了しました"
+            let stopped = reason == "停止しました"
+                || reason == "緊急停止しました"
+            if success {
+                pendingProactiveGoal = nil
+            } else if !stopped,
+                      !AureaSafety.shared.emergencyStopped {
+                pendingProactiveGoal = lastIntentGoal
+                if pendingProactiveGoal != nil {
+                    latestChoices = [
+                        AureaProactiveChat.retryChoice]
+                }
+            }
+            AureaPhonePreferences.shared.appendHistory(
+                fromUser: false,
+                text: stopped ? reason : reason + "\n"
+                    + AureaProactiveChat.resultNextStep(
+                        success: success))
             FinishNotifier.shared.postEngineFinished(reason: reason)
             if reason == "完了しました" {
                 AureaPhonePreferences.shared

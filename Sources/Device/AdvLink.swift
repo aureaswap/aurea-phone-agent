@@ -12,7 +12,7 @@ struct ProbeError: LocalizedError {
 final class AdvLink: NSObject, ObservableObject {
     @Published private(set) var label = String(localized: "No board")
     /// The connected board, by its advertised name and the board its status names, for display only: any ESP32
-    /// running the AUREA Dive firmware offers the same service, and several can be in reach.
+    /// running the AUREA AI firmware offers the same service, and several can be in reach.
     @Published private(set) var boardName = ""
     @Published private(set) var paired = false
     @Published private(set) var hid = false
@@ -167,7 +167,7 @@ extension AdvLink: @preconcurrency CBCentralManagerDelegate, @preconcurrency CBP
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         let name = (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? peripheral.name ?? ""
-        // The scan asks only for the AdvLink service, so whatever answers runs the AUREA Dive firmware, whatever the
+        // The scan asks only for the AdvLink service, so whatever answers runs the AUREA AI firmware, whatever the
         // board and its name; the name is only shown.
         guard wantedScan, board == nil else { return }
         connectBoard(peripheral, labelName: name.isEmpty ? String(localized: "ESP32 board") : name)
@@ -210,7 +210,7 @@ extension AdvLink: @preconcurrency CBCentralManagerDelegate, @preconcurrency CBP
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard peripheral === board else { return }
         guard error == nil, let service = peripheral.services?.first(where: { $0.uuid == Self.service }) else {
-            fail(peripheral, String(localized: "The board does not offer the AUREA Dive service")); return
+            fail(peripheral, String(localized: "The board does not offer the AUREA AI service")); return
         }
         peripheral.discoverCharacteristics([Self.commandID, Self.replyID, Self.statusID, Self.netID], for: service)
     }
