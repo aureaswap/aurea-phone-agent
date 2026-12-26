@@ -462,13 +462,13 @@ expectEqual(AureaBroadcastCopy.chatBar(
     phase: .notStarted).button, "画面共有を始める")
 expectEqual(AureaBroadcastCopy.chatBar(
     emergencyStopped: false, operationActive: true,
-    phase: .notStarted).status, "アプリ操作中")
+    phase: .notStarted).status, "画面を見ています")
 expectEqual(AureaBroadcastCopy.chatBar(
     emergencyStopped: false, operationActive: false,
     phase: .sharing).action, .stopBroadcast)
 expectEqual(AureaBroadcastCopy.chatBar(
     emergencyStopped: false, operationActive: false,
-    phase: .sharing).status, "画面共有中")
+    phase: .sharing).status, "画面を見ています")
 expectEqual(AureaBroadcastCopy.chatBar(
     emergencyStopped: true, operationActive: true,
     phase: .sharing).action, .disabled)

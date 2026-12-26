@@ -227,6 +227,11 @@ struct AureaBroadcastShareView: View {
                             .foregroundStyle(Theme.ink2)
                     }
                 }
+                Text(AureaIOSAppLaunch.capabilityNote)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                    .accessibilityIdentifier(
+                        "broadcast-capability-note")
                 Divider()
                 Text(AureaScreenShareAI.title)
                     .font(.headline)

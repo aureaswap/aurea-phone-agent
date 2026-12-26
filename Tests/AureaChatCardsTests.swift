@@ -112,10 +112,38 @@ expectEqual(partner?.siteURL, "https://example.com/")
 expect(partner?.canOpenAction == false)
 expectEqual(AureaPartnerCardForm.consentLabel,
             "保管庫に記憶することに同意する（既定OFF・平文保存なし）")
-expect(!AureaPartnerCardForm.canSave(
+// Build109: saving is wired to the on-device vault.
+// Consent + https registrable domain + ID + password
+// + no emergency stop are all required.
+expect(AureaPartnerCardForm.canSave(
     siteURL: "https://example.com/", id: "user",
     password: "dummy", consent: true,
     emergencyStopped: false))
+expect(!AureaPartnerCardForm.canSave(
+    siteURL: "https://example.com/", id: "user",
+    password: "dummy", consent: false,
+    emergencyStopped: false))
+expect(!AureaPartnerCardForm.canSave(
+    siteURL: "http://example.com/", id: "user",
+    password: "dummy", consent: true,
+    emergencyStopped: false))
+expect(!AureaPartnerCardForm.canSave(
+    siteURL: "https://example.com/", id: " ",
+    password: "dummy", consent: true,
+    emergencyStopped: false))
+expect(!AureaPartnerCardForm.canSave(
+    siteURL: "https://example.com/", id: "user",
+    password: "", consent: true,
+    emergencyStopped: false))
+expect(!AureaPartnerCardForm.canSave(
+    siteURL: "https://example.com/", id: "user",
+    password: "dummy", consent: true,
+    emergencyStopped: true))
+expectEqual(AureaPartnerCardForm.vaultSite(
+    siteURL: "https://login.example.co.jp/path"),
+    "example.co.jp")
+expect(AureaPartnerCardForm.vaultSite(
+    siteURL: "https://192.168.0.1/") == nil)
 expect(AureaPartnerCardForm.canEnter(emergencyStopped: false))
 expect(!AureaPartnerCardForm.canEnter(emergencyStopped: true))
 expect(AureaPartnerCardForm.isValidSiteURL(

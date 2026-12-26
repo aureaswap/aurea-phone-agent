@@ -531,3 +531,14 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   test run; check-project.py PASS and pure logic
   mirrored in Python. Real-device check still pending;
   installed stays build 65-66.
+- 2026-12-26 build109: stamp images fixed (the 9 official
+  -character stamps are regenerated from Scripts/stamp*.b64
+  with their Contents.json by Scripts/generate-aurea-assets.py
+  in the first build phase; build108 shipped without them).
+  Partner-card 「記憶する」 is wired to the on-device Keychain
+  vault (per-save consent, registrable-domain binding, secret
+  cleared after save, never sent to a server; autofill/sync
+  stay 準備中). Includes the post-build108 source fixes
+  (LINE link code, app launch, 画面を見ています, wallet logos,
+  bulk-account wizard, number save, KYC provision,
+  self-diagnosis). Real-device install still pending.

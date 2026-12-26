@@ -155,4 +155,12 @@ assert 'sendGoal(word, stampIndex: index)' in home
 assert 'stampIndex: entry.stampIndex' in home
 assert 'stampIndex' in prefs
 assert (root/'Tests/AureaChatStampsTests.swift').exists()
+# Stamp binaries travel as Scripts/stamp*.b64 and are
+# regenerated (with Contents.json) by the first build
+# phase; build108 missed them, so pin the wiring here.
+gen = (root/'Scripts/generate-aurea-assets.py').read_text()
+assert 'STAMPS' in gen and 'Contents.json' in gen
+for char in ['dragon', 'owl', 'chick', 'goma', 'cat',
+             'fox', 'robot', 'eagle', 'golem']:
+    assert (root/'Scripts'/f'stamp{char}.b64').exists(), char
 print('Chat stamps (panel, 16x16 words, store preparing, send path): PASS')

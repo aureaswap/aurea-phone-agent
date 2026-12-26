@@ -46,7 +46,18 @@ enum AureaBulkAccountWizard {
         + "サイトごとに違う強いパスワードを保管庫に暗号文だけで保存します。"
     static let sampleLabel =
         "実作成は準備中です。進捗はこの端末内の記録だけです。"
-    static let maxSelect = 20
+    /// No selection cap (user order 2026-12-26):
+    /// any number of sites may be chosen. Work
+    /// runs as a queue, one site at a time in
+    /// small batches, so a huge selection never
+    /// freezes the screen.
+    static let selectNote =
+        "コネクタ一覧から何件でも選べます。"
+        + "選んだサイトはキューで1件ずつ順番に準備するので、"
+        + "たくさん選んでも画面は固まりません。"
+    /// Sites prepared per queue batch before the
+    /// UI gets a turn to redraw progress.
+    static let queueBatchSize = 10
     static let passwordLength = 20
 
     /// What the user decides. No password field.
@@ -125,21 +136,53 @@ enum AureaBulkAccountWizard {
         }
     }
 
+    /// Catalog lookup by id, built once. The site
+    /// list uses it to draw each row's real brand
+    /// logo tile (AureaConnectTile).
+    static let catalogById: [String: AureaConnectItem] =
+        Dictionary(
+            AureaConnectCatalog.items.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first })
+
+    /// True when a real brand logo is bundled for
+    /// this site (277 marks: Gmail, Google
+    /// カレンダー, Google ドライブ, Telegram …).
+    /// Sites without one fall back to a category
+    /// symbol tile, never a letter or emoji.
+    static func hasBrandLogo(connectorId: String) -> Bool {
+        AureaConnectLogos.logo(for: connectorId) != nil
+    }
+
+    private static func matchingItems(
+        query: String
+    ) -> [AureaConnectItem] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+            .lowercased()
+        return AureaConnectCatalog.items.filter {
+            q.isEmpty
+                || $0.name.lowercased().contains(q)
+                || $0.category.lowercased().contains(q)
+        }
+    }
+
+    /// How many sites match the search (for the
+    /// "もっと表示" paging label). Selection itself
+    /// has no cap; paging only limits how many
+    /// rows are drawn at once.
+    static func selectableCount(query: String = "") -> Int {
+        matchingItems(query: query).count
+    }
+
     /// Sites the wizard may offer: connector catalog
-    /// entries only, capped. Preparing connectors are
+    /// entries only, no selection cap. `limit` only
+    /// pages how many rows the screen draws at once
+    /// (default: all). Preparing connectors are
     /// still listed (creation wiring is 準備中 for
     /// every site today) but never marked connected.
     static func selectableSites(
-        query: String = "", limit: Int = 30
+        query: String = "", limit: Int = .max
     ) -> [SitePlan] {
-        let q = query.trimmingCharacters(in: .whitespaces)
-            .lowercased()
-        return AureaConnectCatalog.items
-            .filter {
-                q.isEmpty
-                    || $0.name.lowercased().contains(q)
-                    || $0.category.lowercased().contains(q)
-            }
+        matchingItems(query: query)
             .prefix(limit)
             .map { item in
                 SitePlan(
@@ -148,6 +191,20 @@ enum AureaBulkAccountWizard {
                     category: item.category,
                     userSteps: userSteps(forCategory: item.category))
             }
+    }
+
+    /// Queue batches for preparing `count` sites:
+    /// consecutive ranges of at most `size`, covering
+    /// every index exactly once, in order. The view
+    /// processes one batch, redraws progress, then
+    /// continues — any count stays responsive.
+    static func queueBatches(
+        count: Int, size: Int = queueBatchSize
+    ) -> [Range<Int>] {
+        guard count > 0, size > 0 else { return [] }
+        return stride(from: 0, to: count, by: size).map {
+            $0..<min($0 + size, count)
+        }
     }
 
     /// Conservative default: every site needs terms
@@ -171,7 +228,6 @@ enum AureaBulkAccountWizard {
         case blockedEmergencyStop
         case blockedProfile
         case blockedNoSelection
-        case blockedTooMany
         case blockedNoConsent
         case readyPreparing
     }
@@ -185,7 +241,7 @@ enum AureaBulkAccountWizard {
             return .blockedProfile
         }
         if selectedCount <= 0 { return .blockedNoSelection }
-        if selectedCount > maxSelect { return .blockedTooMany }
+        // No upper bound: any number may be queued.
         if !consent { return .blockedNoConsent }
         return .readyPreparing
     }
@@ -198,8 +254,6 @@ enum AureaBulkAccountWizard {
             return "表示名・希望ID・メールを確認してください。"
         case .blockedNoSelection:
             return "作るサイトを1つ以上選んでください。"
-        case .blockedTooMany:
-            return "一度に選べるのは\(maxSelect)件までです。"
         case .blockedNoConsent:
             return "内容を確認して同意してください（準備中）。"
         case .readyPreparing:
@@ -269,21 +323,21 @@ enum AureaBulkAccountWizard {
 
     /// 16言語ラベル（画面は既存画面と同じく日本語表示）。
     static let labels: [String: [String]] = [
-        "en": ["Bulk account creation", "In preparation", "Display name", "Desired ID", "Email", "Choose sites", "Waiting for you"],
-        "ja": ["アカウント一括作成", "準備中", "表示名", "希望ID", "メール", "サイトを選ぶ", "本人待ち"],
-        "zh-cn": ["批量创建账号", "准备中", "显示名", "希望ID", "邮箱", "选择站点", "等待本人"],
-        "zh-tw": ["批量建立帳號", "準備中", "顯示名", "希望ID", "信箱", "選擇站點", "等待本人"],
-        "ko": ["계정 일괄 생성", "준비 중", "표시 이름", "희망 ID", "이메일", "사이트 선택", "본인 대기"],
-        "es": ["Creación de cuentas en lote", "En preparación", "Nombre visible", "ID deseado", "Correo", "Elegir sitios", "Esperándote"],
-        "fr": ["Création de comptes en lot", "En préparation", "Nom affiché", "ID souhaité", "E-mail", "Choisir les sites", "En attente de vous"],
-        "de": ["Konten in Serie erstellen", "In Vorbereitung", "Anzeigename", "Wunsch-ID", "E-Mail", "Seiten wählen", "Wartet auf dich"],
-        "pt": ["Criação de contas em lote", "Em preparação", "Nome de exibição", "ID desejado", "E-mail", "Escolher sites", "Aguardando você"],
-        "ru": ["Массовое создание аккаунтов", "Готовится", "Отображаемое имя", "Желаемый ID", "Почта", "Выбрать сайты", "Ожидает вас"],
-        "ar": ["إنشاء الحسابات دفعة واحدة", "قيد التحضير", "اسم العرض", "المعرف المطلوب", "البريد", "اختر المواقع", "بانتظارك"],
-        "hi": ["एक साथ खाते बनाना", "तैयारी में", "प्रदर्शन नाम", "चाहा गया ID", "ईमेल", "साइट चुनें", "आपकी प्रतीक्षा"],
-        "id": ["Pembuatan akun massal", "Sedang disiapkan", "Nama tampilan", "ID yang diinginkan", "Email", "Pilih situs", "Menunggu Anda"],
-        "vi": ["Tạo tài khoản hàng loạt", "Đang chuẩn bị", "Tên hiển thị", "ID mong muốn", "Email", "Chọn trang", "Đang chờ bạn"],
-        "th": ["สร้างบัญชีทีละหลายบัญชี", "กำลังเตรียม", "ชื่อที่แสดง", "ID ที่ต้องการ", "อีเมล", "เลือกเว็บไซต์", "รอคุณ"],
-        "tr": ["Toplu hesap oluşturma", "Hazırlanıyor", "Görünen ad", "İstenen kimlik", "E-posta", "Siteleri seç", "Seni bekliyor"],
+        "en": ["Bulk account creation", "In preparation", "Display name", "Desired ID", "Email", "Choose sites", "Waiting for you", "Choose any number of sites"],
+        "ja": ["アカウント一括作成", "準備中", "表示名", "希望ID", "メール", "サイトを選ぶ", "本人待ち", "何件でも選べます"],
+        "zh-cn": ["批量创建账号", "准备中", "显示名", "希望ID", "邮箱", "选择站点", "等待本人", "可选任意数量"],
+        "zh-tw": ["批量建立帳號", "準備中", "顯示名", "希望ID", "信箱", "選擇站點", "等待本人", "可選任意數量"],
+        "ko": ["계정 일괄 생성", "준비 중", "표시 이름", "희망 ID", "이메일", "사이트 선택", "본인 대기", "몇 개든 선택할 수 있습니다"],
+        "es": ["Creación de cuentas en lote", "En preparación", "Nombre visible", "ID deseado", "Correo", "Elegir sitios", "Esperándote", "Elige cualquier cantidad de sitios"],
+        "fr": ["Création de comptes en lot", "En préparation", "Nom affiché", "ID souhaité", "E-mail", "Choisir les sites", "En attente de vous", "Choisissez autant de sites que vous voulez"],
+        "de": ["Konten in Serie erstellen", "In Vorbereitung", "Anzeigename", "Wunsch-ID", "E-Mail", "Seiten wählen", "Wartet auf dich", "Beliebig viele Seiten wählen"],
+        "pt": ["Criação de contas em lote", "Em preparação", "Nome de exibição", "ID desejado", "E-mail", "Escolher sites", "Aguardando você", "Escolha quantos sites quiser"],
+        "ru": ["Массовое создание аккаунтов", "Готовится", "Отображаемое имя", "Желаемый ID", "Почта", "Выбрать сайты", "Ожидает вас", "Можно выбрать любое количество сайтов"],
+        "ar": ["إنشاء الحسابات دفعة واحدة", "قيد التحضير", "اسم العرض", "المعرف المطلوب", "البريد", "اختر المواقع", "بانتظارك", "اختر أي عدد من المواقع"],
+        "hi": ["एक साथ खाते बनाना", "तैयारी में", "प्रदर्शन नाम", "चाहा गया ID", "ईमेल", "साइट चुनें", "आपकी प्रतीक्षा", "कितनी भी साइट चुन सकते हैं"],
+        "id": ["Pembuatan akun massal", "Sedang disiapkan", "Nama tampilan", "ID yang diinginkan", "Email", "Pilih situs", "Menunggu Anda", "Pilih situs sebanyak apa pun"],
+        "vi": ["Tạo tài khoản hàng loạt", "Đang chuẩn bị", "Tên hiển thị", "ID mong muốn", "Email", "Chọn trang", "Đang chờ bạn", "Chọn bao nhiêu trang cũng được"],
+        "th": ["สร้างบัญชีทีละหลายบัญชี", "กำลังเตรียม", "ชื่อที่แสดง", "ID ที่ต้องการ", "อีเมล", "เลือกเว็บไซต์", "รอคุณ", "เลือกกี่เว็บไซต์ก็ได้"],
+        "tr": ["Toplu hesap oluşturma", "Hazırlanıyor", "Görünen ad", "İstenen kimlik", "E-posta", "Siteleri seç", "Seni bekliyor", "İstediğin kadar site seçebilirsin"],
     ]
 }

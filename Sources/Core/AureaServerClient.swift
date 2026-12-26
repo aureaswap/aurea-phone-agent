@@ -183,10 +183,25 @@ struct AureaServerClient {
             turns.removeFirst()
         }
         let messages = turns + [["role": "user", "content": q]]
+        // Long-term memory + learned procedures relevant
+        // to this message (on-device stores, 2026-12-26).
+        let defaults = UserDefaults.standard
+        let memoryPayload =
+            AureaLongTermMemory.recallFor(
+                notes: AureaMemoryNotes.decode(
+                    defaults.string(
+                        forKey: "aurea.memoryNotes")),
+                query: q) +
+            AureaAutoLearn.payload(
+                AureaAutoLearn.decode(
+                    defaults.string(
+                        forKey: "aurea.autoLearn")),
+                query: q)
         if AureaKeychain.signedIn {
             let body: [String: Any] = [
                 "feature": "chat", "tier": "standard", "lang": "ja",
                 "messages": messages,
+                "memory": memoryPayload,
             ]
             let reply = await postAbsolute(
                 "https://aureaswap.com/api/ai/chat", body)
@@ -200,6 +215,7 @@ struct AureaServerClient {
             "messages": messages,
             "recent": turns.filter { $0["role"] == "user" }
                 .compactMap { $0["content"] },
+            "memory": memoryPayload,
         ]
         let reply = await postAbsolute(
             "https://aureaswap.com/api/guest-chat", body)

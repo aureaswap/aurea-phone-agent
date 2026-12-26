@@ -18,8 +18,21 @@ final class AureaBulkAccountWizardTests: XCTestCase {
             .contains("暗号文"))
         XCTAssertEqual(AureaBulkAccountWizard.labels.count, 16)
         for (_, labels) in AureaBulkAccountWizard.labels {
-            XCTAssertEqual(labels.count, 7)
+            XCTAssertEqual(labels.count, 8)
         }
+        // No cap wording anywhere (2026-12-26).
+        XCTAssertTrue(AureaBulkAccountWizard.selectNote
+            .contains("何件でも選べます"))
+        XCTAssertTrue(AureaBulkAccountWizard.selectNote
+            .contains("キュー"))
+        XCTAssertFalse(AureaBulkAccountWizard.selectNote
+            .contains("20件"))
+        XCTAssertEqual(
+            AureaBulkAccountWizard.labels["ja"]?.last,
+            "何件でも選べます")
+        XCTAssertEqual(
+            AureaBulkAccountWizard.labels["en"]?.last,
+            "Choose any number of sites")
     }
 
     func testProfileValidation() {
@@ -89,16 +102,77 @@ final class AureaBulkAccountWizardTests: XCTestCase {
             .blockedNoSelection)
         XCTAssertEqual(
             AureaBulkAccountWizard.gate(
-                profile: okProfile,
-                selectedCount:
-                    AureaBulkAccountWizard.maxSelect + 1,
-                consent: true, emergencyStopped: false),
-            .blockedTooMany)
-        XCTAssertEqual(
-            AureaBulkAccountWizard.gate(
                 profile: okProfile, selectedCount: 3,
                 consent: true, emergencyStopped: false),
             .readyPreparing)
+    }
+
+    func testNoSelectionCapAnyNumberQueues() {
+        // Former 20 cap removed: 21, the whole
+        // catalog, and far beyond all pass the gate.
+        for count in [21, 100,
+                      AureaConnectCatalog.items.count,
+                      100_000] {
+            XCTAssertEqual(
+                AureaBulkAccountWizard.gate(
+                    profile: okProfile, selectedCount: count,
+                    consent: true, emergencyStopped: false),
+                .readyPreparing, "count \(count)")
+        }
+        // Default listing is the whole catalog, not
+        // a capped slice; paging limit still works.
+        XCTAssertEqual(
+            AureaBulkAccountWizard.selectableSites().count,
+            AureaConnectCatalog.items.count)
+        XCTAssertGreaterThan(
+            AureaBulkAccountWizard.selectableSites().count, 20)
+        XCTAssertEqual(
+            AureaBulkAccountWizard.selectableCount(),
+            AureaConnectCatalog.items.count)
+    }
+
+    func testQueueBatchesCoverEverySiteInOrder() {
+        XCTAssertEqual(
+            AureaBulkAccountWizard.queueBatches(count: 0), [])
+        XCTAssertEqual(
+            AureaBulkAccountWizard.queueBatches(
+                count: 25, size: 10),
+            [0..<10, 10..<20, 20..<25])
+        let batches = AureaBulkAccountWizard.queueBatches(
+            count: AureaConnectCatalog.items.count)
+        XCTAssertEqual(
+            batches.flatMap { Array($0) },
+            Array(0..<AureaConnectCatalog.items.count))
+        XCTAssertTrue(batches.allSatisfy {
+            $0.count
+                <= AureaBulkAccountWizard.queueBatchSize
+        })
+    }
+
+    func testBrandLogosForWellKnownSites() {
+        // Real bundled marks, same set as the
+        // connector screen (277 logos).
+        for id in ["gmail", "calendar", "drive",
+                   "telegram", "github", "youtube"] {
+            XCTAssertTrue(
+                AureaBulkAccountWizard
+                    .hasBrandLogo(connectorId: id), id)
+            XCTAssertNotNil(
+                AureaBulkAccountWizard.catalogById[id], id)
+        }
+        XCTAssertFalse(AureaBulkAccountWizard
+            .hasBrandLogo(connectorId: "no-such-site"))
+        XCTAssertGreaterThanOrEqual(
+            AureaConnectLogos.count, 200)
+        // Every selectable row resolves to a catalog
+        // item, so every row can draw its logo tile
+        // (brand mark or category symbol fallback).
+        for site in AureaBulkAccountWizard
+            .selectableSites(limit: 50) {
+            XCTAssertNotNil(AureaBulkAccountWizard
+                .catalogById[site.connectorId],
+                site.connectorId)
+        }
     }
 
     func testUserStepsNeverAutoPassed() {

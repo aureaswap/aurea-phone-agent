@@ -146,17 +146,21 @@ enum AureaServiceSettings {
         "LINEの公式アカウント"
         + "「AUREA」（@328hbcdw）に"
         + "メッセージを送ると、"
-        + "AUREAが受け取って返事します。"
+        + "AUREA AIがその場で返事します。"
     static let lineHowTo =
         "1. 下のボタンで友だち追加する\n"
-        + "2. LINEのトークでお願いを送る\n"
-        + "3. 状態が変わる操作は、"
+        + "2. LINEのトークで話しかける"
+        + "（AIが返事します）\n"
+        + "3. アプリとつなぐ時はLINEで"
+        + "「連携」と送ってコードを入れる\n"
+        + "4. 状態が変わる操作は、"
         + "このスマホAIでの承認が必須です"
     static let lineSafetyNotice =
         "パスワードなどの秘密は"
         + "LINEに送らないでください。"
         + "緊急停止中は実行されません。"
-        + "LINEからの操作の実行は準備中です。"
+        + "LINEからの操作の実行は準備中で、"
+        + "会話の返事は利用できます。"
     static let lineFriendLabel = "LINEで友だち追加する"
     static let lineCopyIdLabel = "IDをコピーする"
     static let lineEnableLabel = "LINE連携を有効にする"
@@ -177,7 +181,7 @@ enum AureaServiceSettings {
             switch self {
             case .unknown: return "未確認"
             case .preparing: return "準備中"
-            case .ready: return "受付準備済み（実行は準備中）"
+            case .ready: return "AI返信は利用可能（実行は準備中）"
             case .unreachable: return "確認できませんでした"
             }
         }

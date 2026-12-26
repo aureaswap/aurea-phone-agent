@@ -1108,15 +1108,17 @@ enum AureaBroadcastCopy {
                 action: .disabled)
         }
         if operationActive {
+            // iOS cannot auto-tap other apps; sharing
+            // means AUREA sees and guides (2026-12-26).
             return ChatBar(
-                status: "アプリ操作中",
+                status: AureaIOSAppLaunch.watchingStatus,
                 button: "停止する",
                 action: .stopOperation)
         }
         switch phase {
         case .sharing:
             return ChatBar(
-                status: "画面共有中",
+                status: AureaIOSAppLaunch.watchingStatus,
                 button: "停止する",
                 action: .stopBroadcast)
         case .paused:
@@ -1127,7 +1129,7 @@ enum AureaBroadcastCopy {
         case .notStarted, .finished,
              .emergencyStopped:
             return ChatBar(
-                status: "画面共有・アプリ操作",
+                status: AureaIOSAppLaunch.idleStatus,
                 button: "画面共有を始める",
                 action: .start)
         }
@@ -1159,7 +1161,7 @@ enum AureaMemoryNotes {
         "このiPhoneの中だけに残ります。外部へ送信しません。"
         + "「覚えていること教えて」と聞くと、"
         + "このiPhoneの中だけで答えます。"
-        + "通常の返事への反映は準備中です。"
+        + "関係する記憶は返事に活かされます。"
         + "パスワードなど秘密は書かないでください。"
     static func normalized(_ text: String) -> String {
         let flat = AureaSecretRedactor.redact(text)

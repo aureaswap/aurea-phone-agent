@@ -163,21 +163,31 @@ struct AureaConnectCard: Equatable {
     }
 }
 
-/// Partner-card form rules (build 64). Saving is preparing,
-/// so canSave is always false in this build; the rules are
-/// pinned here so the wired-up build cannot drift: consent
-/// default OFF, exact-domain only, no entry during an
-/// emergency stop, password never through chat and never
-/// stored in plain text.
+/// Partner-card form rules (build 64, wired build109):
+/// saving goes to the on-device Keychain vault only
+/// (AureaKeychainVault, WhenUnlockedThisDeviceOnly) when
+/// the user consents per save. Consent default OFF,
+/// exact registrable-domain binding, no entry during an
+/// emergency stop, password never through chat, never
+/// sent to a server and never stored in plain text.
+/// Autofill / sync stay preparing.
 enum AureaPartnerCardForm {
     static let siteLabel = "サイトURL"
     static let idLabel = "ID（最初だけ）"
     static let passwordLabel = "パスワード（安全な入力欄）"
     static let consentLabel =
         "保管庫に記憶することに同意する（既定OFF・平文保存なし）"
-    static let savePreparingNote =
-        "保存は準備中です。パスワードはチャットに打たないでください。"
-        + "ドメインが完全一致した時だけ使います。"
+    static let saveNote =
+        "同意して「記憶する」を押すと、このiPhoneの"
+        + "保管庫にだけ保存します（サーバーへ送りません）。"
+        + "パスワードはチャットに打たないでください。"
+        + "ドメインが完全一致した時だけ使います"
+        + "（自動入力・同期は準備中）。"
+    static let savedNote =
+        "このiPhoneの保管庫に保存しました。"
+        + "サーバーへは送っていません。"
+    static let saveFailedNote =
+        "保管できませんでした。もう一度お試しください。"
     static let emergencyNote =
         "緊急停止中は入力できません。"
 
@@ -186,14 +196,26 @@ enum AureaPartnerCardForm {
         !emergencyStopped
     }
 
-    /// Always false until the vault flow is wired on
-    /// device (準備中). Consent/site/id/password checks
-    /// are kept so enabling later is one honest flip.
+    /// Save is allowed only with per-save consent, a
+    /// valid https site with a registrable domain, a
+    /// non-empty ID and password, and no emergency stop.
     static func canSave(siteURL: String, id: String,
                         password: String, consent: Bool,
                         emergencyStopped: Bool) -> Bool {
-        _ = (siteURL, id, password, consent, emergencyStopped)
-        return false
+        consent && !emergencyStopped
+            && vaultSite(siteURL: siteURL) != nil
+            && !id.trimmingCharacters(
+                in: .whitespacesAndNewlines).isEmpty
+            && !password.isEmpty
+    }
+
+    /// Vault binding key: the registrable domain of the
+    /// https site URL, so autofill can only ever match
+    /// that exact domain. Nil for http / IP / junk.
+    static func vaultSite(siteURL: String) -> String? {
+        AureaVaultDomain.domain(ofURLString:
+            siteURL.trimmingCharacters(
+                in: .whitespacesAndNewlines))
     }
 
     /// The site field must be an https URL with a host;

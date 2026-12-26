@@ -184,6 +184,9 @@ struct AureaProfileReadableView: View {
         AureaCreditsPlan.WeeklyFreeState? = nil
     @State private var creditBalance:
         AureaCreditsPlan.BalanceState? = nil
+    // 2026-12-26: agent SMS number save screen
+    // (masked, Keychain, SMS receiving 準備中).
+    @State private var showAgentSmsNumber = false
 
     var openSettings: () -> Void
     var openCredits: () -> Void
@@ -247,6 +250,11 @@ struct AureaProfileReadableView: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("profile-readable-sheet")
+        .sheet(isPresented: $showAgentSmsNumber) {
+            AureaAgentSmsNumberView(close: {
+                showAgentSmsNumber = false
+            })
+        }
         .task {
             let client = AureaAccountClient()
             weeklyFree = await client.weeklyFreeState()
@@ -365,6 +373,15 @@ struct AureaProfileReadableView: View {
                              pill: "準備中",
                              identifier: "profile-phone",
                              action: openPhoneDesk)
+            divider
+            AureaReadableRow(icon: "message.badge.fill",
+                             title: "エージェント専用番号（SMS）",
+                             sub: "フォーム候補に使う番号を端末内に保存（SMS受信は準備中）",
+                             pill: "準備中",
+                             identifier: "profile-agent-sms",
+                             action: {
+                                 showAgentSmsNumber = true
+                             })
             divider
             AureaReadableRow(icon: "person.2.fill",
                              title: "友達・メッセージ",

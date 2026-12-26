@@ -79,6 +79,10 @@ struct AureaChatHomeView: View {
     // AI電話 (2026-12-25, 準備中): pending confirm card.
     @State private var pendingAiPhoneCall:
         AureaAiPhoneCall.Draft?
+    // iOS app launch (2026-12-26): confirm card before
+    // opening another app; iOS cannot auto-tap it.
+    @State private var pendingAppLaunch:
+        AureaIOSAppLaunch.Target?
     @State private var showFriends = false
     @State private var showOpenRooms = false
     @State private var showUserIdSearch = false
@@ -165,6 +169,7 @@ struct AureaChatHomeView: View {
     @State private var showSummary = false
     // Build 68: visible memory notes (on-device only).
     @State private var showMemory = false
+    @State private var showAutoLearn = false
     @State private var memoryDraft = ""
     @State private var confirmClearMemory = false
     // Build 68: browser share guide sheet.
@@ -232,6 +237,7 @@ struct AureaChatHomeView: View {
     @State private var partnerPassword = ""
     @State private var partnerConsent = false
     @State private var partnerCardKey = ""
+    @State private var partnerNote = ""
     @State private var placeIsPc = false
     @Environment(\.openURL) private var openURL
 
@@ -282,6 +288,9 @@ struct AureaChatHomeView: View {
             chatShareBar
             if let call = pendingAiPhoneCall {
                 aiPhoneCallCard(call)
+            }
+            if let target = pendingAppLaunch {
+                appLaunchCard(target)
             }
             chatWorkbar
             composer
@@ -429,6 +438,10 @@ struct AureaChatHomeView: View {
             selectTextSheet
         }
         .sheet(isPresented: $showMemory) { memorySheet }
+        .sheet(isPresented: $showAutoLearn) {
+            AureaAutoLearnView(
+                close: { showAutoLearn = false })
+        }
         .sheet(isPresented: $showBrowserGuide) {
             browserGuideSheet
         }
@@ -2463,6 +2476,31 @@ struct AureaChatHomeView: View {
         partnerId = ""
         partnerPassword = ""
         partnerConsent = false
+        partnerNote = ""
+    }
+
+    /// Save to the on-device Keychain vault only
+    /// (build109). The secret is cleared either way and
+    /// never enters chat, history or a server request.
+    private func savePartnerToVault() {
+        guard AureaPartnerCardForm.canSave(
+            siteURL: partnerSiteURL, id: partnerId,
+            password: partnerPassword,
+            consent: partnerConsent,
+            emergencyStopped: safety.emergencyStopped),
+              let site = AureaPartnerCardForm.vaultSite(
+                siteURL: partnerSiteURL)
+        else { return }
+        let ok = AureaKeychainVault().put(
+            site: site,
+            username: partnerId.trimmingCharacters(
+                in: .whitespacesAndNewlines),
+            secret: partnerPassword)
+        partnerPassword = ""
+        partnerConsent = false
+        partnerNote = ok
+            ? AureaPartnerCardForm.savedNote
+            : AureaPartnerCardForm.saveFailedNote
     }
 
     private func partnerForm(_ card: AureaConnectCard)
@@ -2497,11 +2535,12 @@ struct AureaChatHomeView: View {
                 .accessibilityIdentifier("partner-consent")
             Text(safety.emergencyStopped
                     ? AureaPartnerCardForm.emergencyNote
-                    : AureaPartnerCardForm.savePreparingNote)
+                    : AureaPartnerCardForm.saveNote)
                 .font(.caption)
                 .foregroundStyle(Theme.ink2)
-            // Saving is preparing: always disabled here.
-            Button("記憶する（準備中）") {}
+            Button("記憶する") {
+                savePartnerToVault()
+            }
                 .font(.footnote.weight(.semibold))
                 .frame(minHeight: CGFloat(
                     AureaA11y.minTapTarget))
@@ -2512,6 +2551,13 @@ struct AureaChatHomeView: View {
                     emergencyStopped:
                         safety.emergencyStopped))
                 .accessibilityIdentifier("partner-save")
+            if !partnerNote.isEmpty {
+                Text(partnerNote)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityIdentifier(
+                        "partner-save-note")
+            }
         }
     }
 
@@ -3645,6 +3691,10 @@ struct AureaChatHomeView: View {
             text: AureaChatUx.quoteHistoryText(
                 quote: quote, newText: goal),
             stampIndex: stampIndex)
+        // Autonomous learning (2026-12-26): outcomes and
+        // taught procedures are learned on-device; the
+        // message itself proceeds unchanged.
+        prefs.captureAutoLearn(goal)
         // A manual instruction starts a fresh conversation count.
         conversationTurns = 0
         composerFocused = false
@@ -3681,7 +3731,79 @@ struct AureaChatHomeView: View {
                     .confirmCardText(call))
             return
         }
+        // iOS app launch: "テレグラム動かして" opens the
+        // app after approval; inside it AUREA can only
+        // see the shared screen and guide the next tap.
+        if let target = AureaIOSAppLaunch.parse(goal) {
+            pendingAppLaunch = target
+            prefs.appendHistory(
+                fromUser: false,
+                text: AureaIOSAppLaunch
+                    .confirmCardText(target))
+            return
+        }
         engine.start(session: session, goal: goal)
+    }
+
+    // iOS app-launch confirm card: approval opens the
+    // app via URL scheme; emergency stop blocks it.
+    private func appLaunchCard(
+        _ target: AureaIOSAppLaunch.Target
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(AureaIOSAppLaunch.confirmCardText(target))
+                .font(.subheadline)
+                .foregroundStyle(Theme.ink)
+                .frame(maxWidth: .infinity,
+                       alignment: .leading)
+            HStack(spacing: 10) {
+                Button(AureaIOSAppLaunch.approveLabel) {
+                    if safety.emergencyStopped {
+                        prefs.appendHistory(
+                            fromUser: false,
+                            text: AureaIOSAppLaunch
+                                .emergencyStoppedText)
+                        return
+                    }
+                    pendingAppLaunch = nil
+                    prefs.appendHistory(
+                        fromUser: false,
+                        text: AureaIOSAppLaunch
+                            .openedText(target))
+                    if let url = target.url {
+                        openURL(url)
+                    }
+                }
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .foregroundStyle(Color.black)
+                .background(AureaReadable.gold,
+                            in: Capsule())
+                .accessibilityIdentifier(
+                    "app-launch-approve")
+                Button(AureaIOSAppLaunch.cancelLabel) {
+                    pendingAppLaunch = nil
+                    prefs.appendHistory(
+                        fromUser: false,
+                        text: AureaIOSAppLaunch
+                            .cancelledText)
+                }
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .foregroundStyle(Theme.ink)
+                .background(Theme.key, in: Capsule())
+                .accessibilityIdentifier(
+                    "app-launch-cancel")
+            }
+        }
+        .padding(14)
+        .background(Theme.surface,
+                    in: RoundedRectangle(
+                        cornerRadius: 18,
+                        style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .accessibilityIdentifier("app-launch-card")
     }
 
     // AI電話 confirm card (準備中): recipient / number /
@@ -4006,6 +4128,8 @@ struct AureaChatHomeView: View {
             closeMenuThen { showNotices = true }
         case "phoneCleanup":
             closeMenuThen { showPhoneCleanup = true }
+        case "autoLearn":
+            closeMenuThen { showAutoLearn = true }
         case "memory":
             closeMenuThen { showMemory = true }
         case "summary":

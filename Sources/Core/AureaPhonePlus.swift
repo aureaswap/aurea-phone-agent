@@ -412,6 +412,11 @@ final class AureaPhonePreferences: ObservableObject {
     /// Build 68: visible memory notes (redacted),
     /// on-device only; replies do not use them yet.
     @Published private(set) var memoryNotes: [String]
+    /// Autonomous learning (2026-12-26): procedures with
+    /// real success/failure counts + loop board, on-device
+    /// only; account sync in preparation.
+    @Published private(set) var autoLearnState:
+        AureaAutoLearn.State
     /// Build 69: visible work log (redacted),
     /// on-device only; latest memory change undoable.
     @Published private(set) var workLog:
@@ -431,6 +436,7 @@ final class AureaPhonePreferences: ObservableObject {
     private static let historyKey = "aurea.chatHistory"
     private static let pinKey = "aurea.pinnedText"
     private static let memoryKey = "aurea.memoryNotes"
+    private static let autoLearnKey = "aurea.autoLearn"
     private static let workLogKey = "aurea.workLog"
     private static let noticeKey = "aurea.noticeInbox"
     private static let branchKey = "aurea.chatBranches"
@@ -455,6 +461,8 @@ final class AureaPhonePreferences: ObservableObject {
         pinnedText = (pin?.isEmpty == false) ? pin : nil
         memoryNotes = AureaMemoryNotes.decode(
             defaults.string(forKey: Self.memoryKey))
+        autoLearnState = AureaAutoLearn.decode(
+            defaults.string(forKey: Self.autoLearnKey))
         workLog = AureaWorkLog.decode(
             defaults.string(forKey: Self.workLogKey))
         notices = AureaNoticeInbox.decode(
@@ -524,6 +532,58 @@ final class AureaPhonePreferences: ObservableObject {
         workLog = []
         defaults.set(AureaWorkLog.encode([]),
                      forKey: Self.workLogKey)
+    }
+
+    private func saveAutoLearn() {
+        defaults.set(AureaAutoLearn.encode(autoLearnState),
+                     forKey: Self.autoLearnKey)
+    }
+
+    /// Learn from one user message (outcomes, taught
+    /// procedures) and merge explicit facts into
+    /// long-term memory. Never consumes the message.
+    func captureAutoLearn(_ text: String) {
+        autoLearnState = AureaAutoLearn.capture(
+            autoLearnState, text: text)
+        saveAutoLearn()
+        let merged = AureaLongTermMemory.capture(
+            notes: memoryNotes, message: text)
+        if merged.notes != memoryNotes {
+            memoryNotes = merged.notes
+            defaults.set(
+                AureaMemoryNotes.encode(memoryNotes),
+                forKey: Self.memoryKey)
+        }
+    }
+
+    func teachAutoLearn(_ text: String) {
+        autoLearnState = AureaAutoLearn.learnProcedure(
+            autoLearnState, title: text)
+        saveAutoLearn()
+    }
+
+    func removeAutoLearnProc(at index: Int) {
+        autoLearnState = AureaAutoLearn.removeProc(
+            autoLearnState, index: index)
+        saveAutoLearn()
+    }
+
+    func addAutoLearnLoop(_ text: String) {
+        autoLearnState = AureaAutoLearn.addLoop(
+            autoLearnState, title: text)
+        saveAutoLearn()
+    }
+
+    func advanceAutoLearnLoop(at index: Int) {
+        autoLearnState = AureaAutoLearn.advanceLoop(
+            autoLearnState, index: index)
+        saveAutoLearn()
+    }
+
+    func removeAutoLearnLoop(at index: Int) {
+        autoLearnState = AureaAutoLearn.removeLoop(
+            autoLearnState, index: index)
+        saveAutoLearn()
     }
 
     func addMemoryNote(_ text: String) {

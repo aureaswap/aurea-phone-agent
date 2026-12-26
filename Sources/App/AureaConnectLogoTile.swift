@@ -297,6 +297,17 @@ struct AureaConnectTile: View {
                         width: size * 0.64,
                         height: size * 0.64))
                     .fill(Color(hex: logo.fillHex))
+                if let fill2 = logo.fillHex2,
+                   let path2 = logo.pathData2 {
+                    AureaSVGPath.path(
+                        path2,
+                        in: CGRect(
+                            x: size * 0.18,
+                            y: size * 0.18,
+                            width: size * 0.64,
+                            height: size * 0.64))
+                        .fill(Color(hex: fill2))
+                }
             } else {
                 Image(systemName: Self.symbol(
                     for: item.category))

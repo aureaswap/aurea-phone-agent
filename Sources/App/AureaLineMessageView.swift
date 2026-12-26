@@ -22,6 +22,10 @@ struct AureaLineMessageView: View {
         AureaServiceSettings.LineState = .unknown
     @State private var lineChecking = false
     @State private var copied = false
+    @State private var linkCode = ""
+    @State private var linkNote = ""
+    @State private var lineLinked = false
+    @State private var lineTurns: [String] = []
 
     var body: some View {
         NavigationStack {
@@ -129,6 +133,98 @@ struct AureaLineMessageView: View {
                     .disabled(lineChecking)
                     .accessibilityIdentifier(
                         "line-status-check")
+                    Text("アプリとつなぐ")
+                        .font(.headline)
+                        .foregroundStyle(Theme.ink)
+                    Text("LINEで「連携」と送ると"
+                        + "6桁のコードが届きます。"
+                        + "ここに入れると、LINEの"
+                        + "やり取りがこの画面にも"
+                        + "出るようになります。"
+                        + "つながなくてもLINE単体で"
+                        + "AIと話せます。")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink2)
+                    Text(lineLinked
+                        ? "連携済みです"
+                        : "まだ連携していません")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(Theme.ink)
+                        .accessibilityIdentifier(
+                            "line-link-state")
+                    HStack(spacing: 8) {
+                        TextField("6桁コード",
+                                  text: $linkCode)
+                            .keyboardType(.numberPad)
+                            .frame(minHeight: 48)
+                            .padding(.horizontal, 12)
+                            .background(
+                                Theme.paper,
+                                in: RoundedRectangle(
+                                    cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(
+                                    cornerRadius: 12)
+                                    .strokeBorder(
+                                        Theme.hairline))
+                            .accessibilityIdentifier(
+                                "line-link-code")
+                        Button("連携する") {
+                            Task { await linkLine() }
+                        }
+                        .font(.subheadline.bold())
+                        .foregroundStyle(.white)
+                        .frame(minHeight: 48)
+                        .padding(.horizontal, 16)
+                        .background(
+                            Color.green,
+                            in: RoundedRectangle(
+                                cornerRadius: 12))
+                        .accessibilityIdentifier(
+                            "line-link-submit")
+                    }
+                    if !linkNote.isEmpty {
+                        Text(linkNote)
+                            .font(.footnote)
+                            .foregroundStyle(Theme.ink2)
+                    }
+                    if lineLinked {
+                        Text("LINEのやり取り")
+                            .font(.headline)
+                            .foregroundStyle(Theme.ink)
+                        if lineTurns.isEmpty {
+                            Text("まだやり取りが"
+                                + "ありません。LINEで"
+                                + "送るとここに出ます。")
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.ink2)
+                        }
+                        ForEach(Array(
+                            lineTurns.enumerated()),
+                            id: \.offset) { _, turn in
+                            Text(turn)
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.ink)
+                                .frame(
+                                    maxWidth: .infinity,
+                                    alignment: .leading)
+                                .padding(10)
+                                .background(
+                                    Theme.paper,
+                                    in: RoundedRectangle(
+                                        cornerRadius: 12))
+                        }
+                        Button("やり取りを更新する") {
+                            Task {
+                                await loadLineHistory()
+                            }
+                        }
+                        .font(.subheadline.bold())
+                        .frame(maxWidth: .infinity,
+                               minHeight: 48)
+                        .accessibilityIdentifier(
+                            "line-history-refresh")
+                    }
                     Text(AureaServiceSettings
                             .lineSafetyNotice)
                         .font(.footnote)
@@ -146,9 +242,82 @@ struct AureaLineMessageView: View {
                     Button("閉じる") { close() }
                 }
             }
-            .task { await checkLine() }
+            .task {
+                await checkLine()
+                await loadLineHistory()
+            }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private func lineRequest(
+        _ path: String, method: String,
+        body: [String: Any]? = nil
+    ) async -> [String: Any]? {
+        guard let url = URL(string:
+            "https://aureaswap.com" + path)
+        else { return nil }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.timeoutInterval = 15
+        let jwt = AureaKeychain.jwt
+        if !jwt.isEmpty {
+            request.setValue("Bearer \(jwt)",
+                forHTTPHeaderField: "Authorization")
+        }
+        if let body {
+            request.setValue("application/json",
+                forHTTPHeaderField: "Content-Type")
+            request.httpBody = try? JSONSerialization
+                .data(withJSONObject: body)
+        }
+        do {
+            let (data, _) = try await
+                URLSession.shared.data(for: request)
+            return try? JSONSerialization.jsonObject(
+                with: data) as? [String: Any]
+        } catch { return nil }
+    }
+
+    private func linkLine() async {
+        let code = linkCode.trimmingCharacters(
+            in: .whitespaces)
+        guard code.count == 6 else {
+            linkNote = "6桁のコードを入れてください"
+            return
+        }
+        let obj = await lineRequest(
+            "/api/line/link", method: "POST",
+            body: ["code": code])
+        if obj?["linked"] as? Bool == true {
+            lineLinked = true
+            linkNote = "連携できました"
+            linkCode = ""
+            await loadLineHistory()
+        } else if obj?["error"] as? String
+            == "not_signed_in" {
+            linkNote = "先にアプリへサインイン"
+                + "してください"
+        } else {
+            linkNote = "コードが合わないか、"
+                + "期限が切れています。"
+                + "LINEで「連携」と送り直して"
+                + "ください"
+        }
+    }
+
+    private func loadLineHistory() async {
+        let obj = await lineRequest(
+            "/api/line/history", method: "GET")
+        lineLinked = obj?["linked"] as? Bool ?? false
+        let turns = obj?["turns"] as? [[String: Any]]
+            ?? []
+        lineTurns = turns.map { turn in
+            let who = (turn["role"] as? String)
+                == "assistant" ? "AUREA" : "あなた"
+            return who + "："
+                + (turn["content"] as? String ?? "")
+        }
     }
 
     /// Receiver-API status probe only (charged 0).
