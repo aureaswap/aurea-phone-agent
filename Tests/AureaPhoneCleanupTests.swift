@@ -29,22 +29,75 @@ final class AureaPhoneCleanupTests: XCTestCase {
         XCTAssertEqual(storage.freePercent, 25)
     }
 
+    private func scannedRows()
+        -> [AureaPhoneCleanup.Candidate] {
+        let key = AureaPhoneCleanup.duplicateKey(
+            bytes: 4_200_000, width: 4032, height: 3024,
+            createdSeconds: 1_700_000_000)
+        return [
+            AureaPhoneCleanup.Candidate(
+                id: "asset-1", name: "photo-a.jpg",
+                category: .largeFiles, bytes: 4_200_000,
+                contentKey: key, locator: "asset-1"),
+            AureaPhoneCleanup.Candidate(
+                id: "asset-2", name: "photo-a-copy.jpg",
+                category: .largeFiles, bytes: 4_200_000,
+                contentKey: key, locator: "asset-2"),
+            AureaPhoneCleanup.Candidate(
+                id: "asset-3", name: "movie.mov",
+                category: .largeFiles, bytes: 850_000_000,
+                locator: "asset-3"),
+            AureaPhoneCleanup.Candidate(
+                id: "/docs/old.zip", name: "old.zip",
+                category: .oldDownloads, bytes: 120_000_000,
+                ageDays: 180, locator: "/docs/old.zip"),
+            AureaPhoneCleanup.Candidate(
+                id: "asset-5", name: "small.jpg",
+                category: .largeFiles, bytes: 500_000,
+                locator: "asset-5"),
+        ]
+    }
+
     func testDuplicateExtrasKeepsFirst() {
         let extras = AureaPhoneCleanup.duplicateExtras(
-            AureaPhoneCleanup.sampleCandidates)
+            scannedRows())
         XCTAssertEqual(extras.count, 1)
-        XCTAssertEqual(extras.first?.id, "sample-dup-2")
+        XCTAssertEqual(extras.first?.id, "asset-2")
+        XCTAssertNil(AureaPhoneCleanup.duplicateKey(
+            bytes: 100, width: 10, height: 10,
+            createdSeconds: 0))
     }
 
     func testLargeAndOld() {
-        let samples = AureaPhoneCleanup.sampleCandidates
+        let rows = scannedRows()
         XCTAssertEqual(
-            AureaPhoneCleanup.largeFiles(samples).count, 2)
+            AureaPhoneCleanup.largeFiles(rows).count, 2)
         XCTAssertEqual(
-            AureaPhoneCleanup.oldDownloads(samples).count, 1)
+            AureaPhoneCleanup.oldDownloads(rows).count, 1)
         XCTAssertEqual(
             AureaPhoneCleanup.oldDownloads(
-                samples, days: 365).count, 0)
+                rows, days: 365).count, 0)
+    }
+
+    func testClassifyScannedDedupesAndCaps() {
+        let classified = AureaPhoneCleanup
+            .classifyScanned(scannedRows())
+        XCTAssertEqual(classified.count, 3)
+        XCTAssertEqual(
+            classified.first {
+                $0.id == "asset-2"
+            }?.category, .duplicatePhotos)
+        XCTAssertFalse(classified.contains {
+            $0.id == "asset-1" || $0.id == "asset-5"
+        })
+        XCTAssertEqual(classified.first?.id, "asset-3")
+        XCTAssertEqual(
+            AureaPhoneCleanup.classifyScanned(
+                scannedRows(), cap: 2).count, 2)
+        XCTAssertTrue(AureaPhoneCleanup
+            .scanSummary(classified).contains("候補3件"))
+        XCTAssertTrue(AureaPhoneCleanup.permissionLabel
+            .contains("許可"))
     }
 
     func testDeleteGateNeverAutomatic() {
@@ -66,7 +119,7 @@ final class AureaPhoneCleanupTests: XCTestCase {
     }
 
     func testSelectedBytes() {
-        var items = AureaPhoneCleanup.sampleCandidates
+        var items = scannedRows()
         items[0].selected = true
         items[2].selected = true
         XCTAssertEqual(

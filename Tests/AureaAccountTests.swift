@@ -128,3 +128,20 @@ expectEqual(AureaAccountLogic.classifyReserve(
     address: nil, verified: false), .signInRequired)
 expect(AureaAccountLogic.ReserveResult.invalid.message
     .contains("3〜30文字"))
+
+// 2026-12-27: expired session must read as re-sign-in,
+// not a generic network failure; refresh token is
+// parsed from the OAuth callback alongside access.
+expectEqual(AureaAccountLogic.classifyReserve(
+    reserved: false, reason: nil,
+    address: nil, verified: false, httpStatus: 401),
+    .signInRequired)
+expect(AureaAccountLogic.ReserveResult.signInRequired
+    .message.contains("再度サインイン"))
+expectEqual(AureaAccountLogic.oauthRefreshToken(
+    callback: "aurea://auth-callback#access_token=tok123"
+        + "&refresh_token=ref456&token_type=bearer"),
+    "ref456")
+expect(AureaAccountLogic.oauthRefreshToken(
+    callback: "aurea://auth-callback#access_token=tok123")
+    == nil)

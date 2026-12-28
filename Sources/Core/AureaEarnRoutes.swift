@@ -72,6 +72,62 @@ enum AureaEarnRoutes {
         routes.first { $0.id == id }
     }
 
+    // MARK: - Sheet display (2026-12-27)
+    // This screen is a directory: it reports each
+    // route's real status and, where the route has
+    // its own menu sheet, can hand over to it. It
+    // never executes a route itself; approval routes
+    // still need the user's confirmation in their
+    // own sheet, preparing routes stay 準備中.
+    static let title = "自動で貯まる導線一覧"
+
+    static var availableCount: Int {
+        routes.filter { $0.status == .available }.count
+    }
+
+    static var preparingCount: Int {
+        routes.count - availableCount
+    }
+
+    /// Real counts only, from the list above.
+    static var summaryLine: String {
+        "全\(routes.count)導線・利用可能"
+            + "\(availableCount)件・準備中"
+            + "\(preparingCount)件です。"
+            + "受け取り額の保証はありません。"
+    }
+
+    /// Menu item that owns this route's sheet, when
+    /// one exists. nil = no sheet to hand over to.
+    static func menuItemId(for route: Route) -> String? {
+        switch route.id {
+        case "talk_cashback", "poikatsu_learning":
+            return "talkCashback"
+        case "agent_copy_revenue":
+            return "copyRevenue"
+        case "affiliate_agents":
+            return "affiliateAuto"
+        case "free_benefits":
+            return "freeBenefits"
+        case "market_works", "workmarket":
+            return "sellDesk"
+        case "points_tasks":
+            return "services"
+        case "referral":
+            return "inviteCode"
+        case "community_tech":
+            return "communityTech"
+        default:
+            return nil
+        }
+    }
+
+    static func approvalText(_ route: Route) -> String {
+        route.needsApproval
+            ? "投稿・申込・送信の前に本人承認が必要です"
+            : "本人承認なしで確認できます"
+    }
+
     /// Executing an approval route always needs a fresh approval;
     /// preparing routes never execute yet.
     static func canExecute(

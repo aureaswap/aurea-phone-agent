@@ -19,6 +19,56 @@ enum MuseBLEConstants {
     static let allowedNoiseHosts: Set<String> = []
 }
 
+/// BLE advertisement configuration for macOS CoreBluetooth pairing (`Scripts/muse-pair.swift`).
+///
+/// macOS `CBPeripheralManager.startAdvertising(_:)` sends no scan response and silently drops
+/// `CBAdvertisementDataLocalNameKey` when it does not fit beside flags (3 B) and a 128-bit
+/// service UUID (18 B) inside the 31-byte legacy advertisement packet (8 UTF-8 bytes remaining).
+/// Current iOS Muse builds require the Link setup service UUID in the advertisement packet;
+/// advertising by name alone causes the iPhone Muse app to reject the gadget after `device_info`
+/// with a firmware-update error.
+struct MuseBLEAdvertisement: Equatable, Sendable {
+    enum Mode: String, CaseIterable, Sendable {
+        case nameAndService = "name-and-service"
+        case nameOnly = "name-only"
+    }
+
+    static let defaultMode: Mode = .nameAndService
+    static let macOSShortName = "MG-mac"
+    static let maxNameBytesWith128BitUUID = 8
+    static let defaultFirmwareVersion = "1.0.0"
+
+    let mode: Mode
+    let localName: String
+    let serviceUUIDs: [String]
+
+    init(mode: Mode = Self.defaultMode, suffixHex6: String) {
+        self.mode = mode
+        switch mode {
+        case .nameAndService:
+            self.localName = Self.macOSShortName
+            self.serviceUUIDs = [MuseBLEConstants.serviceUUID]
+        case .nameOnly:
+            self.localName = "MuseGadget\(suffixHex6.uppercased())"
+            self.serviceUUIDs = []
+        }
+    }
+
+    /// True when `localName` fits beside flags and one 128-bit service UUID in a 31-byte
+    /// legacy BLE advertisement without CoreBluetooth silently dropping the name.
+    var fitsMacOSAdvertisementWithServiceUUID: Bool {
+        localName.utf8.count <= Self.maxNameBytesWith128BitUUID
+    }
+
+    /// True when `version` is a plain semantic numeric version (`X.Y` or `X.Y.Z`) as expected by
+    /// the Muse iOS app during setup.
+    static func isSemanticFirmwareVersion(_ version: String) -> Bool {
+        let parts = version.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 2 || parts.count == 3 else { return false }
+        return parts.allSatisfy { !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }
+    }
+}
+
 enum MuseServerHosts {
     static func apiAllowed(_ url: String?) -> Bool {
         guard let url, !url.isEmpty else { return true }
@@ -249,6 +299,7 @@ final class MusePairingSession {
     let mac: String
     let firmwareVersion: String
     let sdkToken: String?
+    let pairingPolicy: String
 
     private var state = State.idle
     private var rxKey: SymmetricKey?
@@ -258,12 +309,14 @@ final class MusePairingSession {
     private var txCounter: UInt64 = 0
     private var generation = 0
 
-    init(nodeId: String, deviceId: String, mac: String, firmwareVersion: String, sdkToken: String?) {
+    init(nodeId: String, deviceId: String, mac: String, firmwareVersion: String, sdkToken: String?,
+         pairingPolicy: String = MusePairingSession.policyApp) {
         self.nodeId = nodeId
         self.deviceId = deviceId
         self.mac = mac
         self.firmwareVersion = firmwareVersion.isEmpty ? "unknown" : firmwareVersion
         self.sdkToken = sdkToken
+        self.pairingPolicy = pairingPolicy
     }
 
     var currentState: State { state }
@@ -282,13 +335,14 @@ final class MusePairingSession {
             "type": "device_info",
             "node_id": nodeId,
             "version": firmwareVersion,
+            "firmware_version": firmwareVersion,
             "device_id": deviceId,
             "mac": mac,
             "model": Self.model,
             "pairing_protocol": Self.version,
             "pairing_auth": Self.authCommunity,
             "pairing_auth_epoch": 0,
-            "pairing_policy": Self.policyApp,
+            "pairing_policy": pairingPolicy,
             "build_sha": "",
             "network_ready": networkReady,
         ]
@@ -378,7 +432,7 @@ final class MusePairingSession {
         let validVer = verNum != nil && CFGetTypeID(verNum!) != CFBooleanGetTypeID() && verNum!.intValue == Self.version
         guard validVer,
               (message["pairing_auth"] as? String) == Self.authCommunity,
-              (message["pairing_policy"] as? String) == Self.policyApp else {
+              (message["pairing_policy"] as? String) == pairingPolicy else {
             throw MusePairingError.status("error_pairing_invalid_hello")
         }
         reset()
@@ -401,7 +455,7 @@ final class MusePairingSession {
         let devPubData = devicePrivateKey.publicKey.x963Representation
         let devNonceData = deviceNonce ?? Self.randomBytes(16)
         let transcript = Self.buildTranscript(
-            community: true, authEpoch: 0, policy: Self.policyApp,
+            community: true, authEpoch: 0, policy: pairingPolicy,
             deviceId: deviceId, nodeId: nodeId, mac: mac, firmwareVersion: firmwareVersion,
             mobilePub: MuseBase64URL.encode(mobilePubData),
             devicePub: MuseBase64URL.encode(devPubData),
@@ -421,7 +475,7 @@ final class MusePairingSession {
         sessionIdB64 = MuseBase64URL.encode(keys.sessionId)
         rxCounter = 0; txCounter = 0
         state = .waitClientFinished
-        return [
+        var reply: [String: Any] = [
             "type": "pairing_ready",
             "version": Self.version,
             "device_id": deviceId,
@@ -431,12 +485,16 @@ final class MusePairingSession {
             "firmware_version": firmwareVersion,
             "pairing_auth": Self.authCommunity,
             "pairing_auth_epoch": 0,
-            "pairing_policy": Self.policyApp,
+            "pairing_policy": pairingPolicy,
             "device_pub": MuseBase64URL.encode(devPubData),
             "device_nonce": MuseBase64URL.encode(devNonceData),
             "transcript_hash": MuseBase64URL.encode(transcriptHash),
             "session_id": sessionIdB64,
         ]
+        if pairingPolicy == Self.policyButton {
+            reply["confirm_timeout_seconds"] = 60
+        }
+        return reply
     }
 
     func decrypt(_ envelope: [String: Any]) throws -> String {

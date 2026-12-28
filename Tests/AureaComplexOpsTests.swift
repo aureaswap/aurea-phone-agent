@@ -90,3 +90,36 @@ let lines = AureaComplexOps.progressLines(
 expect(lines[0].contains("0／2"))
 expect(lines[1].contains("今ここ"))
 expect(lines[2].contains("承認が必要"))
+
+// Submission wiring (2026-12-27): approval steps
+// gate the whole plan, emergency stop blocks it,
+// secret-shaped steps are held back, and the
+// progress head drops 準備中 only when told to.
+let runPlan = AureaComplexOps.makePlan(
+    "設定を開いて、返信を送信して")
+expectEqual(
+    AureaComplexOps.approvalSteps(runPlan).count, 1)
+expect(!AureaComplexOps.canRun(
+    runPlan, emergencyStopped: false,
+    approvalGranted: false))
+expect(AureaComplexOps.canRun(
+    runPlan, emergencyStopped: false,
+    approvalGranted: true))
+expect(!AureaComplexOps.canRun(
+    runPlan, emergencyStopped: true,
+    approvalGranted: true))
+let safePlan = AureaComplexOps.makePlan("設定を開いて")
+expect(AureaComplexOps.canRun(
+    safePlan, emergencyStopped: false,
+    approvalGranted: false))
+let secretPlan = AureaComplexOps.makePlan(
+    "設定を開いて、パスワードを入力して")
+let submission = AureaComplexOps
+    .submissionGoals(secretPlan)
+expectEqual(submission.goals, ["設定を開いて"])
+expectEqual(submission.heldBack, 1)
+expect(AureaComplexOps.progressLines(
+    safePlan, preparing: false)[0]
+    .contains("準備中") == false)
+expect(AureaComplexOps.progressLines(safePlan)[0]
+    .contains("準備中"))

@@ -12,7 +12,7 @@
 // actions pass the approval gate first and do nothing
 // during emergency stop. Review / signing / inspection
 // entrance is shown; real intake stays 準備中.
-// This screen ships in the next build.
+// List + update check are real; distribution is not.
 import Foundation
 
 enum AureaOfficialAppStore {
@@ -21,8 +21,8 @@ enum AureaOfficialAppStore {
     static let note =
         "公式・承認済みアプリだけを載せます。"
         + "第三者が自由に配布する形にはしません。"
+        + "一覧と更新確認はこの画面でできます。"
         + "実配布・実インストールは準備中です。"
-        + "この画面は次回ビルドで反映されます。"
     static let officialTitle = "公式アプリ一覧"
     static let approvedTitle = "承認済みアプリ"
     static let approvedZeroLine =
@@ -50,16 +50,19 @@ enum AureaOfficialAppStore {
         "許可を受け付けました。実配布が始まったら、"
         + "ここから進めます（準備中）。"
 
-    // Latest known builds recorded at implementation
-    // time (2026-12-26) from the real sources:
-    // Android app/build.gradle.kts versionCode 150 /
-    // 0.1.147-preparing; iOS Config/Info.plist
-    // CFBundleVersion 107 / 0.1. Update these when a
-    // newer build is actually produced.
-    static let latestKnownAndroidBuild = 150
+    // Latest known builds from the real sources
+    // (re-measured 2026-12-27): Android
+    // app/build.gradle.kts versionCode 162 /
+    // 0.1.158-preparing; iOS Config/Info.plist
+    // CFBundleVersion 113 / 0.1. There is no
+    // production version API yet, so the update
+    // check compares against these recorded builds
+    // only and never invents a newer one. Update
+    // these when a newer build is actually produced.
+    static let latestKnownAndroidBuild = 162
     static let latestKnownAndroidVersion =
-        "0.1.147-preparing"
-    static let latestKnownIosBuild = 107
+        "0.1.158-preparing"
+    static let latestKnownIosBuild = 113
     static let latestKnownIosVersion = "0.1"
 
     /// 16言語ラベル（画面は既存画面と同じく日本語表示）。
@@ -236,6 +239,26 @@ enum AureaOfficialAppStore {
             head = "現在のビルドを読み取れませんでした"
         }
         return [head, distributionPreparingLine]
+    }
+
+    /// Chat summary with real counts only: official
+    /// entries, approved third-party count, the
+    /// installed version and the update state.
+    static func chatSummaryLines(
+        versionName: String?, build: Int?
+    ) -> [String] {
+        let official = officialApps(
+            versionName: versionName, build: build)
+        return [
+            "公式アプリ: \(official.count)件"
+                + "（\(official.first?.name ?? "")）",
+            approvedZeroLine,
+            versionLine(
+                versionName: versionName, build: build),
+        ] + updateCheckLines(
+            currentBuild: build,
+            latestKnownBuild: latestKnownIosBuild,
+            latestKnownVersion: latestKnownIosVersion)
     }
 
     /// Emergency stop blocks install/update/intake.

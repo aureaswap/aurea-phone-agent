@@ -3,10 +3,11 @@
 // group headings, icon tile + name + desc + state
 // button, search), rebuilt in AUREA navy/gold/green
 // with no copied assets. Catalog data mirrors the
-// production as measured 2026-12-24 (102 items:
-// 25 available / 27 key-connectable / 50 preparing;
-// vault became available, Amazon / Uber Eats /
-// Indeed became key-connectable).
+// production (528 items after the 2026-12-27 prune:
+// core 64 = 25 available / 27 key-connectable /
+// 12 preparing, plus 464 catalog entries in
+// AureaConnectCatalogExtra, 12 of them public-read
+// available; total 37 / 27 / 464).
 // Build 102 (user order 2026-12-24): settings live
 // inside the smartphone AI only. No item sends the
 // user to a web page to configure it; the detail
@@ -165,9 +166,10 @@ enum AureaConnectCatalog {
         + "安全な入力欄に入れてください。"
         + "入力したキーは保存されません。"
 
-    /// Core 102 + expansion 1,082 (all preparing,
-    /// AureaConnectCatalogExtra) = 1,184, matching the
-    /// web catalog counts (build 107).
+    /// Core 64 + catalog 464 (AureaConnectCatalogExtra)
+    /// = 528, matching the web catalog counts after the
+    /// 2026-12-27 prune (656 removed: no official API /
+    /// contract or screening required).
     static let items: [AureaConnectItem] =
         itemsPart1 + itemsPart2 + itemsPart3 + itemsPart4
         + extraItems
@@ -224,126 +226,24 @@ enum AureaConnectCatalog {
         AureaConnectItem(id: "hotpepper", name: "ホットペッパー", mark: "H",
               desc: "お店探し・予約の下調べ", category: "お店・旅行・移動",
               state: .key, path: "/connectors"),
-        AureaConnectItem(id: "tabelog", name: "食べログ", mark: "食",
-              desc: "お店探し・口コミの下調べ", category: "お店・旅行・移動",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "gurunavi", name: "ぐるなび", mark: "ぐ",
-              desc: "お店探し・予約の下調べ", category: "お店・旅行・移動",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "jalan", name: "じゃらん", mark: "じ",
-              desc: "宿・旅行の予約の下調べ", category: "お店・旅行・移動",
-              state: .preparing, path: nil),
         AureaConnectItem(id: "rakutentravel", name: "楽天トラベル", mark: "R",
               desc: "宿・旅行の予約の下調べ", category: "お店・旅行・移動",
               state: .key, path: "/connectors"),
-        AureaConnectItem(id: "yahooauction", name: "ヤフオク", mark: "Y",
-              desc: "出品・入札の連携", category: "買い物・生活",
-              state: .preparing, path: nil),
         AureaConnectItem(id: "yahoo", name: "Yahoo!", mark: "Y",
               desc: "Yahoo!サービスの連携", category: "買い物・生活",
               state: .key, path: "/connectors"),
-        AureaConnectItem(id: "paypaybank", name: "PayPay銀行", mark: "P",
-              desc: "残高・入出金の確認", category: "お金・ポイント",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "mizuho", name: "みずほ銀行", mark: "み",
-              desc: "残高・入出金の確認", category: "お金・ポイント",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "bank", name: "銀行", mark: "B",
-              desc: "残高・入出金の確認", category: "お金・ポイント",
-              state: .preparing, path: nil),
     ]
 
     private static let itemsPart2: [AureaConnectItem] = [
-        AureaConnectItem(id: "suica", name: "Suica", mark: "S",
-              desc: "残高・利用履歴の確認", category: "お店・旅行・移動",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "ekinet", name: "えきねっと", mark: "え",
-              desc: "きっぷ予約の下調べ", category: "お店・旅行・移動",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "ana", name: "ANA", mark: "A",
-              desc: "航空券・マイルの連携", category: "お店・旅行・移動",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "jal", name: "JAL", mark: "J",
-              desc: "航空券・マイルの連携", category: "お店・旅行・移動",
-              state: .preparing, path: nil),
         AureaConnectItem(id: "ubereats", name: "Uber Eats", mark: "U",
               desc: "加盟店APIキーで店舗を確認", category: "お店・旅行・移動",
               state: .key, path: "/connectors"),
-        AureaConnectItem(id: "demaecan", name: "出前館", mark: "出",
-              desc: "出前の注文の下調べ", category: "お店・旅行・移動",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "cookpad", name: "クックパッド", mark: "ク",
-              desc: "レシピ検索・保存", category: "買い物・生活",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "kurashiru", name: "クラシル", mark: "ク",
-              desc: "レシピ検索・保存", category: "買い物・生活",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "zozotown", name: "ZOZOTOWN", mark: "Z",
-              desc: "買い物・注文の連携", category: "買い物・生活",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "uniqlo", name: "ユニクロ", mark: "U",
-              desc: "買い物・注文の連携", category: "買い物・生活",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "nitori", name: "ニトリ", mark: "ニ",
-              desc: "買い物・注文の連携", category: "買い物・生活",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "muji", name: "無印良品", mark: "無",
-              desc: "買い物・注文の連携", category: "買い物・生活",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "seveneleven", name: "セブン-イレブン", mark: "7",
-              desc: "アプリ・クーポンの連携", category: "買い物・生活",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "lawson", name: "ローソン", mark: "L",
-              desc: "アプリ・クーポンの連携", category: "買い物・生活",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "familymart", name: "ファミリーマート", mark: "F",
-              desc: "アプリ・クーポンの連携", category: "買い物・生活",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "dpoint", name: "dポイント", mark: "d",
-              desc: "ポイント残高の確認", category: "お金・ポイント",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "rakutenpoint", name: "楽天ポイント", mark: "R",
-              desc: "ポイント残高の確認", category: "お金・ポイント",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "vpoint", name: "Vポイント", mark: "V",
-              desc: "ポイント残高の確認", category: "お金・ポイント",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "rakuma", name: "ラクマ", mark: "ラ",
-              desc: "出品・購入の連携", category: "買い物・生活",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "jimoty", name: "ジモティー", mark: "ジ",
-              desc: "出品・譲渡の連携", category: "買い物・生活",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "suumo", name: "SUUMO", mark: "S",
-              desc: "物件探しの下調べ", category: "住まい・仕事探し",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "homes", name: "HOME'S", mark: "H",
-              desc: "物件探しの下調べ", category: "住まい・仕事探し",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "rikunabi", name: "リクナビ", mark: "リ",
-              desc: "求人探し・応募の下調べ", category: "住まい・仕事探し",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "mynavi", name: "マイナビ", mark: "マ",
-              desc: "求人探し・応募の下調べ", category: "住まい・仕事探し",
-              state: .preparing, path: nil),
         AureaConnectItem(id: "indeed", name: "Indeed", mark: "I",
               desc: "パートナーAPIキーで求人を検索", category: "住まい・仕事探し",
               state: .key, path: "/connectors"),
-        AureaConnectItem(id: "townwork", name: "タウンワーク", mark: "タ",
-              desc: "求人探し・応募の下調べ", category: "住まい・仕事探し",
-              state: .preparing, path: nil),
     ]
 
     private static let itemsPart3: [AureaConnectItem] = [
-        AureaConnectItem(id: "coconala", name: "ココナラ", mark: "コ",
-              desc: "出品・相談の連携", category: "住まい・仕事探し",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "lancers", name: "ランサーズ", mark: "ラ",
-              desc: "案件・提案の連携", category: "住まい・仕事探し",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "crowdworks", name: "クラウドワークス", mark: "ク",
-              desc: "案件・提案の連携", category: "住まい・仕事探し",
-              state: .preparing, path: nil),
         AureaConnectItem(id: "metamask", name: "MetaMask", mark: "🦊",
               desc: "ウォレット接続・残高確認", category: "ウォレット・取引所",
               state: .available, path: "/settings"),
@@ -431,9 +331,6 @@ enum AureaConnectCatalog {
         AureaConnectItem(id: "health", name: "健康連動", mark: "♥",
               desc: "健康データとつなぐ", category: "AUREA",
               state: .preparing, path: "/settings"),
-        AureaConnectItem(id: "paypay", name: "PayPay", mark: "P",
-              desc: "PayPayで支払い・受け取り", category: "お金・ポイント",
-              state: .preparing, path: nil),
         AureaConnectItem(id: "kakao", name: "Kakao", mark: "K",
               desc: "KakaoTalk・Kakao Pay連携", category: "SNS・動画",
               state: .key, path: "/connectors"),
@@ -464,12 +361,6 @@ enum AureaConnectCatalog {
         AureaConnectItem(id: "amazon", name: "Amazon", mark: "a",
               desc: "出品者向けAPIキーで連携", category: "買い物・生活",
               state: .key, path: "/connectors"),
-        AureaConnectItem(id: "mercari", name: "メルカリ", mark: "m",
-              desc: "出品・購入の連携", category: "買い物・生活",
-              state: .preparing, path: nil),
-        AureaConnectItem(id: "pixiv", name: "pixiv", mark: "p",
-              desc: "作品・投稿の連携", category: "SNS・動画",
-              state: .preparing, path: nil),
         AureaConnectItem(id: "spotify", name: "Spotify", mark: "♫",
               desc: "プレイリスト・再生の連携", category: "音楽",
               state: .key, path: "/connectors"),
@@ -485,9 +376,6 @@ enum AureaConnectCatalog {
         AureaConnectItem(id: "moneyforward", name: "マネーフォワード", mark: "M",
               desc: "家計・会計の連携", category: "仕事・会議",
               state: .key, path: "/connectors"),
-        AureaConnectItem(id: "partner", name: "提携先（自由入力）", mark: "⇄",
-              desc: "提携先サイトとつなぐ", category: "AUREA",
-              state: .preparing, path: "/settings"),
     ]
 
     static var availableCount: Int {
@@ -501,8 +389,8 @@ enum AureaConnectCatalog {
     }
     /// Computed from the catalog itself so the
     /// header can never drift from the real counts
-    /// (1,184 = 25 available / 27 key / 1,132
-    /// preparing at build 107).
+    /// (528 = 37 available / 27 key / 464 preparing
+    /// after the 2026-12-27 prune).
     static var countsLine: String {
         "\(items.count)件・利用可能\(availableCount)件"
             + "・キーで接続\(keyCount)件"

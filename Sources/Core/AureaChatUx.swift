@@ -679,12 +679,12 @@ enum AureaPhonePcApprovalCard {
 /// usually sits over the right edge / composer corner.
 /// Releasing never auto-resumes work (unchanged safety rule).
 enum AureaEmergencyClearLayout {
-    static let minHeight = 56.0
+    static let minHeight = 44.0
     /// Build 68: the clear bar spans the full main-screen
     /// width and stays visible while stopped.
     static let widthFraction = 1.0
     static let alwaysVisibleWhileStopped = true
-    static let label = "緊急停止を解除する"
+    static let label = "緊急停止中 — タップで緊急停止を解除する"
     static let hint =
         "解除しても作業は自動で再開しません"
     static func isLargeEnough(height: Double,
@@ -1411,6 +1411,11 @@ enum AureaQuickTalk {
         + "先に緊急停止を解除してください。"
     /// (heading, steps) in shortest-first order.
     static let routes: [(String, String)] = [
+        ("サイドボタン長押し（iOS 26.2以降・日本のみ、準備中）",
+         "設定 → サイドボタン（またはApple IntelligenceとSiri）"
+         + " → 長押しで起動するアシスタントにAUREA Diveを選ぶ。"
+         + "以後はサイドボタン長押しで、そのまま声で頼めます。"
+         + "選べない場合は下の入口を使ってください。"),
         ("ロック画面ウィジェット（最短）",
          "ロック画面を長押し → カスタマイズ → ロック画面"
          + " → ウィジェットを追加 → 「AUREA すぐ話す」を選ぶ。"

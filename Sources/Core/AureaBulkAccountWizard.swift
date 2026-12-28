@@ -21,13 +21,16 @@
 //   terms bypass.
 // - Emergency stop blocks every step.
 //
-// Honest state: real account creation is not wired
-// yet (準備中). Selecting sites, validating the
-// profile, generating per-site passwords into the
-// vault and tracking progress / 本人待ち / failure
-// on-device are real; completing a site's official
-// sign-up is the user's final step until per-site
-// wiring is verified.
+// Sequential creation route (2026-12-27): after
+// preparation, plans are walked ONE at a time.
+// For the current site the user opens a web search
+// for the official sign-up page (no invented URLs),
+// copies 表示名 / 希望ID / メール, and copies that
+// site's vault password after explicit confirmation
+// (local-only pasteboard with expiry). The user
+// completes 本人確認 / SMS / 画像認証 / 規約同意
+// on the official page, then marks 完了 / 失敗;
+// progress persists on-device. No auto-submit.
 import Foundation
 import Security
 
@@ -36,16 +39,22 @@ enum AureaBulkAccountWizard {
     static let preparing = "準備中"
     static let note =
         "表示名・希望ID・メールを一度決めて、"
-        + "コネクタ一覧から選んだサイトを順番に作って紐付けます。"
+        + "コネクタ一覧から選んだサイトを1件ずつ順番に作ります。"
         + "パスワードはサイトごとに自動生成し、使い回しません。"
-        + "実作成の配線は準備中で、本人確認・SMS・画像認証・規約同意は"
-        + "最後の画面で本人が行います。"
+        + "各サイトの公式登録画面で、本人確認・SMS・画像認証・"
+        + "規約同意は本人が行い、終わったらここで完了にします。"
     static let noReuseNote =
         "同じID/パスワードを全サイトに使い回す形にはしません。"
         + "1サイト漏れても他が守られるよう、"
         + "サイトごとに違う強いパスワードを保管庫に暗号文だけで保存します。"
     static let sampleLabel =
-        "実作成は準備中です。進捗はこの端末内の記録だけです。"
+        "進捗はこの端末内の記録です。登録の送信は"
+        + "各サイトの公式画面で本人が行います。"
+    static let currentLabel = "いま作るサイト"
+    static let passwordCopyNote =
+        "パスワードは確認した時だけコピーでき、"
+        + "約60秒でクリップボードから消えます。"
+        + "画面には表示しません。"
     /// No selection cap (user order 2026-12-26):
     /// any number of sites may be chosen. Work
     /// runs as a queue, one site at a time in
@@ -255,11 +264,12 @@ enum AureaBulkAccountWizard {
         case .blockedNoSelection:
             return "作るサイトを1つ以上選んでください。"
         case .blockedNoConsent:
-            return "内容を確認して同意してください（準備中）。"
+            return "内容を確認して同意してください。"
         case .readyPreparing:
             return "準備できました。サイトごとに違うパスワードを"
-                + "保管庫へ保存し、本人確認・SMS・画像認証・規約同意は"
-                + "最後の画面で本人が行います（実作成は準備中）。"
+                + "保管庫へ保存しました。1件ずつ順番に、公式登録画面で"
+                + "本人確認・SMS・画像認証・規約同意を本人が行い、"
+                + "終わったら完了にしてください。"
         }
     }
 
@@ -319,6 +329,170 @@ enum AureaBulkAccountWizard {
         let failed = plans.filter { $0.status == .failed }.count
         return "全\(plans.count)件・完了\(done)件"
             + "・本人待ち\(userWait)件・失敗\(failed)件"
+    }
+
+
+    /// Index of the site to create now (first 本人待ち).
+    static func currentIndex(
+        _ plans: [SitePlan]
+    ) -> Int? {
+        plans.firstIndex { $0.status == .userWait }
+    }
+
+    static func currentPlan(
+        _ plans: [SitePlan]
+    ) -> SitePlan? {
+        guard let idx = currentIndex(plans)
+        else { return nil }
+        return plans[idx]
+    }
+
+    /// Allowed moves, by the user's tap only:
+    /// 本人待ち -> 完了 / 失敗, 失敗 -> 本人待ち.
+    static func markStatus(
+        _ plans: [SitePlan], connectorId: String,
+        next: Status
+    ) -> [SitePlan] {
+        plans.map { plan in
+            guard plan.connectorId == connectorId
+            else { return plan }
+            let allowed: Bool
+            switch plan.status {
+            case .userWait:
+                allowed = next == .done || next == .failed
+            case .failed:
+                allowed = next == .userWait
+            default:
+                allowed = false
+            }
+            guard allowed else { return plan }
+            var copy = plan
+            copy.status = next
+            return copy
+        }
+    }
+
+    struct CopyField: Equatable, Identifiable {
+        let label: String
+        let value: String
+        var id: String { label }
+    }
+
+    /// Copyable profile fields. Password excluded.
+    static func copyFields(
+        _ profile: Profile
+    ) -> [CopyField] {
+        [
+            CopyField(
+                label: "表示名",
+                value: profile.displayName
+                    .trimmingCharacters(in: .whitespaces)),
+            CopyField(
+                label: "希望ID",
+                value: normalizeId(profile.desiredId)),
+            CopyField(
+                label: "メール",
+                value: profile.email
+                    .trimmingCharacters(in: .whitespaces)),
+        ]
+    }
+
+    /// Search query for the official sign-up page.
+    /// No sign-up URLs are invented.
+    static func officialSearchQuery(
+        siteName: String
+    ) -> String {
+        siteName.trimmingCharacters(in: .whitespaces)
+            + " 公式 新規登録"
+    }
+
+    static func officialSearchURL(
+        siteName: String
+    ) -> URL? {
+        var components = URLComponents(
+            string: "https://www.google.com/search")
+        components?.queryItems = [URLQueryItem(
+            name: "q",
+            value: officialSearchQuery(
+                siteName: siteName))]
+        return components?.url
+    }
+
+    /// Persisted progress: id|status|vaultSaved.
+    /// Status raw values are Japanese labels, so the
+    /// record stores a stable ASCII code instead.
+    static func statusCode(_ status: Status) -> String {
+        switch status {
+        case .waiting: return "waiting"
+        case .preparing: return "preparing"
+        case .userWait: return "user_wait"
+        case .done: return "done"
+        case .failed: return "failed"
+        case .stopped: return "stopped"
+        }
+    }
+
+    static func statusFromCode(
+        _ code: String
+    ) -> Status? {
+        switch code {
+        case "waiting": return .waiting
+        case "preparing": return .preparing
+        case "user_wait": return .userWait
+        case "done": return .done
+        case "failed": return .failed
+        case "stopped": return .stopped
+        default: return nil
+        }
+    }
+
+    static func encodePlans(
+        _ plans: [SitePlan]
+    ) -> String {
+        plans.map { plan in
+            plan.connectorId + "|"
+                + statusCode(plan.status) + "|"
+                + (plan.vaultSaved ? "1" : "0")
+        }.joined(separator: "\n")
+    }
+
+    static func decodePlans(
+        _ encoded: String,
+        catalog: [SitePlan]? = nil
+    ) -> [SitePlan] {
+        if encoded.isEmpty { return [] }
+        let base = catalog ?? selectableSites()
+        let byId = Dictionary(
+            base.map { ($0.connectorId, $0) },
+            uniquingKeysWith: { first, _ in first })
+        return encoded.split(separator: "\n")
+            .compactMap { line in
+                let parts = line.split(separator: "|")
+                guard parts.count == 3,
+                      var plan = byId[String(parts[0])],
+                      let status = statusFromCode(
+                        String(parts[1]))
+                else { return nil }
+                plan.status = status
+                plan.vaultSaved = parts[2] == "1"
+                return plan
+            }
+    }
+
+    static func currentLine(
+        _ plans: [SitePlan]
+    ) -> String {
+        guard let idx = currentIndex(plans)
+        else {
+            return plans.isEmpty
+                ? "選択中のサイトは0件です。"
+                : "本人待ちは0件です。" + progressLine(plans)
+        }
+        let current = plans[idx]
+        return currentLabel + "（\(idx + 1)/"
+            + "\(plans.count)件目）：" + current.siteName
+            + "・本人1点：" + current.userSteps
+                .map(\.rawValue).joined(separator: "・")
     }
 
     /// 16言語ラベル（画面は既存画面と同じく日本語表示）。

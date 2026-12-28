@@ -2,8 +2,9 @@
 // entrance + approval gate for preparing receivers.
 import Foundation
 
-expectEqual(AureaPreparingHub.items.count, 46)
-expectEqual(Set(AureaPreparingHub.items.map(\.id)).count, 46)
+expectEqual(AureaPreparingHub.items.count, 45)
+expectEqual(Set(AureaPreparingHub.items.map(\.id)).count, 45)
+expect(AureaPreparingHub.item("useful_tools") == nil)
 expect(AureaPreparingHub.items.allSatisfy(\.preparing))
 expect(AureaPreparingHub.items.allSatisfy {
     $0.statusEndpoint.hasPrefix("/api/")

@@ -1,14 +1,17 @@
-// 司令塔 (preparing, 2026-12-26): approvals,
-// notifications, devices, talk-cashback, official
-// apps and emergency stop in one view. Real wiring
-// is not connected yet; counts are real zeros and
+// 司令塔 (preparing, 2026-12-26; real feed
+// 2026-12-27): approvals, notifications, devices,
+// talk-cashback, official apps and emergency stop
+// in one view. Unread notifications and device-link
+// state load for real (AureaRealAccountFeed); the
+// agent approval queue is still preparing and
 // nothing executes from this screen.
 import Foundation
 
 enum AureaCommandTower {
     struct Snapshot: Equatable {
         var waitingApprovals = 0
-        var unreadNotifications = 0
+        // nil = not loaded yet; never shown as 0.
+        var unreadNotifications: Int? = nil
         var devicesOnline = 0
     }
 
@@ -47,8 +50,10 @@ enum AureaCommandTower {
     }
 
     static func summaryLine(_ s: Snapshot) -> String {
-        "承認待ち \(s.waitingApprovals)件・" +
-            "未読 \(s.unreadNotifications)件・" +
-            "接続中の端末 \(s.devicesOnline)台（実数）"
+        "承認待ち \(s.waitingApprovals)件（準備中）・"
+            + (s.unreadNotifications.map {
+                "未読 \($0)件（実数）・"
+            } ?? "未読は未確認・")
+            + "接続中の端末 \(s.devicesOnline)台（実数）"
     }
 }

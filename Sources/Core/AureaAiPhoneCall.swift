@@ -8,7 +8,7 @@ import Foundation
 // honestly that dialing is still preparing. Nothing
 // dials and nothing is charged from here. Prices are
 // the existing phone-desk ones (setup $9.80, Japan 050
-// $15.80/month, AI call 1.0 credit per call); no cost
+// $15.80/month, AI outbound 0.25 credits/min metered); no cost
 // or multiple is shown.
 enum AureaAiPhoneCall {
     static let preparingPill = "準備中"
@@ -16,7 +16,7 @@ enum AureaAiPhoneCall {
     static let approveLabel = "承認して発信（準備中）"
     static let cancelLabel = "やめる"
     static let priceLine =
-        "AI発信 1.0クレジット/通話"
+        "AI発信 0.25クレジット/分・従量制（1分単位・切り上げ）"
         + "（専用番号は初期 $9.80・日本050 $15.80/月）"
 
     struct Draft: Equatable {

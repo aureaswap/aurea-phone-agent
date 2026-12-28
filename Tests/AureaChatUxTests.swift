@@ -259,11 +259,11 @@ for card in AureaPhonePcApprovalCard.cards {
 }
 
 // Build 44 emergency clear target size
-expectEqual(AureaEmergencyClearLayout.minHeight, 56.0)
+expectEqual(AureaEmergencyClearLayout.minHeight, 44.0)
 expect(AureaEmergencyClearLayout.isLargeEnough(
-    height: 56, widthFraction: 1.0))
-expect(!AureaEmergencyClearLayout.isLargeEnough(
     height: 44, widthFraction: 1.0))
+expect(!AureaEmergencyClearLayout.isLargeEnough(
+    height: 36, widthFraction: 1.0))
 expect(!AureaEmergencyClearLayout.isLargeEnough(
     height: 56, widthFraction: 0.4))
 expect(AureaEmergencyClearLayout.hint.contains("自動で再開しません"))
@@ -1358,14 +1358,14 @@ expectEqual(AureaAgentPay.limitLine(limitUSD: nil),
 expectEqual(AureaConnectCatalog.title, "コネクタ")
 expectEqual(AureaConnectCatalog.browseTab, "探す")
 expectEqual(AureaConnectCatalog.installedTab, "接続済み")
-expectEqual(AureaConnectCatalog.items.count, 1184)
-expectEqual(AureaConnectCatalog.availableCount, 25)
+expectEqual(AureaConnectCatalog.items.count, 528)
+expectEqual(AureaConnectCatalog.availableCount, 37)
 expectEqual(AureaConnectCatalog.keyCount, 27)
-expectEqual(AureaConnectCatalog.preparingCount, 1132)
+expectEqual(AureaConnectCatalog.preparingCount, 464)
 expectEqual(AureaConnectCatalog.countsLine,
-            "利用可能25件・キーで接続27件・準備中1,132件")
-expectEqual(Set(AureaConnectCatalog.items.map(\.id)).count, 1184)
-expectEqual(AureaConnectCatalog.categories.count, 74)
+            "528件・利用可能37件・キーで接続27件・準備中464件・ロゴ189件")
+expectEqual(Set(AureaConnectCatalog.items.map(\.id)).count, 528)
+expectEqual(AureaConnectCatalog.categories.count, 57)
 expect(AureaConnectCatalog.categories
     .contains("ウォレット・取引所"))
 expectEqual(AureaConnectCatalog.item(id: "vault")?
@@ -1378,7 +1378,7 @@ expectEqual(AureaConnectCatalog.item(id: "indeed")?
     .state, .key)
 let connectX = AureaConnectCatalog.item(id: "x")!
 let connectGmail = AureaConnectCatalog.item(id: "gmail")!
-let connectPartner = AureaConnectCatalog.item(id: "partner")!
+let connectPartner = AureaConnectCatalog.item(id: "binance")!
 expect(connectX.available)
 expectEqual(connectX.state, .available)
 expect(connectGmail.available)
@@ -1397,7 +1397,7 @@ expectEqual(AureaConnectCatalog.rowState(
 expectEqual(AureaConnectCatalog.rowState(
     connectGmail, connected: ["gmail"]), .connected)
 expectEqual(AureaConnectCatalog.rowState(
-    connectPartner, connected: ["partner"]),
+    connectPartner, connected: ["binance"]),
     .preparing)
 expectEqual(AureaConnectRowState.available.buttonLabel,
             "接続する")
@@ -1438,10 +1438,10 @@ expectEqual(AureaConnectCatalog.updatedConnected(
     [], item: connectPartner, mark: true), [])
 expectEqual(AureaConnectCatalog.grouped(
     query: "", connectedOnly: false,
-    connected: []).flatMap(\.items).count, 1184)
+    connected: []).flatMap(\.items).count, 528)
 expectEqual(AureaConnectCatalog.grouped(
     query: "", connectedOnly: true,
-    connected: ["x", "gmail", "partner"])
+    connected: ["x", "gmail", "binance"])
     .flatMap(\.items).map(\.id).sorted(),
     ["gmail", "x"])
 expect(AureaConnectCatalog.grouped(
@@ -1462,14 +1462,15 @@ expect(AureaConnectCatalog.consentText
 expectEqual(AureaConnectCatalog.completeLabel,
             "このスマホで有効化する")
 
-// Build 84: connector brand logos (38 real marks).
-expectEqual(AureaConnectLogos.count, 38)
+// Connector brand logos (189 shown after the
+// 2026-12-27 prune to 528 entries).
+expectEqual(AureaConnectLogos.count, 189)
 expect(AureaConnectLogos.logo(for: "gmail") != nil)
 expect(AureaConnectLogos.logo(for: "youtube") != nil)
 expect(AureaConnectLogos.logo(for: "paypay") == nil)
-expect(AureaConnectLogos.byID.keys.allSatisfy { id in
+expectEqual(AureaConnectLogos.byID.keys.filter { id in
     AureaConnectCatalog.items.contains { $0.id == id }
-})
+}.count, 189)
 expect(AureaConnectLogos.byID.values.allSatisfy {
     $0.fillHex.hasPrefix("#") && $0.fillHex.count == 7
         && !$0.pathData.isEmpty
@@ -1575,14 +1576,14 @@ expect(!AureaQuickTalk.canStart(emergencyStopped: true))
 expect(AureaQuickTalk.cannotNote.contains("iOSの仕様"))
 expect(AureaQuickTalk.cannotNote.contains("ブラウザ"))
 expect(AureaQuickTalk.emergencyNote.contains("緊急停止中"))
-for word in ["ロック画面", "ホーム画面", "コントロール",
-             "アクションボタン", "背面タップ", "Siri",
-             "Safari"] {
+for word in ["サイドボタン", "ロック画面", "ホーム画面",
+             "コントロール", "アクションボタン", "背面タップ",
+             "Siri", "Safari"] {
     expect(AureaQuickTalk.routes.contains {
         $0.0.contains(word) || $0.1.contains(word)
     })
 }
-expect(AureaQuickTalk.routes.count == 7)
+expect(AureaQuickTalk.routes.count == 8)
 expect(AureaQuickTalk.menuLabel.contains("準備中"))
 
 // Long-bubble fold (2026-12-26): over-threshold bubbles

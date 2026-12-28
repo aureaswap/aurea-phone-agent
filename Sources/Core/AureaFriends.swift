@@ -19,8 +19,10 @@ enum AureaFriends {
     static let preparing = "準備中"
     static let note =
         "友達追加とメッセージの入口です。"
-        + "実配線は準備中で、まだ送信はしません。"
-        + "友達は実データのみで、今は0人です。"
+        + "友達追加の申請は「ユーザーID・検索」の"
+        + "完全一致検索から送れます。この画面の友達は"
+        + "実データのみで、今は0人です。"
+        + "メッセージ送信などの追加機能は準備中です。"
     static let sampleLabel =
         "サンプル表示（実メッセージではありません）"
 
@@ -29,14 +31,14 @@ enum AureaFriends {
         var label: String {
             switch self {
             case .qr: return "QRコード"
-            case .id: return "ID検索"
+            case .id: return "ID・電話番号・メールで探す"
             case .invite: return "招待リンク"
             }
         }
         var body: String {
             switch self {
             case .qr: return "相手のQRを読み取る／自分のQRを見せる"
-            case .id: return "AUREA IDで探して申請する"
+            case .id: return "ID・電話番号・Museメール・AUREAエージェントメール・自分のドメインのメールで完全一致検索して申請する"
             case .invite: return "リンクを送って友達になってもらう"
             }
         }

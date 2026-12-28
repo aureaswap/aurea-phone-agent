@@ -31,7 +31,7 @@ expectEqual(withNumber?.number, "03-1234-5678")
 let card = AureaAiPhoneCall.confirmCardText(filled!)
 expect(card.contains("相手: さくら医院"))
 expect(card.contains("番号: 03-1234-5678"))
-expect(card.contains("1.0クレジット/通話"))
+expect(card.contains("0.25クレジット/分"))
 expect(card.contains("$15.80"))
 expect(card.contains("準備中"))
 

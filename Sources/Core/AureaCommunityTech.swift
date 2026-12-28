@@ -116,3 +116,72 @@ enum AureaCommunityTech {
     /// Emergency stop blocks posting / copying / rating entirely.
     static func gate(emergencyStopped: Bool) -> Bool { !emergencyStopped }
 }
+
+extension AureaCommunityTech {
+    static let title = "みんなの最新技術"
+    static let preparing = "準備中"
+    static let note =
+        "AIの最新技術を投稿して、みんなで使える場所です。"
+        + "実在の投稿はまだ0件で、表示中はサンプルです（準備中）。"
+        + "下書きはこの端末内にだけ保存し、審査点検をその場で実行します。"
+        + "送信・公開はまだしません。未知のコードは実行しません。"
+
+    /// On-device draft (the user's own real input, never
+    /// sent). Stored as JSON in UserDefaults by the view.
+    struct Draft: Codable, Equatable, Identifiable {
+        var id: String
+        var title: String
+        var description: String
+        var howTo: String
+        var link: String
+        var license: String
+        var lineageParent: String?
+        var verdict: String
+    }
+
+    static func makeDraft(
+        id: String, title: String, description: String,
+        howTo: String, link: String, license: String,
+        author: String, lineageParent: String? = nil,
+        emergencyStopped: Bool
+    ) -> Draft? {
+        guard gate(emergencyStopped: emergencyStopped) else {
+            return nil
+        }
+        let post = Post(
+            title: title, description: description,
+            howTo: howTo, link: link, license: license,
+            author: author, lineageParent: lineageParent)
+        let (verdict, _) = review(post)
+        return Draft(
+            id: id, title: title, description: description,
+            howTo: howTo, link: link, license: license,
+            lineageParent: lineageParent, verdict: verdict)
+    }
+
+    static func verdictLine(_ verdict: String) -> String {
+        switch verdict {
+        case "publish":
+            return "審査点検：掲載できる形です（公開は準備中）"
+        case "hold_manual":
+            return "審査点検：手動確認で保留になる形です"
+        default:
+            return "審査点検：このままでは掲載できません"
+        }
+    }
+
+    static func encodeDrafts(_ drafts: [Draft]) -> String {
+        guard let data = try? JSONEncoder().encode(drafts),
+              let text = String(data: data, encoding: .utf8)
+        else { return "[]" }
+        return text
+    }
+
+    static func decodeDrafts(_ text: String) -> [Draft] {
+        guard let data = text.data(using: .utf8),
+              let drafts = try? JSONDecoder()
+                  .decode([Draft].self, from: data)
+        else { return [] }
+        return drafts
+    }
+}

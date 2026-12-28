@@ -5,27 +5,28 @@
 // 返信), with unread / read state, filters and
 // an 入力待ち marker for items waiting on the user.
 //
-// Honest state: real notifications are 0 and no
-// real wiring exists yet. Shown items are labelled
-// サンプル, and replying / approving / rejecting
-// never sends or executes anything real. Sending
-// is fully blocked during emergency stop.
+// Honest state (2026-12-27): account notifications
+// are wired for real (AureaRealAccountFeed, same RPC
+// as the web bell). The agent<->user rows here are
+// still sample only, labelled サンプル; replying /
+// approving / rejecting them never sends or executes
+// anything real. Sending is fully blocked during
+// emergency stop.
 import Foundation
 
 enum AureaAgentNotifications {
     static let title = "通知一覧"
     static let preparing = "準備中"
     static let note =
-        "エージェントからのお知らせと、あなたから"
-        + "エージェントへの指示・承認・返信を"
-        + "1つの一覧で見られます。"
-        + "実配線は準備中で、実在の通知はまだ0件です。"
-        + "表示中はサンプルで、返信・承認・却下を"
-        + "押しても実送信・実実行はしません。"
+        "あなた宛の実通知は、Webと同じ受け皿から"
+        + "読み込んで表示します（ログイン時・実数）。"
+        + "エージェントとあなたの両方向通知は準備中で、"
+        + "下の一覧はサンプルです。サンプルからは"
+        + "送信・承認・実行はしません。"
     static let sampleLabel =
         "サンプル表示（実在の通知ではありません）"
     static let realCountLine =
-        "実在の通知はまだ0件です（準備中）。"
+        "エージェント両方向の実在通知はまだ0件です（準備中）。"
     static let approvalTitle = "承認が必要です（サンプル）"
     static let approveLabel = "承認する"
     static let denyLabel = "却下する"

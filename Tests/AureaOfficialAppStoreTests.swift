@@ -10,9 +10,8 @@ expect(AureaOfficialAppStore.labels.values.allSatisfy {
 expectEqual(
     AureaOfficialAppStore.labels["ja"]?.first,
     "公式アプリと更新")
-expectEqual(
-    AureaMenuLabels.label("appStore"),
-    "公式アプリと更新（準備中）")
+expect(AureaMenuLabels.label("appStore")
+    .contains("公式アプリと更新"))
 
 let official = AureaOfficialAppStore.officialApps(
     versionName: "0.1", build: 107)
@@ -61,5 +60,14 @@ expect(AureaOfficialAppStore.reviewChecklist
 expect(AureaOfficialAppStore.reviewChecklist
     .contains { $0.contains("準備中") })
 expectEqual(
-    AureaOfficialAppStore.latestKnownAndroidBuild, 150)
-expectEqual(AureaOfficialAppStore.latestKnownIosBuild, 107)
+    AureaOfficialAppStore.latestKnownAndroidBuild, 162)
+expectEqual(AureaOfficialAppStore.latestKnownIosBuild, 113)
+
+// Chat summary (2026-12-27): real counts only.
+let summary = AureaOfficialAppStore.chatSummaryLines(
+    versionName: "0.1", build: 113)
+expect(summary[0].contains("公式アプリ: 1件"))
+expect(summary[1].contains("0件"))
+expect(summary[2].contains("ビルド 113"))
+expect(summary[3].contains("既知の最新ビルド"))
+expect(summary[4].contains("準備中"))

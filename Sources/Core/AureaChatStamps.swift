@@ -57,7 +57,7 @@ enum AureaChatStamps {
     }
     /// Asset-catalog image name for a stamp.
     static func imageName(_ index: Int) -> String {
-        "Stamp" + charName(index).capitalized
+        String(format: "Stamp%02d", isValid(index) ? index : 0)
     }
     static func words(lang: String?) -> [String] {
         table[AureaAgentNext.normalizeLang(lang)]

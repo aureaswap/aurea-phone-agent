@@ -39,6 +39,58 @@ enum AureaFreeBenefits {
     static func signUpShown(_ o: Offer) -> Bool {
         listable(o) && o.link != nil
     }
+
+    // MARK: - Sheet display (2026-12-27)
+    // Measured live 2026-12-27: https://aureaswap.com/
+    // free-benefits returns 200, every offer still
+    // リンク未設定・準備中 (only official help links).
+    // So the sheet lists offers honestly with no
+    // sign-up button and no invented benefit amount;
+    // a sign-up action appears only when a real link
+    // is set in `offers` above.
+    static let title = "無料特典"
+    static let preparing = "準備中"
+    static let pageURL = "https://aureaswap.com/free-benefits"
+    static let note =
+        "紹介リンク経由の登録で特典がもらえる案件を、"
+        + "公式規約で確認できた範囲だけまとめています"
+        + "（PR・広告を含みます）。紹介リンクはまだ"
+        + "設定されていないため、登録ボタンは出ません。"
+        + "特典の内容と条件は各公式ページで確認して"
+        + "ください。"
+    static let checkedLine =
+        "公式規約の確認日: " + checkedOn
+
+    /// Offers shown in the sheet: prohibited ones
+    /// (public posting banned by official rules)
+    /// never appear.
+    static var displayOffers: [Offer] {
+        offers.filter(listable)
+    }
+
+    static func statusText(_ o: Offer) -> String {
+        if signUpShown(o) { return "利用可能" }
+        return preparing + "・リンク未設定"
+    }
+
+    static func listingText(_ o: Offer) -> String {
+        switch o.publicListing {
+        case "conditional":
+            return "条件付きで掲載可（公式規約で確認済み）"
+        case "info_only":
+            return "情報のみ掲載（紹介リンクは出しません）"
+        default:
+            return "掲載しません"
+        }
+    }
+
+    /// Real counts only, from the list above.
+    static var summaryLine: String {
+        let shown = displayOffers.count
+        let ready = displayOffers.filter(signUpShown).count
+        return "掲載 \(shown)件・登録リンク設定済み "
+            + "\(ready)件・残りは準備中です。"
+    }
     static let labels: [String: String] = [
         "en": "Free Benefits Directory (PR, in preparation)",
         "ja": "無料特典サイト一覧（PR・準備中）",

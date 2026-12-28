@@ -13,7 +13,7 @@ enum AureaChatWorkbar {
     // 6 labels, chars, attached, quoted, clear, expand,
     // shrink, hint, then 6 prompt starters.
     static let table: [String: [String]] = [
-        "ja": ["調べる", "作る", "直す", "要約", "翻訳", "計画", "文字", "添付", "引用中", "消す", "広げる", "戻す", "下書きはこの端末に自動保存", "次を調べて、出典付きで具体的に答えて：", "次を作って。完成形で出して：", "次を直して。直した全文と変更点を出して：", "次を要約して。大事な数字と期限は残して：", "次を翻訳して。自然な言い回しで：", "次の計画を立てて。順番と所要時間も付けて："],
+        "ja": ["調べる", "作る", "直す", "要約", "翻訳", "計画", "文字", "添付", "引用中", "消す", "広げる", "戻す", "下書きはこの端末に自動保存", "次を調べて、具体的に答えて：", "次を作って。完成形で出して：", "次を直して。直した全文と変更点を出して：", "次を要約して。大事な数字と期限は残して：", "次を翻訳して。自然な言い回しで：", "次の計画を立てて。順番と所要時間も付けて："],
         "en": ["Research", "Create", "Fix", "Summarize", "Translate", "Plan", "chars", "attached", "Quoting", "Clear", "Expand", "Shrink", "Draft auto-saves on this device", "Research this and answer concretely with sources: ", "Create this and deliver the finished version: ", "Fix this. Show the full corrected text and what changed: ", "Summarize this, keeping key numbers and deadlines: ", "Translate this in natural wording: ", "Make a plan for this, with order and time needed: "],
         "zh-cn": ["查一下", "制作", "修改", "总结", "翻译", "计划", "字", "附件", "引用中", "清除", "展开", "收起", "草稿自动保存在本机", "查一下这个，带出处具体回答：", "做这个，直接给完成版：", "改这个，给出全文和修改点：", "总结这个，保留重要数字和期限：", "翻译这个，用自然说法：", "为这个做计划，带顺序和所需时间："],
         "zh-tw": ["查一下", "製作", "修改", "總結", "翻譯", "計畫", "字", "附件", "引用中", "清除", "展開", "收起", "草稿自動保存在本機", "查一下這個，附出處具體回答：", "做這個，直接給完成版：", "改這個，給出全文和修改點：", "總結這個，保留重要數字和期限：", "翻譯這個，用自然說法：", "為這個做計畫，附順序和所需時間："],

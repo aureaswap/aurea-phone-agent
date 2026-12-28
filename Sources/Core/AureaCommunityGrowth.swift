@@ -53,3 +53,25 @@ enum AureaCommunityGrowth {
     static let beginnerSteps = ["talk", "copy_one", "publish_yours"]
     static let emptyGalleryLine = "公開された作品はまだありません（0件）"
 }
+
+extension AureaCommunityGrowth {
+    static let title = "作品ギャラリー"
+    static let preparing = "準備中"
+    static let note =
+        "審査済み・公開済みの作品だけを飾ります。"
+        + "公開作品はまだ0件です（準備中）。"
+        + "招待リンクとシェア文はこの画面で実際に作れます。"
+        + "投稿は本人が行い、自動送信はしません。"
+
+    /// Today's pick rotates over real published works only;
+    /// with 0 works there is no pick (never sample-filled).
+    static func todaysPick(
+        _ works: [Work], epochDay: Int
+    ) -> Work? {
+        let shown = gallery(works)
+        guard !shown.isEmpty else { return nil }
+        return shown[abs(epochDay) % shown.count]
+    }
+
+    static let realWorks: [Work] = []
+}

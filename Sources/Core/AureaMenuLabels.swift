@@ -15,19 +15,19 @@ enum AureaMenuLabels {
         "stopShare": ["画面共有を止める", "Stop screen sharing", "停止屏幕共享", "停止螢幕共享", "화면 공유 중지", "Detener pantalla compartida", "Arrêter le partage", "Teilen stoppen", "Parar compartilhamento", "Остановить показ экрана", "إيقاف مشاركة الشاشة", "स्क्रीन शेयर रोकें", "Hentikan berbagi layar", "Dừng chia sẻ màn hình", "หยุดแชร์หน้าจอ", "Paylaşımı durdur"],
         "history": ["操作履歴", "Activity history", "操作记录", "操作記錄", "작업 기록", "Historial", "Historique", "Verlauf", "Histórico", "История действий", "سجل النشاط", "गतिविधि इतिहास", "Riwayat aktivitas", "Lịch sử hoạt động", "ประวัติการใช้งาน", "Etkinlik geçmişi"],
         "setup": ["初期設定", "Setup", "初始设置", "初始設定", "초기 설정", "Configuración inicial", "Configuration initiale", "Einrichtung", "Configuração inicial", "Первоначальная настройка", "الإعداد الأولي", "प्रारंभिक सेटअप", "Pengaturan awal", "Thiết lập ban đầu", "ตั้งค่าเริ่มต้น", "İlk kurulum"],
-        "detailsHistory": ["詳細と履歴", "Details & history", "详情与记录", "詳情與記錄", "상세와 기록", "Detalles e historial", "Détails et historique", "Details & Verlauf", "Detalhes e histórico", "Подробности и история", "التفاصيل والسجل", "विवरण और इतिहास", "Detail & riwayat", "Chi tiết & lịch sử", "รายละเอียดและประวัติ", "Ayrıntılar ve geçmiş"],
+        "detailsHistory": ["くわしい履歴", "Detailed history", "设置详情与记录", "設定詳情與記錄", "설정 상세와 기록", "Detalles de ajustes e historial", "Détails des réglages et historique", "Einstellungsdetails & Verlauf", "Detalhes de configurações e histórico", "Детали настроек и история", "تفاصيل الإعدادات والسجل", "सेटिंग विवरण और इतिहास", "Detail pengaturan & riwayat", "Chi tiết cài đặt & lịch sử", "รายละเอียดการตั้งค่าและประวัติ", "Ayar ayrıntıları ve geçmiş"],
         "approvalSafety": ["承認と安全", "Approvals & safety", "审批与安全", "審批與安全", "승인과 안전", "Aprobaciones y seguridad", "Approbations et sécurité", "Freigaben & Sicherheit", "Aprovações e segurança", "Подтверждения и безопасность", "الموافقات والأمان", "अनुमोदन और सुरक्षा", "Persetujuan & keamanan", "Phê duyệt & an toàn", "การอนุมัติและความปลอดภัย", "Onaylar ve güvenlik"],
         "inviteCode": ["招待コード", "Invite code", "邀请码", "邀請碼", "초대 코드", "Código de invitación", "Code d'invitation", "Einladungscode", "Código de convite", "Код приглашения", "رمز الدعوة", "आमंत्रण कोड", "Kode undangan", "Mã mời", "รหัสเชิญ", "Davet kodu"],
         "voiceMemo": ["音声メモ", "Voice memo", "语音备忘", "語音備忘", "음성 메모", "Nota de voz", "Mémo vocal", "Sprachnotiz", "Nota de voz", "Голосовая заметка", "مذكرة صوتية", "वॉइस मेमो", "Memo suara", "Ghi âm ghi chú", "บันทึกเสียง", "Sesli not"],
-        "shared": ["みんなで共有", "Share together", "共同共享", "共同共享", "함께 공유", "Compartir en grupo", "Partage en groupe", "Gemeinsam teilen", "Compartilhar em grupo", "Совместный доступ", "المشاركة الجماعية", "साथ साझा करें", "Berbagi bersama", "Chia sẻ cùng nhau", "แชร์ร่วมกัน", "Birlikte paylaş"],
+        "shared": ["共有メンバー", "Shared members", "共享空间", "共享空間", "공유 공간", "Espacio compartido", "Espace partagé", "Gemeinsamer Bereich", "Espaço compartilhado", "Общее пространство", "المساحة المشتركة", "साझा स्थान", "Ruang bersama", "Không gian chia sẻ", "พื้นที่แชร์ร่วมกัน", "Paylaşılan alan"],
         "phonePc": ["スマホとPCの連携（準備中）", "Phone & PC link (coming soon)", "手机与电脑联动（准备中）", "手機與電腦連動（準備中）", "휴대폰·PC 연동 (준비 중)", "Enlace móvil y PC (pronto)", "Lien mobile et PC (bientôt)", "Handy-PC-Verbindung (bald)", "Celular e PC (em breve)", "Связь телефона и ПК (скоро)", "ربط الهاتف والكمبيوتر (قريبًا)", "फ़ोन-PC लिंक (जल्द)", "Tautan ponsel & PC (segera)", "Liên kết điện thoại & PC (sắp có)", "เชื่อมมือถือกับ PC (เร็ว ๆ นี้)", "Telefon-PC bağlantısı (yakında)"],
-        "connector": ["コネクター", "Connectors", "连接器", "連接器", "커넥터", "Conectores", "Connecteurs", "Konnektoren", "Conectores", "Коннекторы", "الموصلات", "कनेक्टर", "Konektor", "Kết nối", "ตัวเชื่อมต่อ", "Bağlayıcılar"],
+        "connector": ["外部サービス連携", "Connected services", "外部服务连接", "外部服務連接", "외부 서비스 연결", "Servicios conectados", "Services connectés", "Verbundene Dienste", "Serviços conectados", "Подключённые сервисы", "الخدمات المتصلة", "जुड़ी सेवाएँ", "Layanan terhubung", "Dịch vụ đã kết nối", "บริการที่เชื่อมต่อ", "Bağlı hizmetler"],
         "today": ["今日のまとめ", "Today's summary", "今日摘要", "今日摘要", "오늘 요약", "Resumen de hoy", "Résumé du jour", "Tagesübersicht", "Resumo de hoje", "Итоги дня", "ملخص اليوم", "आज का सारांश", "Ringkasan hari ini", "Tóm tắt hôm nay", "สรุปวันนี้", "Bugünün özeti"],
         "approvals": ["承認待ち一覧", "Pending approvals", "待审批列表", "待審批列表", "승인 대기 목록", "Aprobaciones pendientes", "Approbations en attente", "Ausstehende Freigaben", "Aprovações pendentes", "Ожидающие подтверждения", "الموافقات المعلقة", "लंबित अनुमोदन", "Persetujuan tertunda", "Phê duyệt đang chờ", "รายการรออนุมัติ", "Bekleyen onaylar"],
-        "services": ["サービス一覧", "Services", "服务列表", "服務列表", "서비스 목록", "Servicios", "Services", "Dienste", "Serviços", "Сервисы", "الخدمات", "सेवाएँ", "Layanan", "Dịch vụ", "บริการ", "Hizmetler"],
+        "services": ["AUREAサービス一覧", "AUREA services", "AUREA 服务列表", "AUREA 服務列表", "AUREA 서비스 목록", "Servicios de AUREA", "Services AUREA", "AUREA-Dienste", "Serviços AUREA", "Сервисы AUREA", "خدمات AUREA", "AUREA सेवाएँ", "Layanan AUREA", "Dịch vụ AUREA", "บริการ AUREA", "AUREA hizmetleri"],
         "help": ["ヘルプ", "Help", "帮助", "說明", "도움말", "Ayuda", "Aide", "Hilfe", "Ajuda", "Справка", "المساعدة", "सहायता", "Bantuan", "Trợ giúp", "ช่วยเหลือ", "Yardım"],
-        "sellDesk": ["販売デスク（準備中）", "Sales desk (coming soon)", "销售台（准备中）", "銷售台（準備中）", "판매 데스크 (준비 중)", "Mesa de ventas (pronto)", "Bureau de vente (bientôt)", "Verkauf (bald)", "Vendas (em breve)", "Продажи (скоро)", "مكتب المبيعات (قريبًا)", "बिक्री डेस्क (जल्द)", "Meja penjualan (segera)", "Bàn bán hàng (sắp có)", "โต๊ะขาย (เร็ว ๆ นี้)", "Satış masası (yakında)"],
-        "schedule": ["予定と代行（準備中）", "Schedule & tasks (coming soon)", "日程与代办（准备中）", "日程與代辦（準備中）", "일정과 대행 (준비 중)", "Agenda y tareas (pronto)", "Agenda et tâches (bientôt)", "Termine & Aufgaben (bald)", "Agenda e tarefas (em breve)", "Расписание и задачи (скоро)", "الجدول والمهام (قريبًا)", "कार्यक्रम और कार्य (जल्द)", "Jadwal & tugas (segera)", "Lịch trình & công việc (sắp có)", "ตารางงานและงานแทน (เร็ว ๆ นี้)", "Program ve görevler (yakında)"],
+        "sellDesk": ["販売サポート（準備中）", "Sales support (coming soon)", "销售支持（准备中）", "銷售支援（準備中）", "판매 지원 (준비 중)", "Soporte de ventas (pronto)", "Assistance commerciale (bientôt)", "Verkaufsunterstützung (bald)", "Suporte de vendas (em breve)", "Поддержка продаж (скоро)", "دعم المبيعات (قريبًا)", "बिक्री सहायता (जल्द)", "Dukungan penjualan (segera)", "Hỗ trợ bán hàng (sắp có)", "การสนับสนุนการขาย (เร็ว ๆ นี้)", "Satış desteği (yakında)"],
+        "schedule": ["予定とお願いごと（準備中）", "Schedule & delegated tasks (coming soon)", "日程与委托执行（准备中）", "日程與委託執行（準備中）", "일정과 맡긴 작업 (준비 중)", "Agenda y tareas delegadas (pronto)", "Agenda et tâches déléguées (bientôt)", "Termine & delegierte Aufgaben (bald)", "Agenda e tarefas delegadas (em breve)", "Расписание и порученные задачи (скоро)", "الجدول والمهام المفوضة (قريبًا)", "कार्यक्रम और सौंपे कार्य (जल्द)", "Jadwal & tugas yang didelegasikan (segera)", "Lịch trình & việc được giao (sắp có)", "ตารางงานและงานที่มอบหมาย (เร็ว ๆ นี้)", "Program ve devredilen görevler (yakında)"],
         "other": ["その他", "More", "更多", "更多", "기타", "Más", "Plus", "Mehr", "Mais", "Ещё", "المزيد", "अन्य", "Lainnya", "Thêm", "อื่น ๆ", "Diğer"],
         "autoLearn": ["自律学習（使うほど学ぶ）", "Autonomous learning", "自主学习", "自主學習", "자율 학습", "Aprendizaje autónomo", "Apprentissage autonome", "Autonomes Lernen", "Aprendizado autônomo", "Автономное обучение", "التعلم الذاتي", "स्वायत्त सीखना", "Pembelajaran otonom", "Học tự chủ", "การเรียนรู้อัตโนมัติ", "Özerk öğrenme"],
         "memory": ["記憶", "Memory", "记忆", "記憶", "기억", "Memoria", "Mémoire", "Gedächtnis", "Memória", "Память", "الذاكرة", "स्मृति", "Memori", "Bộ nhớ", "ความจำ", "Hafıza"],
@@ -35,31 +35,32 @@ enum AureaMenuLabels {
         "settings": ["設定", "Settings", "设置", "設定", "설정", "Ajustes", "Réglages", "Einstellungen", "Configurações", "Настройки", "الإعدادات", "सेटिंग्स", "Pengaturan", "Cài đặt", "การตั้งค่า", "Ayarlar"],
         "emergencyStop": ["緊急停止", "Emergency stop", "紧急停止", "緊急停止", "긴급 정지", "Parada de emergencia", "Arrêt d'urgence", "Notstopp", "Parada de emergência", "Аварийная остановка", "إيقاف طارئ", "आपातकालीन रोक", "Berhenti darurat", "Dừng khẩn cấp", "หยุดฉุกเฉิน", "Acil durdurma"],
         "inbox": ["受信箱", "Inbox", "收件箱", "收件匣", "받은편지함", "Bandeja de entrada", "Boîte de réception", "Posteingang", "Caixa de entrada", "Входящие", "البريد الوارد", "इनबॉक्स", "Kotak masuk", "Hộp thư đến", "กล่องข้อความ", "Gelen kutusu"],
-        "lineMessage": ["LINEからメッセージ", "Message from LINE", "通过LINE发消息", "透過LINE傳訊息", "LINE에서 메시지", "Mensaje desde LINE", "Message depuis LINE", "Nachricht per LINE", "Mensagem pelo LINE", "Сообщение из LINE", "رسالة من LINE", "LINE से संदेश", "Pesan dari LINE", "Nhắn tin qua LINE", "ข้อความจาก LINE", "LINE üzerinden mesaj"],
+        "lineMessage": ["LINE連携メッセージ", "LINE linked messages", "LINE 联动消息", "LINE 連動訊息", "LINE 연동 메시지", "Mensajes vinculados a LINE", "Messages liés à LINE", "LINE-Nachrichten", "Mensagens vinculadas ao LINE", "Сообщения через LINE", "رسائل LINE المرتبطة", "LINE से जुड़े संदेश", "Pesan terhubung LINE", "Tin nhắn liên kết LINE", "ข้อความที่เชื่อมกับ LINE", "LINE bağlantılı mesajlar"],
         "chat": ["チャット", "Chat", "聊天", "聊天", "채팅", "Chat", "Discussion", "Chat", "Chat", "Чат", "المحادثة", "चैट", "Obrolan", "Trò chuyện", "แชท", "Sohbet"],
         "locationShare": ["位置情報の共有（準備中）", "Share location (coming soon)", "共享位置（准备中）", "共享位置（準備中）", "위치 공유 (준비 중)", "Compartir ubicación (pronto)", "Partager la position (bientôt)", "Standort teilen (bald)", "Compartilhar localização (em breve)", "Поделиться местоположением (скоро)", "مشاركة الموقع (قريبًا)", "स्थान साझा करें (जल्द)", "Bagikan lokasi (segera)", "Chia sẻ vị trí (sắp có)", "แชร์ตำแหน่ง (เร็ว ๆ นี้)", "Konum paylaş (yakında)"],
         "appStore": ["公式アプリと更新（準備中）", "Official apps & updates (coming soon)", "官方应用与更新（准备中）", "官方應用與更新（準備中）", "공식 앱과 업데이트 (준비 중)", "Apps oficiales y actualizaciones (pronto)", "Apps officielles et mises à jour (bientôt)", "Offizielle Apps & Updates (bald)", "Apps oficiais e atualizações (em breve)", "Официальные приложения и обновления (скоро)", "التطبيقات الرسمية والتحديثات (قريبًا)", "आधिकारिक ऐप और अपडेट (जल्द)", "Aplikasi resmi & pembaruan (segera)", "Ứng dụng chính thức & cập nhật (sắp có)", "แอปทางการและอัปเดต (เร็ว ๆ นี้)", "Resmi uygulamalar ve güncellemeler (yakında)"],
         "catFrequent": ["よく使う", "Frequently used", "常用", "常用", "자주 사용", "Frecuentes", "Fréquents", "Häufig", "Frequentes", "Частые", "المستخدمة كثيرًا", "अक्सर उपयोग", "Sering dipakai", "Thường dùng", "ใช้บ่อย", "Sık kullanılan"],
-        "catEarn": ["稼ぐ", "Earn", "赚钱", "賺錢", "벌기", "Ganar", "Gagner", "Verdienen", "Ganhar", "Заработок", "الكسب", "कमाएँ", "Hasilkan", "Kiếm tiền", "สร้างรายได้", "Kazan"],
-        "catAgent": ["エージェント", "Agent", "智能体", "智能體", "에이전트", "Agente", "Agent", "Agent", "Agente", "Агент", "الوكيل", "एजेंट", "Agen", "Tác nhân", "เอเจนต์", "Ajan"],
+        "catEarn": ["報酬・クレジット", "Rewards & credits", "奖励与额度", "獎勵與額度", "보상·크레딧", "Recompensas y créditos", "Récompenses et crédits", "Belohnungen & Credits", "Recompensas e créditos", "Награды и кредиты", "المكافآت والرصيد", "पुरस्कार और क्रेडिट", "Hadiah & kredit", "Phần thưởng & tín dụng", "รางวัลและเครดิต", "Ödüller ve krediler"],
+        "catAgent": ["AIエージェント", "AI agent", "AI 智能体", "AI 智能體", "AI 에이전트", "Agente de IA", "Agent IA", "KI-Agent", "Agente de IA", "ИИ-агент", "وكيل الذكاء الاصطناعي", "AI एजेंट", "Agen AI", "Tác nhân AI", "เอเจนต์ AI", "Yapay zekâ ajanı"],
         "catCommunity": ["コミュニティ", "Community", "社区", "社群", "커뮤니티", "Comunidad", "Communauté", "Community", "Comunidade", "Сообщество", "المجتمع", "समुदाय", "Komunitas", "Cộng đồng", "ชุมชน", "Topluluk"],
         "catUseful": ["便利機能", "Useful tools", "实用功能", "實用功能", "편리 기능", "Herramientas útiles", "Outils utiles", "Nützliche Funktionen", "Ferramentas úteis", "Полезные функции", "أدوات مفيدة", "उपयोगी सुविधाएँ", "Fitur berguna", "Tính năng hữu ích", "ฟีเจอร์ที่เป็นประโยชน์", "Kullanışlı araçlar"],
         "catSafety": ["安全", "Safety", "安全", "安全", "안전", "Seguridad", "Sécurité", "Sicherheit", "Segurança", "Безопасность", "الأمان", "सुरक्षा", "Keamanan", "An toàn", "ความปลอดภัย", "Güvenlik"],
         "menuSearch": ["メニューを検索", "Search the menu", "搜索菜单", "搜尋選單", "메뉴 검색", "Buscar en el menú", "Rechercher dans le menu", "Menü durchsuchen", "Pesquisar no menu", "Поиск по меню", "ابحث في القائمة", "मेनू खोजें", "Cari di menu", "Tìm trong menu", "ค้นหาในเมนู", "Menüde ara"],
         "preparing": ["準備中", "Coming soon", "准备中", "準備中", "준비 중", "Pronto", "Bientôt", "Bald", "Em breve", "Скоро", "قريبًا", "जल्द", "Segera", "Sắp có", "เร็ว ๆ นี้", "Yakında"],
         "noResults": ["見つかりませんでした", "No matches found", "没有找到", "沒有找到", "찾지 못했습니다", "Sin resultados", "Aucun résultat", "Keine Treffer", "Nenhum resultado", "Ничего не найдено", "لا توجد نتائج", "कोई परिणाम नहीं", "Tidak ditemukan", "Không tìm thấy", "ไม่พบรายการ", "Sonuç bulunamadı"],
-        "talkCashback": ["話して貯まる", "Earn by talking", "聊天攒奖励", "聊天累積獎勵", "대화로 모으기", "Gana hablando", "Gagner en parlant", "Durch Reden verdienen", "Ganhar conversando", "Заработок в разговоре", "اكسب بالمحادثة", "बात करके कमाएँ", "Hasilkan dari obrolan", "Kiếm tiền khi trò chuyện", "สะสมจากการคุย", "Konuşarak kazan"],
-        "earnRoutes": ["自動で貯まる導線一覧", "Auto-earn routes", "自动攒奖励入口", "自動累積入口", "자동 적립 경로", "Rutas de ganancia automática", "Parcours de gain automatique", "Automatische Verdienstwege", "Rotas de ganho automático", "Автоматические маршруты заработка", "مسارات الكسب التلقائي", "स्वचालित कमाई के रास्ते", "Jalur hasil otomatis", "Kênh kiếm tiền tự động", "ช่องทางสะสมอัตโนมัติ", "Otomatik kazanç yolları"],
-        "affiliateAuto": ["アフィリエイト専用・自動アフィリエイト", "Affiliate & auto-affiliate", "联盟专属与自动联盟", "聯盟專屬與自動聯盟", "제휴 전용·자동 제휴", "Afiliados y afiliación automática", "Affiliation et affiliation automatique", "Affiliate & Auto-Affiliate", "Afiliados e afiliado automático", "Партнёрская программа и автопартнёрство", "التسويق بالعمولة التلقائي", "एफिलिएट और ऑटो-एफिलिएट", "Afiliasi & afiliasi otomatis", "Tiếp thị liên kết tự động", "แอฟฟิลิเอตอัตโนมัติ", "Satış ortaklığı ve otomatik ortaklık"],
+        "talkCashback": ["話して貯まる", "Earn by talking", "聊天攒额度", "聊天累積額度", "대화로 크레딧 모으기", "Gana créditos hablando", "Gagner des crédits en parlant", "Credits durch Reden verdienen", "Ganhar créditos conversando", "Кредиты за разговор", "اكسب الرصيد بالمحادثة", "बात करके क्रेडिट कमाएँ", "Dapat kredit dari obrolan", "Kiếm tín dụng khi trò chuyện", "สะสมเครดิตจากการคุย", "Konuşarak kredi kazan"],
+        "earnRoutes": ["自動で貯まる方法", "Ways to earn credits", "攒额度的方法", "累積額度的方法", "크레딧 모으는 방법", "Formas de ganar créditos", "Gagner des crédits", "Credits verdienen", "Formas de ganhar créditos", "Способы заработать кредиты", "طرق كسب الرصيد", "क्रेडिट कमाने के तरीके", "Cara mendapat kredit", "Cách kiếm tín dụng", "วิธีสะสมเครดิต", "Kredi kazanma yolları"],
+        "affiliateAuto": ["自動で紹介報酬", "Automatic referral rewards", "推荐奖励与联盟", "推薦獎勵與聯盟", "소개 보상·제휴", "Referidos y afiliados", "Parrainage et affiliation", "Empfehlungen & Affiliate", "Indicações e afiliados", "Рефералы и партнёрство", "الإحالات والتسويق بالعمولة", "रेफ़रल और एफिलिएट", "Rujukan & afiliasi", "Giới thiệu & liên kết", "แนะนำเพื่อนและแอฟฟิลิเอต", "Davet ve satış ortaklığı"],
         "freeBenefits": ["無料特典", "Free benefits", "免费福利", "免費福利", "무료 혜택", "Beneficios gratuitos", "Avantages gratuits", "Kostenlose Vorteile", "Benefícios gratuitos", "Бесплатные бонусы", "مزايا مجانية", "मुफ़्त लाभ", "Manfaat gratis", "Ưu đãi miễn phí", "สิทธิประโยชน์ฟรี", "Ücretsiz avantajlar"],
-        "copyRevenue": ["コピー収益分配", "Copy revenue share", "复制收益分配", "複製收益分配", "복제 수익 분배", "Reparto de ingresos por copia", "Partage des revenus de copie", "Kopier-Erlösbeteiligung", "Partilha de receita de cópias", "Распределение дохода от копий", "مشاركة أرباح النسخ", "कॉपी आय बंटवारा", "Bagi hasil salinan", "Chia doanh thu bản sao", "แบ่งรายได้จากการคัดลอก", "Kopya geliri paylaşımı"],
-        "gpuSharing": ["GPU貸し借り", "GPU sharing", "GPU 共享", "GPU 共享", "GPU 대여·공유", "GPU compartida", "Partage de GPU", "GPU teilen", "Compartilhar GPU", "Обмен GPU", "مشاركة GPU", "GPU साझा करें", "Berbagi GPU", "Chia sẻ GPU", "แบ่งปัน GPU", "GPU paylaşımı"],
-        "commandTower": ["司令塔", "Command tower", "指挥塔", "指揮塔", "사령탑", "Torre de mando", "Tour de contrôle", "Kommandozentrale", "Torre de comando", "Центр управления", "برج القيادة", "कमांड टावर", "Menara komando", "Tháp chỉ huy", "หอควบคุม", "Komuta kulesi"],
+        "copyRevenue": ["販売の分配", "Sales revenue share", "智能体复制收益分配", "智能體複製收益分配", "에이전트 복제 수익 분배", "Ingresos por copias del agente", "Revenus des copies d'agent", "Erlöse aus Agent-Kopien", "Receita de cópias do agente", "Доход от копий агента", "أرباح نسخ الوكيل", "एजेंट कॉपी आय", "Pendapatan salinan agen", "Doanh thu bản sao tác nhân", "รายได้จากการคัดลอกเอเจนต์", "Ajan kopyası geliri"],
+        "gpuSharing": ["GPUの貸し借り", "GPU sharing", "GPU 共享", "GPU 共享", "GPU 대여·공유", "GPU compartida", "Partage de GPU", "GPU teilen", "Compartilhar GPU", "Обмен GPU", "مشاركة GPU", "GPU साझा करें", "Berbagi GPU", "Chia sẻ GPU", "แบ่งปัน GPU", "GPU paylaşımı"],
+        "commandTower": ["まとめて指示", "Give instructions at once", "总览面板", "總覽面板", "전체 대시보드", "Panel general", "Tableau de bord général", "Übersicht", "Painel geral", "Общий обзор", "لوحة النظرة العامة", "समग्र डैशबोर्ड", "Dasbor ringkasan", "Bảng tổng quan", "แดชบอร์ดภาพรวม", "Genel bakış paneli"],
         "agentInbox": ["入力待ち・承認", "Waiting input & approvals", "待输入与审批", "待輸入與審批", "입력 대기·승인", "Entrada y aprobaciones pendientes", "Saisies et approbations en attente", "Ausstehende Eingaben & Freigaben", "Entradas e aprovações pendentes", "Ожидающие ввод и подтверждения", "الإدخال والموافقات المعلقة", "लंबित इनपुट और अनुमोदन", "Input & persetujuan tertunda", "Đầu vào & phê duyệt đang chờ", "รอการป้อนและอนุมัติ", "Bekleyen giriş ve onaylar"],
         "agentNotifications": ["通知一覧", "Notifications", "通知列表", "通知列表", "알림 목록", "Notificaciones", "Notifications", "Benachrichtigungen", "Notificações", "Уведомления", "الإشعارات", "सूचनाएँ", "Notifikasi", "Thông báo", "การแจ้งเตือน", "Bildirimler"],
         "cloudWindows": ["クラウドWindows", "Cloud Windows", "云端 Windows", "雲端 Windows", "클라우드 Windows", "Windows en la nube", "Windows cloud", "Cloud-Windows", "Windows na nuvem", "Облачная Windows", "Windows السحابية", "क्लाउड Windows", "Windows cloud", "Windows đám mây", "Windows บนคลาวด์", "Bulut Windows"],
-        "complexOps": ["複雑な指示を計画して実行（準備中）", "Plan & run complex tasks (coming soon)", "规划并执行复杂任务（准备中）", "規劃並執行複雜任務（準備中）", "복잡한 작업을 계획해 실행 (준비 중)", "Planificar tareas complejas (pronto)", "Planifier des tâches complexes (bientôt)", "Komplexe Aufgaben planen (bald)", "Planejar tarefas complexas (em breve)", "Планировать сложные задачи (скоро)", "تخطيط المهام المعقدة (قريبًا)", "जटिल कार्य की योजना (जल्द)", "Rencanakan tugas kompleks (segera)", "Lên kế hoạch việc phức tạp (sắp có)", "วางแผนงานซับซ้อน (เร็ว ๆ นี้)", "Karmaşık görevleri planla (yakında)"],
-        "bulkAccount": ["アカウント一括作成", "Bulk account creation", "批量创建账号", "批量建立帳號", "계정 일괄 생성", "Creación masiva de cuentas", "Création de comptes en masse", "Konten massenhaft erstellen", "Criação de contas em massa", "Массовое создание аккаунтов", "إنشاء حسابات جماعي", "एक साथ खाते बनाएँ", "Buat akun massal", "Tạo tài khoản hàng loạt", "สร้างบัญชีจำนวนมาก", "Toplu hesap oluşturma"],
+        "agentFleet": ["エージェントごとのPC・ブラウザ（準備中）", "PCs & browsers per agent (coming soon)", "每个智能体的电脑与浏览器（准备中）", "每個代理的電腦與瀏覽器（準備中）", "에이전트별 PC·브라우저 (준비 중)", "PC y navegadores por agente (pronto)", "PC et navigateurs par agent (bientôt)", "PCs & Browser pro Agent (bald)", "PCs e navegadores por agente (em breve)", "ПК и браузеры каждого агента (скоро)", "أجهزة ومتصفحات كل وكيل (قريبًا)", "हर एजेंट के PC व ब्राउज़र (जल्द)", "PC & browser per agen (segera)", "PC & trình duyệt theo tác nhân (sắp có)", "PC และเบราว์เซอร์ของแต่ละเอเจนต์ (เร็ว ๆ นี้)", "Ajan başına PC ve tarayıcılar (yakında)"],
+        "complexOps": ["難しいお願い", "Hard requests", "委托复杂任务", "委託複雜任務", "복잡한 작업 맡기기", "Delegar tareas complejas", "Déléguer des tâches complexes", "Komplexe Aufgaben delegieren", "Delegar tarefas complexas", "Поручить сложные задачи", "تفويض المهام المعقدة", "जटिल कार्य सौंपें", "Delegasikan tugas kompleks", "Giao việc phức tạp", "มอบหมายงานซับซ้อน", "Karmaşık görevleri devret"],
+        "bulkAccount": ["アカウントをまとめて作成", "Create accounts together", "批量创建账号", "批量建立帳號", "계정 일괄 생성", "Creación masiva de cuentas", "Création de comptes en masse", "Konten massenhaft erstellen", "Criação de contas em massa", "Массовое создание аккаунтов", "إنشاء حسابات جماعي", "एक साथ खाते बनाएँ", "Buat akun massal", "Tạo tài khoản hàng loạt", "สร้างบัญชีจำนวนมาก", "Toplu hesap oluşturma"],
         "browserAi": ["ブラウザでAIを使う", "Use AI in the browser", "在浏览器中使用 AI", "在瀏覽器中使用 AI", "브라우저에서 AI 사용", "Usar IA en el navegador", "Utiliser l'IA dans le navigateur", "KI im Browser nutzen", "Usar IA no navegador", "ИИ в браузере", "استخدام الذكاء الاصطناعي في المتصفح", "ब्राउज़र में AI उपयोग करें", "Pakai AI di browser", "Dùng AI trên trình duyệt", "ใช้ AI ในเบราว์เซอร์", "Tarayıcıda yapay zekâ kullan"],
         "quickTalk": ["すぐ話す", "Talk now", "立即对话", "立即對話", "바로 말하기", "Hablar ahora", "Parler maintenant", "Sofort sprechen", "Falar agora", "Говорить сейчас", "تحدث الآن", "अभी बात करें", "Bicara sekarang", "Nói ngay", "พูดเลย", "Hemen konuş"],
         "workLog": ["作業履歴", "Work history", "作业记录", "作業記錄", "작업 기록", "Historial de trabajo", "Historique de travail", "Arbeitsverlauf", "Histórico de trabalho", "История работ", "سجل العمل", "कार्य इतिहास", "Riwayat kerja", "Lịch sử công việc", "ประวัติการทำงาน", "Çalışma geçmişi"],
@@ -70,9 +71,10 @@ enum AureaMenuLabels {
         "gallery": ["作品ギャラリー", "Works gallery", "作品画廊", "作品畫廊", "작품 갤러리", "Galería de obras", "Galerie d'œuvres", "Werkgalerie", "Galeria de obras", "Галерея работ", "معرض الأعمال", "कृतियों की गैलरी", "Galeri karya", "Thư viện tác phẩm", "แกลเลอรีผลงาน", "Çalışmalar galerisi"],
         "reviewsRevenue": ["レビュー・コピー数・収益", "Reviews, copies & revenue", "评价、复制数与收益", "評價、複製數與收益", "리뷰·복제 수·수익", "Reseñas, copias e ingresos", "Avis, copies et revenus", "Bewertungen, Kopien & Erlöse", "Avaliações, cópias e receita", "Отзывы, копии и доход", "التقييمات والنسخ والأرباح", "समीक्षा, कॉपी और आय", "Ulasan, salinan & pendapatan", "Đánh giá, bản sao & doanh thu", "รีวิว จำนวนคัดลอกและรายได้", "Yorumlar, kopyalar ve gelir"],
         "notices": ["お知らせ", "Notices", "通知", "通知", "알림", "Avisos", "Annonces", "Mitteilungen", "Avisos", "Объявления", "الإعلانات", "सूचनाएँ", "Pengumuman", "Thông báo", "ประกาศ", "Duyurular"],
-        "phoneCleanup": ["容量クリーンアップ", "Storage cleanup", "容量清理", "容量清理", "용량 정리", "Limpieza de almacenamiento", "Nettoyage du stockage", "Speicher bereinigen", "Limpeza de armazenamento", "Очистка хранилища", "تنظيف التخزين", "स्टोरेज सफ़ाई", "Bersihkan penyimpanan", "Dọn dẹp dung lượng", "ล้างพื้นที่จัดเก็บ", "Depolama temizliği"],
+        "phoneCleanup": ["容量を空ける", "Free up storage", "手机容量整理", "手機容量整理", "휴대폰 용량 정리", "Limpieza del almacenamiento", "Nettoyage du stockage du téléphone", "Handyspeicher bereinigen", "Limpeza do armazenamento", "Очистка памяти телефона", "تنظيف مساحة الهاتف", "फ़ोन स्टोरेज सफ़ाई", "Bersihkan penyimpanan ponsel", "Dọn dẹp dung lượng điện thoại", "ล้างพื้นที่จัดเก็บในมือถือ", "Telefon depolamasını temizle"],
         "usefulTools": ["毎日の便利ツール", "Everyday tools", "日常实用工具", "日常實用工具", "매일 쓰는 편리 도구", "Herramientas diarias", "Outils du quotidien", "Alltagswerkzeuge", "Ferramentas do dia a dia", "Повседневные инструменты", "أدوات يومية", "रोज़ के उपकरण", "Alat sehari-hari", "Công cụ hằng ngày", "เครื่องมือประจำวัน", "Günlük araçlar"],
-        "summary": ["要約", "Summary", "摘要", "摘要", "요약", "Resumen", "Résumé", "Zusammenfassung", "Resumo", "Сводка", "الملخص", "सारांश", "Ringkasan", "Tóm tắt", "สรุป", "Özet"],
+        "improve7": ["覚えて先回り", "Remember & anticipate", "步骤记忆与离线使用", "步驟記憶與離線使用", "절차 기억과 오프라인", "Pasos recordados y uso sin conexión", "Étapes mémorisées et hors ligne", "Gemerkte Schritte & Offline-Nutzung", "Passos lembrados e uso offline", "Запомненные шаги и офлайн", "الخطوات المحفوظة والاستخدام دون اتصال", "याद किए चरण और ऑफ़लाइन उपयोग", "Langkah teringat & penggunaan offline", "Bước đã nhớ & dùng ngoại tuyến", "ขั้นตอนที่จำและการใช้ออฟไลน์", "Hatırlanan adımlar ve çevrimdışı kullanım"],
+        "summary": ["文章・会話の要約", "Summarize text & chats", "文章与对话摘要", "文章與對話摘要", "글·대화 요약", "Resumir texto y chats", "Résumer texte et discussions", "Text & Chats zusammenfassen", "Resumir texto e conversas", "Сводка текста и чатов", "تلخيص النص والمحادثات", "पाठ और चैट का सारांश", "Ringkas teks & obrolan", "Tóm tắt văn bản & trò chuyện", "สรุปข้อความและแชท", "Metin ve sohbetleri özetle"],
         "photoVideo": ["写真・動画を送る", "Send a photo or video", "发送照片或视频", "傳送照片或影片", "사진·동영상 보내기", "Enviar foto o video", "Envoyer une photo ou vidéo", "Foto oder Video senden", "Enviar foto ou vídeo", "Отправить фото или видео", "إرسال صورة أو فيديو", "फ़ोटो या वीडियो भेजें", "Kirim foto atau video", "Gửi ảnh hoặc video", "ส่งรูปหรือวิดีโอ", "Fotoğraf veya video gönder"],
         "fileSend": ["ファイルを送る", "Send a file", "发送文件", "傳送檔案", "파일 보내기", "Enviar un archivo", "Envoyer un fichier", "Datei senden", "Enviar um arquivo", "Отправить файл", "إرسال ملف", "फ़ाइल भेजें", "Kirim berkas", "Gửi tệp", "ส่งไฟล์", "Dosya gönder"],
     ]
@@ -142,6 +144,8 @@ enum AureaMenuLabels {
             icon: "bell.badge", preparing: true),
         MenuItem(id: "cloudWindows", category: "agent",
             icon: "cloud", preparing: true),
+        MenuItem(id: "agentFleet", category: "agent",
+            icon: "desktopcomputer", preparing: true),
         MenuItem(id: "bulkAccount", category: "agent",
             icon: "person.crop.circle.badge.plus", preparing: true),
         MenuItem(id: "connector", category: "agent",
@@ -165,11 +169,11 @@ enum AureaMenuLabels {
         MenuItem(id: "complexOps", category: "agent",
             icon: "list.number", preparing: true),
         MenuItem(id: "friends", category: "community",
-            icon: "person.2", preparing: true),
+            icon: "person.2", preparing: false),
         MenuItem(id: "openRooms", category: "community",
-            icon: "person.3", preparing: true),
+            icon: "person.3", preparing: false),
         MenuItem(id: "userIdSearch", category: "community",
-            icon: "person.crop.circle.badge.magnifyingglass", preparing: true),
+            icon: "person.crop.circle.badge.magnifyingglass", preparing: false),
         MenuItem(id: "communityTech", category: "community",
             icon: "sparkles", preparing: true),
         MenuItem(id: "gallery", category: "community",
@@ -189,7 +193,9 @@ enum AureaMenuLabels {
         MenuItem(id: "phoneCleanup", category: "useful",
             icon: "internaldrive", preparing: true),
         MenuItem(id: "usefulTools", category: "useful",
-            icon: "wrench.and.screwdriver.fill", preparing: true),
+            icon: "wrench.and.screwdriver.fill", preparing: false),
+        MenuItem(id: "improve7", category: "useful",
+            icon: "bookmark.fill", preparing: true),
         MenuItem(id: "memory", category: "useful",
             icon: "brain.head.profile", preparing: false),
         MenuItem(id: "summary", category: "useful",
@@ -248,8 +254,23 @@ enum AureaMenuLabels {
         return out
     }
 
+    /// Thin preparing items hidden from the menu
+    /// (2026-12-27 burndown): no backend yet or
+    /// rate undecided. Code stays; remove an id
+    /// here when the feature really works.
+    static let hiddenIds: Set<String> = [
+        "bulkAccount", "communityTech", "gallery",
+        "reviewsRevenue", "copyRevenue",
+        "freeBenefits", "agentFleet",
+        "commandTower",
+    ]
+
+    static var visibleItems: [MenuItem] {
+        items.filter { !hiddenIds.contains($0.id) }
+    }
+
     /// Name search over the displayed labels.
-    /// Empty query returns every item.
+    /// Empty query returns every visible item.
     static func filtered(
         query: String,
         labelFor: (MenuItem) -> String
@@ -257,8 +278,8 @@ enum AureaMenuLabels {
         let q = query.trimmingCharacters(
             in: .whitespacesAndNewlines)
             .lowercased()
-        guard !q.isEmpty else { return items }
-        return items.filter {
+        guard !q.isEmpty else { return visibleItems }
+        return visibleItems.filter {
             labelFor($0).lowercased().contains(q)
                 || label($0.id).lowercased()
                     .contains(q)
@@ -278,7 +299,7 @@ enum AureaMenuLabels {
     ) -> [String] {
         let order = Dictionary(uniqueKeysWithValues:
             items.enumerated().map { ($1.id, $0) })
-        let used = items.map(\.id)
+        let used = visibleItems.map(\.id)
             .filter { (counts[$0] ?? 0) > 0 }
             .sorted {
                 let a = counts[$0] ?? 0

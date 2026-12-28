@@ -1,6 +1,6 @@
 // 話すだけで貯まる学習キャッシュバック inside
 // AUREA Dive, 準備中 (2026-12-26). Big balance card
-// (今月の貢献度 + クレジット / AUR / ポイント換算 +
+// (今月の貢献度 + クレジット / ポイント換算 +
 // 100までの進捗 + 受け取るボタン), 今日の質問 with
 // an on-device-only answer, みんなの答え (anonymous
 // aggregate only), 月間集計 (UTC) and the paid-plan
@@ -12,8 +12,8 @@
 // reply — not signed in / not connected shows no
 // amount. Conversion is the existing provisional one
 // (採用100トークン = 貢献度1、1日上限50、
-// 100貢献度 = 約2 AUR / 100ポイント /
-// 0.05クレジット) and is not changed here. The
+// 100貢献度 = 100ポイント /
+// 0.05クレジット。スマホAIではAUR受け取りなし) and is not changed here. The
 // daily answer is stored on this device only and is
 // never sent; みんなの答え has no real aggregate
 // source yet (0件, 準備中). Emergency stop blocks
@@ -27,7 +27,7 @@ enum AureaTalkCashback {
     static let note =
         "AUREAと話した内容が学習に採用されると、"
         + "貢献度が貯まります。月ごとに集計（UTC）し、"
-        + "クレジット・ポイント・AURのどれかで"
+        + "クレジット・ポイントのどちらかで"
         + "受け取れる形です。付与は準備中で、"
         + "まだ残高には入っていません。"
     static let balanceTitle = "あなたの残高"
@@ -40,7 +40,7 @@ enum AureaTalkCashback {
     static let conversionNote =
         "換算の目安（暫定）: 採用100トークンで貢献度1、"
         + "1日の上限は貢献度50。100貢献度で"
-        + "約2 AUR／100ポイント／0.05クレジットです。"
+        + "100ポイント／0.05クレジットです。"
     static let everyoneTitle = "みんなの答え"
     static let everyoneNote =
         "匿名の集計だけを表示します。"
@@ -78,6 +78,8 @@ enum AureaTalkCashback {
     static let pointsPerGoal = 100.0
     static let creditsPerGoal = 0.05
 
+    static let statusURL =
+        "https://aureaswap.com/api/learning-cashback/status"
     static let summaryURL =
         "https://aureaswap.com/api/learning-cashback/summary"
     static let claimURL =
@@ -117,13 +119,13 @@ enum AureaTalkCashback {
                     contributionPoints)
         }
         var conversionLine: String {
+            // スマホAIでは仮想通貨出金をしない
+            // (2026-12-27決定): AUR換算は表示しない。
             "約"
                 + AureaTalkCashback.formatAmount(credits)
                 + "クレジット／約"
                 + AureaTalkCashback.formatAmount(points)
-                + "ポイント／約"
-                + AureaTalkCashback.formatAmount(aur)
-                + " AUR（暫定）"
+                + "ポイント（暫定）"
         }
     }
 
@@ -189,11 +191,9 @@ enum AureaTalkCashback {
         _ months: [Month]) -> String {
         let credits = months.reduce(0) { $0 + $1.credits }
         let points = months.reduce(0) { $0 + $1.points }
-        let aur = months.reduce(0) { $0 + $1.aur }
         return "約" + formatAmount(credits)
             + "クレジット／約" + formatAmount(points)
-            + "ポイント／約" + formatAmount(aur)
-            + " AUR（暫定）"
+            + "ポイント（暫定）"
     }
 
     /// Progress to the next 100 (web: 次の100までの進捗).
@@ -273,6 +273,52 @@ enum AureaTalkCashback {
         return months.sorted { $0.month > $1.month }
     }
 
+    // MARK: - Server status (measured live 2026-12-27)
+    // GET /api/learning-cashback/status -> 200
+    // {status: "preparing", granted_by_this_api:
+    // false, subscription_live: false, ...}. The
+    // sheet shows this real server state instead of
+    // assuming; only status == "available" together
+    // with granted_by_this_api == true may ever be
+    // shown as live, and the menu preparing flag is
+    // still the operator's switch, not this parse.
+    struct ServerStatus: Equatable {
+        let status: String
+        let grantedByThisApi: Bool
+        let subscriptionLive: Bool
+
+        var isLive: Bool {
+            status == "available" && grantedByThisApi
+        }
+
+        var line: String {
+            if isLive {
+                return "サーバー状態: 利用可能"
+            }
+            return "サーバー状態: 準備中"
+                + "（付与はまだ行われていません）"
+        }
+    }
+
+    /// Parse the status reply. Anything malformed is
+    /// nil (sheet keeps its honest 準備中 wording);
+    /// missing flags default to false, never true.
+    static func parseServerStatus(
+        httpStatus: Int, json: [String: Any]
+    ) -> ServerStatus? {
+        guard (200...299).contains(httpStatus),
+              let status = json["status"] as? String,
+              !status.isEmpty else { return nil }
+        return ServerStatus(
+            status: status,
+            grantedByThisApi:
+                json["granted_by_this_api"] as? Bool
+                ?? false,
+            subscriptionLive:
+                json["subscription_live"] as? Bool
+                ?? false)
+    }
+
     enum SummaryState: Equatable {
         case loaded(months: [Month], granted: Bool)
         case signInRequired
@@ -348,13 +394,11 @@ enum AureaTalkCashback {
     enum Choice: String, CaseIterable {
         case credits
         case points
-        case aur
 
         var label: String {
             switch self {
             case .credits: return "クレジット"
             case .points: return "ポイント"
-            case .aur: return "AUR"
             }
         }
     }
@@ -562,6 +606,18 @@ enum AureaTalkCashback {
 /// the server's side of learning, not this screen.
 struct AureaTalkCashbackClient {
     var signedIn: Bool { AureaKeychain.signedIn }
+
+    /// Public status probe (no sign-in needed):
+    /// real server state for the sheet header.
+    func serverStatus() async
+        -> AureaTalkCashback.ServerStatus? {
+        let reply = await request(
+            AureaTalkCashback.statusURL, method: "GET",
+            body: nil)
+        return AureaTalkCashback.parseServerStatus(
+            httpStatus: reply["http_status"] as? Int ?? 0,
+            json: reply)
+    }
 
     func summary() async
         -> AureaTalkCashback.SummaryState {

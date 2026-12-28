@@ -1,5 +1,5 @@
 // AUREA Dive build 84: connector brand logos.
-// 277 real brand marks (38 core + 233 expansion + 6 wallet/exchange) (Simple Icons official paths,
+// 277 real brand marks bundled (Simple Icons official paths,
 // same files as aureaswap.com assets/connectors/*.svg)
 // embedded as path data + brand fill color, drawn with
 // SwiftUI Path. Items without a logo keep the letter
@@ -165,7 +165,13 @@ enum AureaConnectLogos {
             pathData: "M23.277 21.3L3.939 24 .722 21.3h22.555zM7.6 19.276H3.939V0h6.052a6.653 6.653 0 0 1 6.65 6.646c0 2.234-1.108 4.204-2.799 5.418l5.418 7.211h-4.585l-4.486-5.979H7.6v5.98zm0-9.64h2.392a2.992 2.992 0 0 0 2.989-2.989 2.994 2.994 0 0 0-2.989-2.986H7.6v5.975z"),
     ]
 
-    static var count: Int { byID.count }
+    /// Logos for entries still in the catalog (189 of
+    /// 528 after the 2026-12-27 prune; marks for removed
+    /// entries stay bundled but are not counted).
+    static var count: Int {
+        let ids = Set(AureaConnectCatalog.items.map(\.id))
+        return byID.keys.filter { ids.contains($0) }.count
+    }
 
     static func logo(for id: String) -> AureaConnectLogo? {
         byID[id]

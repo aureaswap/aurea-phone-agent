@@ -435,7 +435,47 @@ enum AureaComplexOps {
         return p
     }
 
-    static func progressLines(_ plan: Plan) -> [String] {
+    /// Steps that must pass the approval card before
+    /// the plan may be submitted (send / purchase /
+    /// delete / contract / pay).
+    static func approvalSteps(_ plan: Plan) -> [Step] {
+        plan.steps.filter { needsApproval($0.kind) }
+    }
+
+    /// A plan may run only with steps, outside
+    /// emergency stop, and after the approval card
+    /// when it contains approval steps.
+    static func canRun(
+        _ plan: Plan, emergencyStopped: Bool,
+        approvalGranted: Bool
+    ) -> Bool {
+        !emergencyStopped && !plan.emergencyStop
+            && !plan.steps.isEmpty
+            && (approvalSteps(plan).isEmpty
+                || approvalGranted)
+    }
+
+    /// Step goals handed to the execution engine in
+    /// order. Secret-shaped steps are never submitted;
+    /// the caller reports how many were held back.
+    static func submissionGoals(
+        _ plan: Plan
+    ) -> (goals: [String], heldBack: Int) {
+        var goals: [String] = []
+        var held = 0
+        for step in plan.steps {
+            if AureaSharedSpace.containsSecret(step.text) {
+                held += 1
+            } else {
+                goals.append(step.text)
+            }
+        }
+        return (goals, held)
+    }
+
+    static func progressLines(
+        _ plan: Plan, preparing: Bool = true
+    ) -> [String] {
         let done = plan.steps.filter {
             $0.status == .done || $0.status == .recovered
         }.count
@@ -455,7 +495,7 @@ enum AureaComplexOps {
             head += "、見送り " + String(skipped)
         }
         if plan.emergencyStop { head += "（緊急停止中）" }
-        head += "（準備中）"
+        if preparing { head += "（準備中）" }
         var lines = [head]
         for (i, s) in plan.steps.enumerated() {
             let mark: String

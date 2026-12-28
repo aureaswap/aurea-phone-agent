@@ -15,7 +15,7 @@ expect(Cashback.signInLine.contains("ログイン後"))
 expect(Cashback.unavailableLine.contains("接続後"))
 expect(Cashback.conversionNote.contains("採用100トークン"))
 expect(Cashback.conversionNote.contains("1日の上限は貢献度50"))
-expect(Cashback.conversionNote.contains("約2 AUR"))
+expect(!Cashback.conversionNote.contains("AUR"))
 expect(Cashback.conversionNote.contains("0.05クレジット"))
 expect(!Cashback.note.contains("稼げ"))
 expect(!Cashback.conversionNote.contains("円"))
@@ -98,7 +98,7 @@ expectEqual(parsed[1].aur, 0.8)
 expectEqual(parsed[0].points, 12.5)
 expectEqual(parsed[0].aur, 0.25)
 expect(parsed[1].conversionLine.contains("暫定"))
-expect(parsed[1].conversionLine.contains("AUR"))
+expect(!parsed[1].conversionLine.contains("AUR"))
 expectEqual(
     Cashback.currentMonth(parsed, now: newYear), nil)
 expectEqual(
@@ -142,10 +142,10 @@ expectEqual(
 // Claim choices / unlock raw values match the API.
 expectEqual(
     Cashback.Choice.allCases.map(\.rawValue),
-    ["credits", "points", "aur"])
+    ["credits", "points"])
 expectEqual(
     Cashback.Choice.allCases.map(\.label),
-    ["クレジット", "ポイント", "AUR"])
+    ["クレジット", "ポイント"])
 expectEqual(
     Cashback.Unlock.allCases.map(\.rawValue),
     ["monthly_cashback", "paid_plan"])

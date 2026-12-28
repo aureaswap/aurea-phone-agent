@@ -148,17 +148,35 @@ enum AureaChatLineUi {
         "リンクプレビュー取得は準備中です（外部取得しません）"
 
     /// First http(s) URL in `text`, trailing
-    /// punctuation cut.
+    /// punctuation cut. Only ASCII URL characters
+    /// are taken, so Japanese text written right
+    /// after a URL (…/forecast/、予報発表) is never
+    /// swallowed into the link (2026-12-27 fix:
+    /// the card showed …/forecast/、… and opened
+    /// a wrong address).
     static func firstUrl(_ text: String) -> String? {
         guard let range = text.range(
-            of: #"https?://[^\s<>"'）)」]+"#,
+            of: #"https?://[A-Za-z0-9\-._~:/?#\[\]@!$&()*+,;=%]+"#,
             options: .regularExpression) else { return nil }
         var url = String(text[range])
         let tail: Set<Character> = [
-            ".", ",", "。", "、", "!", "?", "！", "？",
+            ".", ",", "!", "?", ";", ":",
         ]
-        while let last = url.last, tail.contains(last) {
-            url.removeLast()
+        while let last = url.last {
+            if tail.contains(last) {
+                url.removeLast()
+            } else if last == ")" || last == "]" {
+                // A closing bracket that only wraps
+                // the URL in the sentence is not
+                // part of it; a balanced one is.
+                let open: Character = last == ")" ? "(" : "["
+                let opens = url.filter { $0 == open }.count
+                let closes = url.filter { $0 == last }.count
+                if closes <= opens { break }
+                url.removeLast()
+            } else {
+                break
+            }
         }
         return url.count > "https://".count ? url : nil
     }

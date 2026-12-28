@@ -103,4 +103,30 @@ expect(AureaUserIdSearch.gateNotice(.readyPreparing)
 
 let userIdHubIds = Set(AureaPreparingHub.items.map(\.id))
 expect(userIdHubIds.contains("user_id_search"))
-expectEqual(AureaPreparingHub.items.count, 46)
+expectEqual(AureaPreparingHub.items.count, 44)
+
+// 2026-12-27: ID・電話番号・メールで探す（完全一致）。
+expectEqual(AureaUserIdSearch.searchTitle,
+            "ID・電話番号・メールで探す")
+expectEqual(AureaUserIdSearch.classifyQuery("vert_friend1"), .id)
+expectEqual(AureaUserIdSearch.classifyQuery("090-1234-5678"),
+            .phone)
+expectEqual(AureaUserIdSearch.classifyQuery("Name@Muse.AI"),
+            .museEmail)
+expectEqual(AureaUserIdSearch.classifyQuery(
+    "vert@aureamail.com"), .agentEmail)
+expectEqual(AureaUserIdSearch.classifyQuery(
+    "vert@example.com"), .customEmail)
+expectEqual(AureaUserIdSearch.classifyQuery("not an email@"),
+            .invalid)
+expectEqual(AureaUserIdSearch.SearchKind.museEmail.via,
+            "muse_email")
+expect(AureaUserIdSearch.validateDomain("example.com") == nil)
+expect(AureaUserIdSearch.validateDomain("aureamail.com") != nil)
+expect(AureaUserIdSearch.validateDomain("muse.ai") != nil)
+expect(AureaUserIdSearch.validateDomain("bad_domain") != nil)
+expect(AureaUserIdSearch.validateLocalPart("vert") == nil)
+expect(AureaUserIdSearch.validateLocalPart("v") != nil)
+expect(AureaUserIdSearch.emailNote.contains("完全一致"))
+expect(AureaUserIdSearch.domainNote.contains("所有確認"))
+expectEqual(AureaUserIdSearch.dnsGuide.count, 5)

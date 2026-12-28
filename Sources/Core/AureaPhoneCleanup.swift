@@ -1,20 +1,26 @@
-// スマホ容量クリーンアップ（準備中, 2026-12-26).
+// スマホ容量クリーンアップ (2026-12-26, real scan
+// wired 2026-12-27).
 // One screen that shows real storage numbers and
 // cleanup candidates, and deletes ONLY after the
 // user confirms each batch. No automatic deletion.
 //
-// Honest OS limits (shown in-app, never hidden):
-// - iOS: this app can measure total/free volume
-//   space and its OWN caches/tmp, and clear only
-//   its own caches after confirmation. It cannot
-//   clear other apps' caches, and duplicate-photo /
-//   large-file / old-download scanning needs the
-//   user's Photos/Files permission — that scan is
-//   準備中 until verified on a real device.
-// - Deleted items cannot be restored from inside
-//   the app; the warning is shown before every
-//   confirmation.
-// - Emergency stop blocks every deletion.
+// Real on-device wiring:
+// - Total/free volume space, own caches/tmp size
+//   + clear, and own-sandbox large/old files are
+//   measured and deleted for real after confirm.
+// - Duplicate-photo / large-media scan reads the
+//   photo library ONLY after the user grants
+//   Photos permission from this screen. Duplicate
+//   = same size + dimensions + creation time (a
+//   candidate, labelled as such; check before
+//   deleting). Deletion goes through
+//   PHPhotoLibrary, which shows its own system
+//   confirmation; re-scan verifies counts.
+// Honest OS limit (shown in-app): other apps'
+// caches cannot be cleared from here (Settings ->
+// General -> iPhone Storage). Deleted items
+// cannot be restored from inside the app.
+// Emergency stop blocks every deletion.
 import Foundation
 
 enum AureaPhoneCleanup {
@@ -31,11 +37,11 @@ enum AureaPhoneCleanup {
         + "確認してから削除してください。"
     static let osLimitNote =
         "iPhoneの仕様で、他のアプリのキャッシュは"
-        + "このアプリからは消せません（設定アプリから各アプリごとに消します）。"
-        + "重複写真・大きなファイル・古いダウンロードの走査は"
-        + "写真／ファイルの許可が必要で、実機確認まで準備中です。"
-        + "今すぐ実数で出せるのは、全体の容量・空き容量と"
-        + "このアプリ自身のキャッシュです。"
+        + "このアプリからは消せません（設定 → 一般 → "
+        + "iPhoneストレージから各アプリごとに消します）。"
+        + "重複写真・大きなファイルの走査は写真の許可が必要です。"
+        + "重複候補は「同じ大きさ・寸法・撮影日時」の候補です。"
+        + "消す前に中身を確認してください。"
 
     enum Category: String, Equatable, CaseIterable {
         case duplicatePhotos = "重複写真"
@@ -54,6 +60,8 @@ enum AureaPhoneCleanup {
         /// Days since last opened/modified, if known.
         var ageDays: Int? = nil
         var selected: Bool = false
+        /// PHAsset localIdentifier or own file path.
+        var locator: String? = nil
     }
 
     struct Storage: Equatable {
@@ -163,32 +171,145 @@ enum AureaPhoneCleanup {
         }
     }
 
-    /// Sample candidates, labelled as samples in UI.
-    /// Real scan results replace these after the
-    /// permission scan is verified (準備中).
-    static let sampleCandidates: [Candidate] = [
-        Candidate(id: "sample-dup-1",
-                  name: "サンプル写真（重複）",
-                  category: .duplicatePhotos,
-                  bytes: 4_200_000,
-                  contentKey: "sample-photo"),
-        Candidate(id: "sample-dup-2",
-                  name: "サンプル写真（重複・余分）",
-                  category: .duplicatePhotos,
-                  bytes: 4_200_000,
-                  contentKey: "sample-photo"),
-        Candidate(id: "sample-large-1",
-                  name: "サンプル動画ファイル",
-                  category: .largeFiles,
-                  bytes: 850_000_000),
-        Candidate(id: "sample-dl-1",
-                  name: "サンプル古いダウンロード",
-                  category: .oldDownloads,
-                  bytes: 120_000_000, ageDays: 180),
-    ]
-    static let sampleLabel =
-        "候補はサンプル表示です。実走査は準備中で、"
-        + "実在のファイルはまだ数えていません。"
+    static let scanLabel =
+        "候補はこの端末を実際に走査した実数です。"
+        + "写真・動画は許可した範囲だけ数えます。"
+    static let permissionLabel =
+        "写真の許可がまだありません。許可すると"
+        + "重複写真・大きなファイルを実際に走査します"
+        + "（端末内だけ・送信なし）。"
+    /// Rendering/scan cap: biggest candidates first.
+    static let maxCandidates = 200
+    static let largeBytes: Int64 = 100 * 1024 * 1024
+    static let ownLargeBytes: Int64 = 10 * 1024 * 1024
+
+    /// Duplicate-candidate key: size+dimensions+date.
+    static func duplicateKey(
+        bytes: Int64, width: Int, height: Int,
+        createdSeconds: Int64
+    ) -> String? {
+        guard bytes > 0, width > 0, height > 0,
+              createdSeconds > 0 else { return nil }
+        return "\(bytes)/\(width)x\(height)"
+            + "/\(createdSeconds)"
+    }
+
+    /// Raw scanned rows -> candidate list: duplicate
+    /// extras (first copy kept), large files, old
+    /// downloads; de-duplicated, biggest first.
+    static func classifyScanned(
+        _ scanned: [Candidate],
+        cap: Int = maxCandidates
+    ) -> [Candidate] {
+        var picked: [String: Candidate] = [:]
+        var order: [String] = []
+        func add(_ item: Candidate, _ category: Category) {
+            let key = item.locator ?? item.id
+            if picked[key] == nil {
+                var copy = item
+                copy = Candidate(
+                    id: copy.id, name: copy.name,
+                    category: category, bytes: copy.bytes,
+                    contentKey: copy.contentKey,
+                    ageDays: copy.ageDays,
+                    selected: copy.selected,
+                    locator: copy.locator)
+                picked[key] = copy
+                order.append(key)
+            }
+        }
+        for item in duplicateExtras(scanned) {
+            add(item, .duplicatePhotos)
+        }
+        for item in largeFiles(scanned) {
+            add(item, .largeFiles)
+        }
+        for item in oldDownloads(scanned) {
+            add(item, .oldDownloads)
+        }
+        return order.compactMap { picked[$0] }
+            .sorted { $0.bytes > $1.bytes }
+            .prefix(cap).map { $0 }
+    }
+
+    static func scanSummary(
+        _ items: [Candidate]
+    ) -> String {
+        "候補\(items.count)件・合計"
+            + formatBytes(
+                items.reduce(0) { $0 + $1.bytes })
+            + "（実走査）"
+    }
+
+    /// Own-sandbox files (no permission): large or
+    /// old files under Documents. Caches/tmp are
+    /// handled by the cache card.
+    static func ownFileCandidates() -> [Candidate] {
+        let fm = FileManager.default
+        guard let docs = fm.urls(
+            for: .documentDirectory,
+            in: .userDomainMask).first
+        else { return [] }
+        var rows: [Candidate] = []
+        let now = Date()
+        guard let walker = fm.enumerator(
+            at: docs,
+            includingPropertiesForKeys: [
+                .fileSizeKey, .contentModificationDateKey],
+            options: [.skipsHiddenFiles])
+        else { return [] }
+        for case let file as URL in walker {
+            let values = try? file.resourceValues(
+                forKeys: [.fileSizeKey,
+                          .contentModificationDateKey])
+            let bytes = Int64(values?.fileSize ?? 0)
+            let modified =
+                values?.contentModificationDate ?? now
+            let age = max(
+                0, Int(now.timeIntervalSince(modified)
+                    / 86400))
+            if bytes >= ownLargeBytes || age >= 90 {
+                rows.append(Candidate(
+                    id: file.path,
+                    name: file.lastPathComponent
+                        + "（このアプリのファイル）",
+                    category: bytes >= largeBytes
+                        ? .largeFiles : .oldDownloads,
+                    bytes: bytes, ageDays: age,
+                    locator: file.path))
+            }
+        }
+        return rows.sorted { $0.bytes > $1.bytes }
+    }
+
+    /// Delete own-sandbox files only. Paths outside
+    /// Documents are refused. Returns real counts.
+    /// Caller must have passed deleteGate == .ready.
+    static func deleteOwnFiles(
+        _ selected: [Candidate]
+    ) -> (deleted: Int, bytes: Int64, failed: Int) {
+        let fm = FileManager.default
+        let docsPath = fm.urls(
+            for: .documentDirectory,
+            in: .userDomainMask).first?.path ?? ""
+        var deleted = 0
+        var bytes: Int64 = 0
+        var failed = 0
+        for item in selected {
+            guard let path = item.locator,
+                  !docsPath.isEmpty,
+                  path.hasPrefix(docsPath + "/")
+            else { failed += 1; continue }
+            do {
+                try fm.removeItem(atPath: path)
+                deleted += 1
+                bytes += item.bytes
+            } catch {
+                failed += 1
+            }
+        }
+        return (deleted, bytes, failed)
+    }
 
     /// Real total/free volume space of this device.
     static func realStorage() -> Storage? {

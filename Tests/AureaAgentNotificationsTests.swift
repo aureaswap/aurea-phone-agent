@@ -8,8 +8,9 @@ import Foundation
 typealias Notifications = AureaAgentNotifications
 
 expect(Notifications.realItems.isEmpty)
-expect(Notifications.note.contains("実在の通知はまだ0件"))
-expect(Notifications.note.contains("実送信・実実行はしません"))
+expect(Notifications.note.contains("実通知"))
+expect(Notifications.note.contains("準備中"))
+expect(Notifications.note.contains("送信・承認・実行はしません"))
 expect(Notifications.sampleLabel.contains("サンプル"))
 expect(Notifications.realCountLine.contains("0件"))
 expectEqual(Notifications.title, "通知一覧")
@@ -165,4 +166,4 @@ expectEqual(Notifications.labels["ja"]?.first, "通知一覧")
 let notificationsHubIds =
     Set(AureaPreparingHub.items.map(\.id))
 expect(notificationsHubIds.contains("agent_notifications"))
-expectEqual(AureaPreparingHub.items.count, 46)
+expectEqual(AureaPreparingHub.items.count, 44)

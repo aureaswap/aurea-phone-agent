@@ -18,12 +18,15 @@ enum AureaOpenRooms {
     static let title = "オープンチャット"
     static let preparing = "準備中"
     static let note =
-        "テーマごとの部屋を作って、みんなで話せる入口です。"
-        + "実配線は準備中で、実在の部屋はまだ0件です。"
-        + "表示中の部屋はサンプルで、作成した部屋は"
-        + "この端末内の下書きとしてだけ残ります。送信はしません。"
+        "テーマごとの部屋で、みんなで話せる入口です。"
+        + "公式部屋は3つあります。公式部屋の下の表示は"
+        + "サンプルで、実在の部屋としては0件です。"
+        + "作成した部屋はこの端末内の下書きとしてだけ"
+        + "残り、投稿などの追加機能は準備中です。"
     static let sampleLabel =
         "サンプル表示（実在の部屋・参加者ではありません）"
+    static let inviteSearchNote =
+        "相手の招待は、ユーザーID・検索と同じ「ID・電話番号・メールで探す」完全一致検索で見つけて招待できます（Museメール・AUREAエージェントメール・所有確認済みの自分のドメインのメール含む）。"
 
     enum Visibility: String, CaseIterable {
         case `public`, invite
@@ -45,6 +48,23 @@ enum AureaOpenRooms {
         let category: String
         let sample: Bool
     }
+
+    /// Official rooms created 2026-12-27 (user order).
+    /// Posting stays preparing until SQL #682 E2E passes.
+    static let officialRooms: [Room] = [
+        Room(id: "official_android_ai", name: "AUREA android AI",
+             description: "Android版AUREA AIの使い方・不具合・要望を話す公式部屋です。",
+             visibility: .public,
+             category: "AI・テクノロジー", sample: false),
+        Room(id: "official_iphone_ai", name: "AUREA iPhone AI",
+             description: "iPhone版AUREA AIの使い方・不具合・要望を話す公式部屋です。",
+             visibility: .public,
+             category: "AI・テクノロジー", sample: false),
+        Room(id: "official_windows", name: "AUREA Windows",
+             description: "Windows版AUREAの使い方・不具合・要望を話す公式部屋です。",
+             visibility: .public,
+             category: "AI・テクノロジー", sample: false),
+    ]
 
     /// Sample rooms, always labelled. No member counts.
     static let sampleRooms: [Room] = [

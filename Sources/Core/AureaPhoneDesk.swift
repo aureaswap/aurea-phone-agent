@@ -22,7 +22,10 @@ enum AureaPhoneDesk {
     static let preparingPill = "準備中"
     static let menuLabel = "電話（準備中）"
     static let setupUSD = 9.80
-    static let callCredits = 1.0
+    static let callCreditsPerMin = 0.25
+    static let inboundCreditsPerMin = 0.20
+    static let smsSendCreditsPerSegment = 0.05
+    static let smsReceiveCreditsPerSegment = 0.04
 
     static let loginLead =
         "予定合わせも電話も支払いも、話しかけるだけで"
@@ -99,8 +102,24 @@ enum AureaPhoneDesk {
         return "月額 \(usd(monthly))・初期 \(usd(setupUSD))"
     }
 
+    /// Metered rates (decided values, display only;
+    /// real dialing/charging still preparing).
+    static func rateLine() -> String {
+        func credits(_ value: Double) -> String {
+            String(format: "%.2f", value)
+        }
+        return "AI発信 \(credits(callCreditsPerMin))"
+            + "クレジット/分・着信 "
+            + "\(credits(inboundCreditsPerMin))"
+            + "クレジット/分・SMS送信 "
+            + "\(credits(smsSendCreditsPerSegment))"
+            + "クレジット/通・SMS受信 "
+            + "\(credits(smsReceiveCreditsPerSegment))"
+            + "クレジット/通・従量制（通話は1分単位・切り上げ）。"
+    }
+
     static func callLine() -> String {
-        "1通話 \(callCredits)クレジット。"
+        rateLine()
         + "台本を確認して承認した時だけ発信します。"
     }
 
@@ -173,7 +192,7 @@ enum AureaPhoneDesk {
             sub: "AI専用番号が表示されます",
             body: "既存の形です。冒頭でAIであることを"
                 + "伝えます。台本を確認して承認した時だけ"
-                + "発信します。1通話 \(callCredits)クレジット。",
+                + "発信します。AI発信 \(callCreditsPerMin)クレジット/分・従量制。",
             guide: "国を選ぶ → 台本を確認して承認"
                 + " → AIが発信"),
     ]

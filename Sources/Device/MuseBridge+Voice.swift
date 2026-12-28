@@ -14,13 +14,14 @@ extension MuseBridge {
                    onReply: @escaping @MainActor (String) -> Void) async -> MuseVoiceOutcome {
         guard let session = activeSession, connected else { return .failed(String(localized: "Not connected to AUREA")) }
         PilotPerformance.timeline.emitEvent("Voice recording finished")
+        let sessionId = MuseVoiceNote.sideChatSessionId
         let body = await Task.detached(priority: .userInitiated) { [nodeId] in
-            MuseVoiceNote.body(nodeId: nodeId, pcm16k: pcm16k)
+            MuseVoiceNote.body(nodeId: nodeId, pcm16k: pcm16k, sessionId: sessionId)
         }.value
         guard !Task.isCancelled, activeSession === session, connected else {
             return .failed(String(localized: "Not connected to AUREA"))
         }
-        return await session.voiceTurn(body: body,
+        return await session.voiceTurn(body: body, sessionId: sessionId,
                                        onHeard: onHeard, onReply: onReply)
     }
 }
@@ -39,7 +40,8 @@ extension ActiveNoiseSession {
     static let settleAfterReply = 4.0
 
     @MainActor
-    func voiceTurn(body: Data, onHeard: @escaping @MainActor (String) -> Void,
+    func voiceTurn(body: Data, sessionId: String = MuseVoiceNote.sideChatSessionId,
+                   onHeard: @escaping @MainActor (String) -> Void,
                    onReply: @escaping @MainActor (String) -> Void) async -> MuseVoiceOutcome {
         guard let ws, let transport else { return .failed(String(localized: "Not connected to AUREA")) }
         func headers(accept: String) -> [MuseHeader] {
@@ -49,20 +51,15 @@ extension ActiveNoiseSession {
              MuseHeader(key: "accept", value: accept)]
         }
 
-        var turn = MuseChatTurn()
+        var turn = MuseChatTurn(sessionId: sessionId)
         museVoiceEventsSeen = []
         var pending = Data()
-        var subscribed = true
+        var subscribed = false
+        var activeSub: Int64?
         var lastReply: Date?
         var heardShown = ""
-        let subscription: (streamId: Int64, frames: [Data])
-        do {
-            subscription = try transport.encryptHttpRequest(method: "POST", path: "/chat/subscribe", body: Data("{}".utf8),
-                                                            headers: headers(accept: "application/x-ndjson"))
-        } catch {
-            return .failed(String(localized: "Cannot start receiving the reply"))
-        }
-        let sub = subscription.streamId
+        let subscribeBody = MuseVoiceNote.subscribeBody(sessionId: sessionId)
+
         func take(_ data: Data) {
             pending.append(data)
             while let newline = pending.firstIndex(of: 0x0A) {
@@ -80,34 +77,90 @@ extension ActiveNoiseSession {
                 }
             }
         }
-        streamHandlers[sub] = { frame in
-            switch frame.payload {
-            case .response(let resp):
-                if !(200..<300).contains(resp.status) { subscribed = false }
-                take(resp.body)
-                if resp.endBody { subscribed = false }
-            case .bodyChunk(let chunk):
-                take(chunk.data)
-                if chunk.endBody { subscribed = false }
-            case .reset:
-                subscribed = false
-            case .request, nil:
-                break
-            }
-        }
-        defer {
+
+        func closeSubscription() {
+            guard let sub = activeSub else { return }
+            activeSub = nil
+            subscribed = false
             streamHandlers.removeValue(forKey: sub)
             if let frames = try? transport.encryptReset(streamId: sub, reason: "turn over") {
                 Task { for f in frames { try? await ws.send(.data(f)) } }
             }
         }
-        do {
-            for f in subscription.frames { try await ws.send(.data(f)) }
-        } catch {
+
+        /// Opens `/chat/subscribe` and waits for the HTTP response status (200 = live, 404 = side chat not created yet, 0 = failed).
+        func openSubscription() async -> Int32 {
+            closeSubscription()
+            pending.removeAll(keepingCapacity: true)
+            let subscription: (streamId: Int64, frames: [Data])
+            do {
+                subscription = try transport.encryptHttpRequest(method: "POST", path: "/chat/subscribe", body: subscribeBody,
+                                                                headers: headers(accept: "application/x-ndjson"))
+            } catch {
+                return 0
+            }
+            let sub = subscription.streamId
+            activeSub = sub
+            subscribed = true
+            var statusCode: Int32?
+            var statusWaiter: CheckedContinuation<Int32, Never>?
+            func resolveStatus(_ code: Int32) {
+                guard statusCode == nil else { return }
+                statusCode = code
+                if let waiter = statusWaiter {
+                    statusWaiter = nil
+                    waiter.resume(returning: code)
+                }
+            }
+            streamHandlers[sub] = { frame in
+                switch frame.payload {
+                case .response(let resp):
+                    if !(200..<300).contains(resp.status) { subscribed = false }
+                    resolveStatus(resp.status)
+                    if (200..<300).contains(resp.status) { take(resp.body) }
+                    if resp.endBody { subscribed = false }
+                case .bodyChunk(let chunk):
+                    take(chunk.data)
+                    if chunk.endBody { subscribed = false }
+                case .reset:
+                    subscribed = false
+                    resolveStatus(0)
+                case .request, nil:
+                    break
+                }
+            }
+            do {
+                for f in subscription.frames { try await ws.send(.data(f)) }
+            } catch {
+                closeSubscription()
+                return 0
+            }
+            let code = await withCheckedContinuation { (waiter: CheckedContinuation<Int32, Never>) in
+                if let existing = statusCode {
+                    waiter.resume(returning: existing)
+                    return
+                }
+                statusWaiter = waiter
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(10))
+                    resolveStatus(0)
+                }
+            }
+            if !(200..<300).contains(code) {
+                closeSubscription()
+            }
+            return code
+        }
+
+        defer { closeSubscription() }
+
+        let initialSubStatus = await openSubscription()
+        let freshSideChat = !sessionId.isEmpty && initialSubStatus == 404
+        if !(200..<300).contains(initialSubStatus) && !freshSideChat {
             return .failed(String(localized: "Cannot start receiving the reply"))
         }
 
-        // The note, answered with its message id.
+        // The note, answered with its message id (creates the side chat if this is its first turn).
         let note: (streamId: Int64, frames: [Data])
         do {
             note = try transport.encryptHttpRequest(method: "POST", path: "/chat/stream", body: body,
@@ -130,6 +183,14 @@ extension ActiveNoiseSession {
         for reply in early {
             lastReply = Date()
             onReply(reply)
+        }
+
+        // First-ever turn on this side chat: now that AUREA created it, subscribe for its replies.
+        if freshSideChat {
+            let reopened = await openSubscription()
+            guard (200..<300).contains(reopened) else {
+                return .failed(String(localized: "Cannot start receiving the reply"))
+            }
         }
 
         // Replies, until AUREA has been quiet for a while after its last one.

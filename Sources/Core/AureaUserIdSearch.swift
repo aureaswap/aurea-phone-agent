@@ -18,9 +18,10 @@ enum AureaUserIdSearch {
     static let title = "ユーザーID・検索"
     static let preparing = "準備中"
     static let note =
-        "自分のユーザーIDを決めて、IDや電話番号で友達を探せる入口です。"
-        + "実配線は準備中で、実在のユーザーはまだ0件です。"
-        + "表示中の人はサンプルで、IDの重複チェックと友達申請の送信はまだしません。"
+        "ID・電話番号・メールで友達を探して申請できる入口です。"
+        + "完全一致検索のみで、一覧表示はしません。"
+        + "下のサンプル表示は実在のユーザーではなく0件です。"
+        + "自分のIDの重複チェックなど追加機能は準備中です。"
     static let sampleLabel =
         "サンプル表示（実在のユーザーではありません）"
     static let changeNote =
@@ -28,6 +29,28 @@ enum AureaUserIdSearch {
     static let phoneNote =
         "電話番号検索は本人同意制で、既定はOFFです。ONにした人だけが検索対象になり、"
         + "番号そのものは表示しません。連絡先の一括アップロードはしません。"
+    /// 2026-12-27: ID・電話番号・メールで探す（完全一致のみ）。
+    static let searchTitle = "ID・電話番号・メールで探す"
+    static let emailNote =
+        "Museのメール（名前@muse.ai）とAUREAエージェントのメール"
+        + "（名前@aureamail.com）、所有確認済みの自分のドメインのメール"
+        + "（名前@自分のドメイン）でも、完全一致で探せます。"
+        + "一覧表示や部分一致はしません。検索は1時間に20回までです。"
+        + "見つかっても相手のメールアドレスや電話番号は表示しません。"
+    static let domainNote =
+        "エージェントのメールは既定の名前@aureamail.comに加えて、"
+        + "自分のドメインでも使えます（名前@自分のドメイン）。"
+        + "DNSのTXTで所有確認が通ったドメインだけ有効になり、"
+        + "未確認の間は準備中です。他人のドメインは使えません。"
+    /// 送受信DNSの案内。値はドメインごとに発行されるため、
+    /// ここでは種類と名前だけを示し、値を捏造しない。
+    static let dnsGuide: [(String, String)] = [
+        ("所有確認 TXT", "_aurea-verify.<ドメイン> に確認用トークンを設定"),
+        ("受信 MX", "登録後に発行される受信先をMXに設定（優先度も発行値どおり）"),
+        ("送信 SPF", "登録後に発行されるSPF（TXTまたはCNAME）を設定"),
+        ("送信 DKIM", "resend._domainkey.<ドメイン> に発行された公開鍵TXTを設定"),
+        ("DMARC", "_dmarc.<ドメイン> に v=DMARC1; p=none; から開始"),
+    ]
 
     static let reserved: Set<String> = [
         "aurea", "aureadive", "admin", "official", "support",
@@ -181,6 +204,103 @@ enum AureaUserIdSearch {
         return people.filter {
             $0.phoneSearchOptIn && $0.phoneHash == phoneHash
         }
+    }
+
+
+    enum SearchKind: Equatable {
+        case id, phone, museEmail, agentEmail, customEmail, invalid
+        /// Server `via` value for friend requests.
+        var via: String {
+            switch self {
+            case .id: return "id"
+            case .phone: return "phone"
+            case .museEmail: return "muse_email"
+            case .agentEmail: return "agent_email"
+            case .customEmail: return "custom_email"
+            case .invalid: return "id"
+            }
+        }
+    }
+
+    static func normalizeEmail(_ raw: String) -> String {
+        raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+    }
+
+    /// Classify an exact-match query. Email domains decide the
+    /// route; anything else email-shaped is a custom domain.
+    static func classifyQuery(_ raw: String) -> SearchKind {
+        let q = raw.trimmingCharacters(
+            in: .whitespacesAndNewlines).lowercased()
+        if q.contains("@") {
+            let parts = q.split(separator: "@",
+                                omittingEmptySubsequences: false)
+            guard parts.count == 2, !parts[0].isEmpty,
+                  String(parts[1]) == "muse.ai"
+                      || String(parts[1]) == "aureamail.com"
+                      || validateDomain(String(parts[1])) == nil,
+                  parts[0].allSatisfy({
+                      ($0 >= "a" && $0 <= "z")
+                          || ($0 >= "0" && $0 <= "9")
+                          || $0 == "." || $0 == "_"
+                          || $0 == "-" || $0 == "+" })
+            else { return .invalid }
+            switch String(parts[1]) {
+            case "muse.ai": return .museEmail
+            case "aureamail.com": return .agentEmail
+            default: return .customEmail
+            }
+        }
+        let digits = normalizePhone(q)
+        if digits.count >= 10, digits.count <= 15,
+           q.allSatisfy({ $0.isNumber || $0 == "+"
+               || $0 == "-" || $0 == " " || $0 == "("
+               || $0 == ")" }) {
+            return .phone
+        }
+        return validateUserId(q) == nil ? .id : .invalid
+    }
+
+    static func validateDomain(_ raw: String) -> String? {
+        let d = raw.trimmingCharacters(
+            in: .whitespacesAndNewlines).lowercased()
+        let labels = d.split(separator: ".",
+                             omittingEmptySubsequences: false)
+        if labels.count < 2 || d.count > 253 {
+            return "ドメインの形を確認してください（例: example.com）。"
+        }
+        for label in labels {
+            if label.isEmpty || label.count > 63
+                || label.hasPrefix("-") || label.hasSuffix("-")
+                || !label.allSatisfy({
+                    ($0 >= "a" && $0 <= "z")
+                        || ($0 >= "0" && $0 <= "9")
+                        || $0 == "-" }) {
+                return "ドメインの形を確認してください（例: example.com）。"
+            }
+        }
+        if ["aureamail.com", "muse.ai", "aureaswap.com",
+            "aureaagent.com"].contains(d)
+            || d.hasSuffix(".aureamail.com")
+            || d.hasSuffix(".muse.ai") {
+            return "そのドメインは自分のドメインとして登録できません。"
+        }
+        return nil
+    }
+
+    static func validateLocalPart(_ raw: String) -> String? {
+        let v = raw.trimmingCharacters(
+            in: .whitespacesAndNewlines).lowercased()
+        if v.count < 3 || v.count > 30
+            || v.hasPrefix(".") || v.hasSuffix(".")
+            || v.hasPrefix("-") || v.hasSuffix("-")
+            || !v.allSatisfy({
+                ($0 >= "a" && $0 <= "z")
+                    || ($0 >= "0" && $0 <= "9")
+                    || $0 == "." || $0 == "_" || $0 == "-" }) {
+            return "名前は英数字と . _ - で3〜30文字にしてください。"
+        }
+        return nil
     }
 
     enum Gate: Equatable {

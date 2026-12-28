@@ -28,35 +28,49 @@ enum AureaKeychain {
     private static let service = "com.aurea.phoneagent"
     private static let account = "jwt"
 
+    private static func value(for account: String) -> String {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data,
+              let value = String(data: data, encoding: .utf8) else { return "" }
+        return value
+    }
+
+    private static func setValue(_ newValue: String, for account: String) {
+        let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        SecItemDelete(query as CFDictionary)
+        guard !trimmed.isEmpty, let data = trimmed.data(using: .utf8) else { return }
+        var add = query
+        add[kSecValueData as String] = data
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(add as CFDictionary, nil)
+    }
+
     static var jwt: String {
-        get {
-            let query: [String: Any] = [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: service,
-                kSecAttrAccount as String: account,
-                kSecReturnData as String: true,
-                kSecMatchLimit as String: kSecMatchLimitOne,
-            ]
-            var item: CFTypeRef?
-            guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-                  let data = item as? Data,
-                  let value = String(data: data, encoding: .utf8) else { return "" }
-            return value
-        }
-        set {
-            let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            let query: [String: Any] = [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: service,
-                kSecAttrAccount as String: account,
-            ]
-            SecItemDelete(query as CFDictionary)
-            guard !trimmed.isEmpty, let data = trimmed.data(using: .utf8) else { return }
-            var add = query
-            add[kSecValueData as String] = data
-            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            SecItemAdd(add as CFDictionary, nil)
-        }
+        get { value(for: account) }
+        set { setValue(newValue, for: account) }
+    }
+
+    /// Supabase refresh token (2026-12-27). Access tokens
+    /// expire (~1h); without this, authenticated RPCs such
+    /// as agent-mail issuance failed with a generic error
+    /// long after sign-in. Stored like the JWT, never
+    /// logged or shown.
+    static var refreshToken: String {
+        get { value(for: "refresh-token") }
+        set { setValue(newValue, for: "refresh-token") }
     }
 
     /// Build 62 phone-PC link token (same Wi-Fi pairing).
@@ -204,7 +218,8 @@ struct AureaServerClient {
                 "memory": memoryPayload,
             ]
             let reply = await postAbsolute(
-                "https://aureaswap.com/api/ai/chat", body)
+                "https://aureaswap.com/api/ai/chat", body,
+                timeout: 60)
             if let parsed = AureaChatCardReply.parse(reply) {
                 return parsed
             }
@@ -217,8 +232,17 @@ struct AureaServerClient {
                 .compactMap { $0["content"] },
             "memory": memoryPayload,
         ]
-        let reply = await postAbsolute(
-            "https://aureaswap.com/api/guest-chat", body)
+        // Build 112 (2026-12-26 offline report): guest
+        // answers can take >30s with history, and one
+        // domain failing must not read as offline.
+        var reply = await postAbsolute(
+            "https://aureaswap.com/api/guest-chat", body,
+            timeout: 60)
+        if AureaChatCardReply.parse(reply) == nil {
+            reply = await postAbsolute(
+                "https://aureaagent.com/api/guest-chat",
+                body, timeout: 60)
+        }
         let parsed = AureaChatCardReply.parse(reply)
         // No-deflection guard (2026-12-26): a canned ask-back
         // must never reach the user. Retry once with the topic
@@ -302,6 +326,26 @@ struct AureaServerClient {
         }
         return await postAbsolute(
             "https://aureaswap.com/api/agent-network",
+            body)
+    }
+
+    /// 2026-12-27 dive-social: 友達・メッセージ /
+    /// オープンチャット / ユーザーID・検索 (patch #682).
+    /// Signed-in only; while the backend is preparing the
+    /// server answers dive_social_preparing and the UI
+    /// keeps the 準備中 pill. Search is exact-match only
+    /// (ID / phone / Muse email / agent email / verified
+    /// custom-domain email); the JWT is attached in
+    /// postAbsolute and never logged.
+    func diveSocial(
+        _ body: [String: Any]
+    ) async -> [String: Any] {
+        guard AureaKeychain.signedIn else {
+            return ["ok": false,
+                    "error": "not_signed_in"]
+        }
+        return await postAbsolute(
+            "https://aureaswap.com/api/dive-social",
             body)
     }
 
@@ -410,6 +454,40 @@ struct AureaServerClient {
             timeout: 60)
     }
 
+    // Build 121: login-gated storage for agentInbox /
+    // agentNotifications / schedule (Portal APIs,
+    // storage only; saving never starts execution).
+    func phoneBackendList(
+        kind: AureaPhoneBackend.Kind) async -> [String: Any] {
+        await getAbsolute(AureaPhoneBackend.base
+            + "/api/" + kind.rawValue + "/list")
+    }
+
+    func phoneBackendSave(
+        kind: AureaPhoneBackend.Kind,
+        body: [String: Any]) async -> [String: Any] {
+        await postAbsolute(AureaPhoneBackend.base
+            + "/api/" + kind.rawValue + "/save", body)
+    }
+
+    func phoneBackendDelete(
+        kind: AureaPhoneBackend.Kind,
+        receipt: String) async -> [String: Any] {
+        await postAbsolute(AureaPhoneBackend.base
+            + "/api/" + kind.rawValue + "/delete",
+            ["receipt": receipt])
+    }
+
+    // State transition / result write-back (2026-12-28):
+    // approval relay, schedule pause/done, read marks.
+    func phoneBackendUpdate(
+        kind: AureaPhoneBackend.Kind,
+        id: String, state: String) async -> [String: Any] {
+        await postAbsolute(AureaPhoneBackend.base
+            + "/api/" + kind.rawValue + "/update",
+            ["id": id, "state": state])
+    }
+
     func result(sessionId: String, steps: Int) async {
         _ = await post("/api/phone-agent/result",
                        ["session_id": sessionId, "steps": steps])
@@ -427,6 +505,13 @@ struct AureaServerClient {
         var request = URLRequest(url: url,
                                  timeoutInterval: 30)
         request.httpMethod = "GET"
+        request.setValue("ios-app",
+                         forHTTPHeaderField: "X-Aurea-Client")
+        let jwt = AureaKeychain.jwt
+        if !jwt.isEmpty {
+            request.setValue("Bearer \(jwt)",
+                             forHTTPHeaderField: "Authorization")
+        }
         do {
             let (responseData, response) =
                 try await URLSession.shared.data(
@@ -457,6 +542,10 @@ struct AureaServerClient {
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        // Build 112: lets the server apply the app guest
+        // allowance instead of the web 5/day cap.
+        request.setValue("ios-app",
+                         forHTTPHeaderField: "X-Aurea-Client")
         let jwt = AureaKeychain.jwt
         if !jwt.isEmpty {
             request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
