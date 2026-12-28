@@ -12,6 +12,10 @@ import SwiftUI
 
 struct AureaOfficialAppStoreView: View {
     var emergencyStopped: Bool = false
+    /// Menu preparing state: list / update-check
+    /// pills follow it; real distribution and review
+    /// intake stay 準備中 either way.
+    var preparing: Bool = true
     var close: () -> Void = {}
     @State private var updateResult: [String] = []
     @State private var notice: String? = nil
@@ -28,6 +32,12 @@ struct AureaOfficialAppStoreView: View {
     }
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -44,7 +54,7 @@ struct AureaOfficialAppStoreView: View {
 
                     section(
                         AureaOfficialAppStore.officialTitle,
-                        preparing: true) {
+                        preparing: preparing) {
                         ForEach(AureaOfficialAppStore
                             .officialApps(
                                 versionName: versionName,
@@ -67,7 +77,7 @@ struct AureaOfficialAppStoreView: View {
 
                     section(
                         AureaOfficialAppStore.approvedTitle,
-                        preparing: true) {
+                        preparing: preparing) {
                         Text(AureaOfficialAppStore
                             .approvedZeroLine)
                             .font(.system(size: 14))
@@ -92,7 +102,7 @@ struct AureaOfficialAppStoreView: View {
 
                     section(
                         AureaOfficialAppStore.updateTitle,
-                        preparing: true) {
+                        preparing: preparing) {
                         Text(AureaOfficialAppStore
                             .versionLine(
                                 versionName: versionName,
@@ -150,7 +160,9 @@ struct AureaOfficialAppStoreView: View {
                 .padding(16)
             }
             .background(Aurea.navy.ignoresSafeArea())
-            .navigationTitle(AureaOfficialAppStore.title)
+            .navigationTitle(preparing
+                ? AureaOfficialAppStore.title
+                : "公式アプリと更新")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

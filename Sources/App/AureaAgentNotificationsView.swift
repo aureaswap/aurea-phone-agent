@@ -1,11 +1,10 @@
-// 通知一覧 (preparing) in-app screen. Both
-// directions in one list: agent -> user and
-// user -> agent, with filter chips, unread dots
-// and a gold frame on 入力待ち items. Real
-// notifications are 0; shown items are labelled
-// サンプル, tapping only marks read and shows the
-// detail / approval card, and reply / approve /
-// reject never send or execute anything real.
+// 通知一覧 (preparing) in-app screen. Your real
+// account notifications load for real at the top
+// (same production RPC as the web bell, mark-read
+// included). The agent<->user both-directions list
+// below is still sample only, labelled サンプル;
+// reply / approve / reject there never send or
+// execute anything real.
 import SwiftUI
 
 struct AureaAgentNotificationsView: View {
@@ -15,6 +14,11 @@ struct AureaAgentNotificationsView: View {
     /// 入力待ち・承認 (AureaAgentInboxView). This screen
     /// never approves/rejects; it only links there.
     var openInbox: () -> Void = {}
+    /// Real on-device tray (approvalWaiting /
+    /// completed recorded by the engine), shown
+    /// apart from the sample list below.
+    @ObservedObject private var prefs =
+        AureaPhonePreferences.shared
     @State private var notice: String? = nil
     @State private var items =
         AureaAgentNotifications.sampleItems
@@ -22,6 +26,8 @@ struct AureaAgentNotificationsView: View {
         AureaAgentNotifications.Filter = .all
     @State private var selectedId: String? = nil
     @State private var composer = ""
+    @State private var notifyTick = 0
+    @State private var permissionLine = "通知の許可: 確認中"
 
     private var shown: [AureaAgentNotifications.Item] {
         AureaAgentNotifications.filtered(
@@ -33,6 +39,12 @@ struct AureaAgentNotificationsView: View {
     }
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -72,6 +84,13 @@ struct AureaAgentNotificationsView: View {
                         .font(.system(size: 13))
                         .foregroundStyle(Aurea.muted)
 
+                    notifySettingsSection
+                    AureaRealFeedSection(
+                        emergencyStopped: emergencyStopped)
+                    liveTraySection
+                    AureaPhoneBackendSection(
+                        kind: .notifications,
+                        emergencyStopped: emergencyStopped)
                     filterSection
                     listSection
                     if let selected {
@@ -97,6 +116,49 @@ struct AureaAgentNotificationsView: View {
                 }
             } message: {
                 Text(notice ?? "")
+            }
+        }
+    }
+
+    /// Real tray (see AureaAgentLiveTray): real
+    /// counts, local mark-read only, no approval
+    /// decision and no send from here.
+    private var liveTraySection: some View {
+        section(AureaAgentLiveTray.trayTitle) {
+            Text(AureaAgentLiveTray.trayLine(prefs.notices))
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(Aurea.gold)
+            Text(AureaAgentLiveTray.trayNote)
+                .font(.system(size: 13))
+                .foregroundStyle(Aurea.muted)
+            ForEach(Array(prefs.notices.reversed()
+                .enumerated()), id: \.offset) { _, entry in
+                HStack(alignment: .top, spacing: 8) {
+                    Text(AureaNoticeInbox.label(entry))
+                        .font(.system(size: 14,
+                                      weight: entry.read
+                                          ? .regular : .bold))
+                        .foregroundStyle(entry.read
+                            ? Aurea.muted : .white)
+                        .frame(maxWidth: .infinity,
+                               alignment: .leading)
+                    Text(Date(timeIntervalSince1970:
+                                  entry.at),
+                         style: .time)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Aurea.muted)
+                }
+                .padding(.vertical, 4)
+            }
+            if AureaAgentLiveTray.unreadCount(
+                prefs.notices) > 0 {
+                Button(AureaAgentLiveTray
+                    .markTrayReadLabel) {
+                    prefs.markNoticesRead()
+                }
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .accessibilityIdentifier(
+                    "agent-notifications-tray-mark-read")
             }
         }
     }
@@ -289,6 +351,83 @@ struct AureaAgentNotificationsView: View {
             emergencyStopped: emergencyStopped)
         notice = AureaAgentNotifications.sendNotice(
             gate, kind: kind)
+    }
+
+    /// 通知設定 (2026-12-28): 種別別ON/OFF・音・許可・
+    /// テスト。本文は固定の汎用文のみ。プッシュは準備中。
+    private var notifySettingsSection: some View {
+        section("通知設定") {
+            Text("友達追加の申請・メッセージ受信・"
+                 + "エージェントの返信・承認待ち・作業完了を"
+                 + "アプリ通知で知らせます。通知の本文に名前や"
+                 + "メッセージ内容は入れません。音はAUREA"
+                 + "オリジナルの短い音です。アプリを閉じている"
+                 + "間のプッシュ通知は準備中です。")
+                .font(.system(size: 13))
+                .foregroundStyle(Aurea.muted)
+            Text(permissionLine)
+                .font(.system(size: 14))
+                .foregroundStyle(Aurea.gold)
+                .task {
+                    let st = await FinishNotifier.shared
+                        .settings()
+                    permissionLine = st.permission == .allowed
+                        ? "通知の許可: 許可されています"
+                        : "通知の許可: まだ許可されていません。"
+                            + "下のボタンから許可してください。"
+                }
+            ForEach(AureaDiveNotify.Kind.allCases,
+                    id: \.rawValue) { kind in
+                Toggle(kind.label + "を通知する",
+                       isOn: Binding(
+                        get: {
+                            _ = notifyTick
+                            return AureaDiveNotify
+                                .kindEnabled(kind)
+                        },
+                        set: { on in
+                            AureaDiveNotify
+                                .setKindEnabled(kind, on)
+                            notifyTick += 1
+                        }))
+                    .font(.system(size: 15))
+                    .foregroundStyle(.white)
+                    .frame(minHeight: 48)
+            }
+            Toggle("通知音を鳴らす（オリジナル音）",
+                   isOn: Binding(
+                    get: {
+                        _ = notifyTick
+                        return AureaDiveNotify.soundEnabled()
+                    },
+                    set: { on in
+                        AureaDiveNotify.setSoundEnabled(on)
+                        notifyTick += 1
+                    }))
+                .font(.system(size: 15))
+                .foregroundStyle(.white)
+                .frame(minHeight: 48)
+            Button("通知を許可する") {
+                Task {
+                    await FinishNotifier.shared.askIfNeeded()
+                    let st = await FinishNotifier.shared
+                        .settings()
+                    permissionLine = st.permission == .allowed
+                        ? "通知の許可: 許可されています"
+                        : "通知の許可: 許可されませんでした。"
+                            + "iPhoneの設定から変更できます。"
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+            Button("テスト通知を出す") {
+                FinishNotifier.shared.testNotice()
+                notice = "メッセージ受信のテスト通知を"
+                    + "出しました。出ない場合は通知の許可と"
+                    + "「メッセージ受信を通知する」を"
+                    + "確認してください。"
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+        }
     }
 
     private var emergencySection: some View {

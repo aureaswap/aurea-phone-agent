@@ -30,6 +30,12 @@ struct AureaAgentNextView: View {
     }
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Text(AureaAgentNext.title)
@@ -67,6 +73,9 @@ struct AureaAgentNextView: View {
                     .onChange(of: consent) { _, _ in save() }
                     .accessibilityIdentifier(
                         "agent-next-consent")
+                AureaPhoneBackendSection(
+                    kind: .schedule,
+                    emergencyStopped: safety.emergencyStopped)
                 timelineSection
                 calendarSection
                 opSection

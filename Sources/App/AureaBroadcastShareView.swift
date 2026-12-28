@@ -142,6 +142,12 @@ struct AureaBroadcastShareView: View {
     var close: () -> Void
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 8) {

@@ -103,6 +103,12 @@ struct AureaAutoLearnView: View {
     }
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {

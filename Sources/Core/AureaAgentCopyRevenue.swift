@@ -14,6 +14,90 @@ enum AureaAgentCopyRevenue {
     static let holdDays = 30             // proposal
     static let minPayoutCredits = 10     // proposal
 
+    // MARK: - Sheet display (2026-12-27)
+    // Measured live 2026-12-27: /api/preparing/status
+    // (200) has no copy-revenue key and no dedicated
+    // copy-revenue endpoint was found; the nearest
+    // receiver, /api/agent-creator-rebate/status, is a
+    // different scheme and also preparing with
+    // granted_by_this_api: false. Rates below stay
+    // proposals until the operator decides, so the
+    // sheet only explains and simulates — publishing,
+    // copying and payout do not execute yet.
+    static let title = "コピー収益分配"
+    static let preparing = "準備中"
+    static let note =
+        "エージェントを公開し、他の人がコピーして"
+        + "有料で使われたときに、その実売上を作成者と"
+        + "コピー元へ分配する仕組みです。分配率は"
+        + "まだ提案段階で未確定です。無料クレジットや"
+        + "自分自身の利用では分配は発生しません。"
+    static let proposalNote =
+        "下の数字はすべて提案です。確定した料率では"
+        + "ありません。試算しても残高には入りません。"
+
+    static var proposalLines: [String] {
+        [
+            "プラットフォーム: \(platformBps / 100)%（提案）",
+            "直接の作成者: \(directCreatorBps / 100)%（提案）",
+            "コピー元への分配プール: "
+                + "\(lineagePoolBps / 100)%（提案・最大"
+                + "\(lineageMaxDepth)世代）",
+            "保留期間: \(holdDays)日（提案）",
+            "最低受け取り額: \(minPayoutCredits)"
+                + "クレジット（提案）",
+        ]
+    }
+
+    /// Simulation input guard: whole credits only,
+    /// bounded so the split math cannot overflow.
+    static func normalizedGross(_ raw: String) -> Int? {
+        let trimmed = raw.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        guard let value = Int(trimmed),
+              (0...1_000_000).contains(value) else {
+            return nil
+        }
+        return value
+    }
+
+    /// One-creator simulation (no lineage): the same
+    /// split() the real payout would use, labelled as
+    /// a trial calculation by the sheet.
+    static func simulate(grossCredits: Int) -> Split {
+        let agent = Agent(
+            agentId: "simulation-agent",
+            creatorId: "simulation-creator",
+            published: true)
+        return split(
+            agent: agent, agents: [:],
+            payerId: "simulation-payer",
+            grossCredits: grossCredits)
+    }
+
+    static func reasonText(_ reason: String) -> String {
+        switch reason {
+        case "ok":
+            return "実売上があった場合の試算です。"
+        case "no_real_revenue":
+            return "分配できる実売上がありません。"
+        case "self_dealing":
+            return "自分自身の利用では作成者分配は"
+                + "発生しません。"
+        case "not_published":
+            return "公開されていないエージェントは"
+                + "コピーできません。"
+        case "own_agent":
+            return "自分のエージェントはコピー対象外です。"
+        case "copy_not_allowed":
+            return "作成者がコピーを許可していません。"
+        case "creator_approval_needed":
+            return "作成者の承認が必要です。"
+        default:
+            return "準備中です。"
+        }
+    }
+
     struct Agent {
         let agentId: String
         let creatorId: String

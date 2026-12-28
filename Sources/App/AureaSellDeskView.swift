@@ -31,6 +31,12 @@ struct AureaSellDeskView: View {
     private let defaults = UserDefaults.standard
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Text(AureaRunAi.title)
@@ -343,7 +349,7 @@ struct AureaSellDeskView: View {
     // ④ 販売デスク
     private var deskSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            heading("販売デスク", icon: "storefront")
+            heading("販売サポート", icon: "storefront")
             deskLine(AureaSalesDesk.todayLine(
                 draftTitle: draft?.title))
             deskLine(AureaSalesDesk.priceSuggestion(

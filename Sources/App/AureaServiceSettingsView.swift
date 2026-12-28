@@ -37,6 +37,12 @@ struct AureaServiceSettingsView: View {
     @State private var platformHasKey: [String: Bool] = [:]
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 6) {

@@ -26,7 +26,7 @@
 #include "hal/usb_serial_jtag_ll.h"
 #endif
 
-static const char *TAG = "musedive.console";
+static const char *TAG = "aurea-dive.console";
 
 #define CONSOLE_LINE_MAX 64
 #define RX_BUFFER 256   /* the UART driver wants more than its 128-byte hardware FIFO */

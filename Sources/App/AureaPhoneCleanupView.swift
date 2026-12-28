@@ -1,12 +1,14 @@
-// スマホ容量クリーンアップ（準備中）in-app screen.
-// Real total/free space and this app's own cache
-// size are measured on-device; clearing own cache
-// runs only after explicit confirmation. Duplicate
-// photos / large files / old downloads are sample
-// candidates until the permission scan is verified
-// on a real device. Other apps' caches cannot be
-// cleared from here (iOS limit, stated in-app).
-// No automatic deletion, ever.
+// スマホ容量クリーンアップ in-app screen
+// (real scan wired 2026-12-27).
+// Real total/free space, own cache and own files
+// are measured on-device. Duplicate / large photo
+// scan reads the library only after Photos
+// permission; deletion runs only after in-app
+// confirmation plus the system Photos dialog.
+// Other apps' caches cannot be cleared from here
+// (iOS limit, stated in-app). No automatic
+// deletion, ever.
+import Photos
 import SwiftUI
 
 struct AureaPhoneCleanupView: View {
@@ -17,8 +19,12 @@ struct AureaPhoneCleanupView: View {
         AureaPhoneCleanup.Storage? = nil
     @State private var ownCache: Int64 = 0
     @State private var candidates:
-        [AureaPhoneCleanup.Candidate] =
-        AureaPhoneCleanup.sampleCandidates
+        [AureaPhoneCleanup.Candidate] = []
+    @State private var scanning = false
+    @State private var photoAccess:
+        PHAuthorizationStatus =
+        PHPhotoLibrary.authorizationStatus(
+            for: .readWrite)
     @State private var confirmDelete = false
     @State private var confirmCache = false
 
@@ -27,6 +33,12 @@ struct AureaPhoneCleanupView: View {
     }
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -70,6 +82,7 @@ struct AureaPhoneCleanupView: View {
                     storageSection
                     cacheSection
                     candidateSection
+                    memorySection
                 }
                 .padding(16)
             }
@@ -182,9 +195,43 @@ struct AureaPhoneCleanupView: View {
 
     private var candidateSection: some View {
         section("クリーンアップ候補") {
-            Text(AureaPhoneCleanup.sampleLabel)
+            Text(AureaPhoneCleanup.scanLabel)
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(Aurea.gold)
+            Text(photoAccess == .authorized
+                 || photoAccess == .limited
+                 ? "写真の許可：あり（実走査できます）"
+                 : AureaPhoneCleanup.permissionLabel)
+                .font(.system(size: 13))
+                .foregroundStyle(Aurea.muted)
+            Text(scanning
+                 ? "走査中…（端末内だけ）"
+                 : AureaPhoneCleanup
+                    .scanSummary(candidates))
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(.white)
+            Button("写真の許可をして実際に走査する") {
+                requestAndScan()
+            }
+            .font(.system(size: 16, weight: .bold))
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .disabled(scanning)
+            .accessibilityIdentifier(
+                "phone-cleanup-scan-photos")
+            Button("許可なしで走査する（このアプリの分だけ）") {
+                scan(includePhotos: false)
+            }
+            .font(.system(size: 15, weight: .bold))
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .disabled(scanning)
+            .accessibilityIdentifier(
+                "phone-cleanup-scan-own")
+            if candidates.isEmpty && !scanning {
+                Text("候補は0件です。「実際に走査する」で"
+                     + "この端末を数えます。")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Aurea.muted)
+            }
             ForEach(
                 AureaPhoneCleanup.Category.allCases,
                 id: \.rawValue) { category in
@@ -247,7 +294,7 @@ struct AureaPhoneCleanupView: View {
                         .selectedBytes(candidates)))
                 .font(.system(size: 14))
                 .foregroundStyle(Aurea.muted)
-            Button("確認して選んだ分を削除（準備中）") {
+            Button("確認して選んだ分を削除する") {
                 let gate = AureaPhoneCleanup.deleteGate(
                     selectedCount: selectedCount,
                     userConfirmed: false,
@@ -274,6 +321,113 @@ struct AureaPhoneCleanupView: View {
         }
     }
 
+    private func requestAndScan() {
+        let status = PHPhotoLibrary
+            .authorizationStatus(for: .readWrite)
+        photoAccess = status
+        if status == .authorized || status == .limited {
+            scan(includePhotos: true)
+            return
+        }
+        PHPhotoLibrary.requestAuthorization(
+            for: .readWrite) { newStatus in
+            DispatchQueue.main.async {
+                photoAccess = newStatus
+                if newStatus == .authorized
+                    || newStatus == .limited {
+                    scan(includePhotos: true)
+                } else {
+                    notice = AureaPhoneCleanup
+                        .permissionLabel
+                        + "設定アプリから許可できます。"
+                    scan(includePhotos: false)
+                }
+            }
+        }
+    }
+
+    private func scan(includePhotos: Bool) {
+        guard !scanning else { return }
+        scanning = true
+        DispatchQueue.global(qos: .userInitiated)
+            .async {
+                var scanned = AureaPhoneCleanup
+                    .ownFileCandidates()
+                if includePhotos {
+                    scanned.append(
+                        contentsOf: photoCandidates())
+                }
+                var classified = AureaPhoneCleanup
+                    .classifyScanned(scanned)
+                // Own files under the media large bar
+                // stay listed (real + deletable).
+                let seen = Set(classified.map {
+                    $0.locator ?? $0.id
+                })
+                for own in AureaPhoneCleanup
+                    .ownFileCandidates()
+                where !seen.contains(
+                    own.locator ?? own.id) {
+                    classified.append(own)
+                }
+                let result = Array(classified
+                    .sorted { $0.bytes > $1.bytes }
+                    .prefix(
+                        AureaPhoneCleanup.maxCandidates))
+                DispatchQueue.main.async {
+                    candidates = result
+                    scanning = false
+                    refresh()
+                }
+            }
+    }
+
+    /// Real photo/video rows from the library.
+    /// Size comes from the asset resources; no
+    /// image data is loaded or uploaded.
+    private func photoCandidates()
+        -> [AureaPhoneCleanup.Candidate] {
+        var rows: [AureaPhoneCleanup.Candidate] = []
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(
+            key: "creationDate", ascending: false)]
+        let assets = PHAsset.fetchAssets(
+            with: options)
+        assets.enumerateObjects { asset, _, _ in
+            let resources = PHAssetResource
+                .assetResources(for: asset)
+            let bytes = resources.reduce(Int64(0)) {
+                sum, resource in
+                sum + Int64((resource.value(
+                    forKey: "fileSize") as? NSNumber)?
+                    .int64Value ?? 0)
+            }
+            if bytes <= 0 { return }
+            let created = asset.creationDate.map {
+                Int64($0.timeIntervalSince1970)
+            } ?? 0
+            let age = asset.creationDate.map {
+                max(0, Int(Date()
+                    .timeIntervalSince($0) / 86400))
+            }
+            rows.append(AureaPhoneCleanup.Candidate(
+                id: asset.localIdentifier,
+                name: resources.first?
+                    .originalFilename ?? "写真・動画",
+                category: .largeFiles,
+                bytes: bytes,
+                contentKey: AureaPhoneCleanup
+                    .duplicateKey(
+                        bytes: bytes,
+                        width: asset.pixelWidth,
+                        height: asset.pixelHeight,
+                        createdSeconds: created),
+                ageDays: age,
+                locator: asset.localIdentifier))
+        }
+        return rows
+    }
+
     private func deleteSelected(confirmed: Bool) {
         let gate = AureaPhoneCleanup.deleteGate(
             selectedCount: selectedCount,
@@ -283,14 +437,53 @@ struct AureaPhoneCleanupView: View {
             notice = AureaPhoneCleanup.gateNotice(gate)
             return
         }
-        // Sample candidates only: real file deletion
-        // stays 準備中 until the permission scan is
-        // verified on a real device. Nothing real
-        // is deleted here.
-        let removed = candidates.filter(\.selected)
-        candidates.removeAll { $0.selected }
-        notice = "サンプル候補\(removed.count)件を一覧から外しました。"
-            + "実ファイルの削除は準備中で、まだ実行していません。"
+        let selected = candidates.filter(\.selected)
+        let ownFiles = selected.filter {
+            ($0.locator ?? "").hasPrefix("/")
+        }
+        let photoIds = selected
+            .filter { !($0.locator ?? "")
+                .hasPrefix("/") }
+            .compactMap(\.locator)
+        var message = ""
+        if !ownFiles.isEmpty {
+            let result = AureaPhoneCleanup
+                .deleteOwnFiles(ownFiles)
+            message += "このアプリのファイルを"
+                + "\(result.deleted)件・"
+                + AureaPhoneCleanup
+                    .formatBytes(result.bytes)
+                + "削除しました。"
+            if result.failed > 0 {
+                message += "削除できなかった分："
+                    + "\(result.failed)件。"
+            }
+        }
+        if photoIds.isEmpty {
+            notice = message
+            scan(includePhotos:
+                photoAccess == .authorized
+                || photoAccess == .limited)
+            return
+        }
+        // System Photos dialog is the final confirm.
+        let assets = PHAsset.fetchAssets(
+            withLocalIdentifiers: photoIds, options: nil)
+        PHPhotoLibrary.shared().performChanges({
+            PHAssetChangeRequest.deleteAssets(assets)
+        }) { success, _ in
+            DispatchQueue.main.async {
+                notice = message
+                    + (success
+                       ? "写真・動画\(photoIds.count)件を"
+                         + "削除しました。再走査で実数を"
+                         + "確認してください。"
+                       : "写真・動画の削除は実行されません"
+                         + "でした（確認画面で止めたか、"
+                         + "許可がありません）。")
+                scan(includePhotos: true)
+            }
+        }
     }
 
     private func clearCache(confirmed: Bool) {
@@ -307,6 +500,32 @@ struct AureaPhoneCleanupView: View {
         notice = "このアプリのキャッシュを"
             + AureaPhoneCleanup.formatBytes(removed)
             + "消しました。空き容量は再測定済みです。"
+    }
+
+    // AI memory diagnosis (2026-12-27): diagnose first,
+    // never delete automatically. Per-agent buckets;
+    // moves back up first, verify destination, then
+    // remove source. Keep-as-is items are recorded and
+    // not flagged again. On-device wiring is preparing.
+    private var memorySection: some View {
+        section("AI記憶メモリの診断・クリーン（準備中）") {
+            Text("置き場所の違い・二重持ち・矛盾・"
+                 + "古い情報・残骸を診断して表で示し、"
+                 + "消すかどうかは本人が選びます。"
+                 + "勝手には消しません。")
+                .font(.system(size: 14))
+                .foregroundStyle(Aurea.muted)
+            Text("記憶は共通とエージェント別に分けて"
+                 + "保存します。移すときは先に"
+                 + "バックアップを取り、移し先へ書けた"
+                 + "ことを確認してから元を消します。")
+                .font(.system(size: 14))
+                .foregroundStyle(Aurea.muted)
+            Text("秘密情報らしいものは件数だけ示し、"
+                 + "内容は表示・複写・記録しません。")
+                .font(.system(size: 13))
+                .foregroundStyle(Aurea.gold)
+        }
     }
 
     private func section<Content: View>(

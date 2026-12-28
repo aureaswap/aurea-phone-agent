@@ -58,6 +58,12 @@ struct AureaPhoneDeskView: View {
     @State private var callModeNotice: String? = nil
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         VStack(spacing: 0) {
             AureaDiveBrandHeader()
                 .padding(.horizontal,

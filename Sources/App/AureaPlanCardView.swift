@@ -67,8 +67,12 @@ struct AureaPlanCardView: View {
                 bar(fraction: Double(pct) / 100.0,
                     identifier: "plan-card-weekly-bar")
             } else {
+                bar(fraction: 0,
+                    identifier: "plan-card-weekly-bar")
                 Text(state?.weeklyMessage
-                     ?? "無料プランを確認しています…")
+                     ?? (state?.signedIn == false
+                         ? "サインインすると使用率が見えます"
+                         : "無料プランを確認しています…"))
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.ink2)
                     .lineLimit(2)
@@ -108,10 +112,9 @@ struct AureaPlanCardView: View {
                 .padding(.top, 3)
                 .accessibilityIdentifier(
                     "plan-card-additional-sub")
-            if let pct = state?.additionalUsedPct {
-                bar(fraction: Double(pct) / 100.0,
-                    identifier: "plan-card-additional-bar")
-            }
+            bar(fraction: Double(
+                    state?.additionalUsedPct ?? 0) / 100.0,
+                identifier: "plan-card-additional-bar")
 
             Divider().padding(.vertical, 12)
 
@@ -152,12 +155,11 @@ struct AureaPlanCardView: View {
                 .foregroundStyle(Theme.ink2)
                 .lineLimit(2)
                 .padding(.top, 2)
-            if let count = state?.inviteCount {
-                bar(fraction: Double(
-                        min(count, AureaPlanCard.inviteCap))
-                        / Double(AureaPlanCard.inviteCap),
-                    identifier: "plan-card-invite-bar")
-            }
+            bar(fraction: Double(
+                    min(state?.inviteCount ?? 0,
+                        AureaPlanCard.inviteCap))
+                    / Double(AureaPlanCard.inviteCap),
+                identifier: "plan-card-invite-bar")
             if let openInvite {
                 Button(action: openInvite) {
                     Text("招待コードを見る")
@@ -194,21 +196,10 @@ struct AureaPlanCardView: View {
                             Color.black.opacity(0.45),
                             lineWidth: 1))
                 }
-                .foregroundStyle(Color(red: 0x23 / 255,
-                                       green: 0x1A / 255,
-                                       blue: 0x04 / 255))
-                .frame(maxWidth: .infinity, minHeight: 46)
-                .background(LinearGradient(
-                    colors: [Color(red: 1.0,
-                                   green: 0xE0 / 255,
-                                   blue: 0x8A / 255),
-                             Color(red: 1.0,
-                                   green: 0xB5 / 255,
-                                   blue: 0x2E / 255)],
-                    startPoint: .leading,
-                    endPoint: .trailing),
-                    in: RoundedRectangle(cornerRadius: 16,
-                                         style: .continuous))
+                .foregroundStyle(Color(red: 110 / 255,
+                                       green: 168 / 255,
+                                       blue: 1.0))
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -257,8 +248,12 @@ struct AureaPlanCardView: View {
                 Capsule().fill(Theme.ink.opacity(0.12))
                 Capsule()
                     .fill(LinearGradient(
-                        colors: [AureaReadable.purple,
-                                 AureaReadable.gold],
+                        colors: [Color(red: 59 / 255,
+                                       green: 130 / 255,
+                                       blue: 246 / 255),
+                                 Color(red: 96 / 255,
+                                       green: 165 / 255,
+                                       blue: 250 / 255)],
                         startPoint: .leading,
                         endPoint: .trailing))
                     .frame(width: geo.size.width

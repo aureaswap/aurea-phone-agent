@@ -22,6 +22,12 @@ struct AureaServiceHubView: View {
     private let client = AureaServiceHubClient()
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -98,6 +104,90 @@ struct AureaServiceHubView: View {
                             InstrumentKey(fill: Aurea.gold))
                         .accessibilityIdentifier(
                             "auto-affiliate-open")
+                    }
+
+                    section("仮想デビットカード",
+                            preparing: true) {
+                        // Card visual only. No issuance,
+                        // no charge, no real number.
+                        VStack(alignment: .leading,
+                               spacing: 10) {
+                            HStack {
+                                Text("AUREA")
+                                    .font(.system(
+                                        size: 18,
+                                        weight: .heavy))
+                                    .foregroundStyle(
+                                        Aurea.gold)
+                                Spacer()
+                                Text("準備中")
+                                    .font(.system(
+                                        size: 12,
+                                        weight: .bold))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(
+                                        Capsule().fill(
+                                            Color.purple
+                                                .opacity(0.85)))
+                                    .foregroundStyle(.white)
+                            }
+                            Text("•••• •••• •••• ••••")
+                                .font(.system(
+                                    size: 17,
+                                    weight: .semibold,
+                                    design: .monospaced))
+                                .foregroundStyle(.white)
+                            Text("VIRTUAL DEBIT")
+                                .font(.system(size: 11,
+                                              weight: .bold))
+                                .foregroundStyle(
+                                    Aurea.muted)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity,
+                               alignment: .leading)
+                        .background(
+                            RoundedRectangle(
+                                cornerRadius: 16)
+                                .fill(LinearGradient(
+                                    colors: [
+                                        Color(red: 0.05,
+                                              green: 0.06,
+                                              blue: 0.16),
+                                        Color(red: 0.24,
+                                              green: 0.10,
+                                              blue: 0.42)],
+                                    startPoint: .topLeading,
+                                    endPoint:
+                                        .bottomTrailing))
+                                .overlay(
+                                    RoundedRectangle(
+                                        cornerRadius: 16)
+                                        .stroke(
+                                            Aurea.gold
+                                                .opacity(0.7),
+                                            lineWidth: 1.5)))
+                        .accessibilityIdentifier(
+                            "virtual-debit-card")
+                        Text("アプリ内で使える仮想"
+                             + "デビットカードを準備中です。"
+                             + "まだ発行・課金は"
+                             + "行っていません。")
+                            .font(.system(size: 13))
+                            .foregroundStyle(Aurea.muted)
+                        Button("デビットカード申請ページを開く"
+                               + "（準備中）") {
+                            if let url = URL(string:
+                                "https://tools.aureaswap.com/card") {
+                                openURL(url)
+                            }
+                        }
+                        .font(.system(size: 14,
+                                      weight: .semibold))
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier(
+                            "virtual-debit-apply")
                     }
 
                     AureaServiceApplySection(

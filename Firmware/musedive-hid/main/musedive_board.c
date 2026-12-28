@@ -12,7 +12,7 @@
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
-static const char *TAG = "musedive.board";
+static const char *TAG = "aurea-dive.board";
 
 #define TICK_MS 50
 #define RELEASE_READS 3        /* 150 ms of high reads before a let-go counts: a bounce or a slipping finger is no let-go */

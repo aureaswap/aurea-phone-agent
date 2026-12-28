@@ -64,11 +64,17 @@ final class FinishNotifier: NSObject, UNUserNotificationCenterDelegate {
         let text = FinishNotice.text(ok: ok, reply: reply)
         let content = UNMutableNotificationContent()
         content.title = text.title
-        // Build 38: notification copy never carries a secret.
-        content.body = AureaSecretRedactor.redact(text.body)
+        // 2026-12-28: generic body only (reply text,
+        // names and secrets never enter a notification).
+        content.body = AureaDiveNotify.Kind.done.body
         content.threadIdentifier = FinishNotice.thread
         content.interruptionLevel = .active
-        content.sound = sound ? .default : nil
+        content.sound = sound
+            && AureaDiveNotify.soundEnabled()
+            ? UNNotificationSound(
+                named: UNNotificationSoundName(
+                    AureaDiveNotify.soundName))
+            : nil
         let request = UNNotificationRequest(identifier: FinishNotice.identifier, content: content, trigger: nil)
         posting = Task {
             do {
@@ -81,34 +87,44 @@ final class FinishNotifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// Engine approval/finish local notice (2026-12-21, Android
-    /// AgentNotifier parity). Distinct identifiers so the
-    /// command-finish clear() never removes these. No server
-    /// push (APNs) yet — local only, 準備中 for push.
-    func postAgentNotice(id: String, title: String, body: String) {
+    /// Dive kind notice (2026-12-28): per-kind ON/OFF,
+    /// fixed generic body (no names / message text /
+    /// secrets), original in-house sound. Local only;
+    /// APNs push stays 準備中.
+    func postKind(_ kind: AureaDiveNotify.Kind) {
+        guard AureaDiveNotify.kindEnabled(kind) else { return }
         let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = AureaSecretRedactor.redact(body)
+        content.title = kind.title
+        content.body = kind.body
         content.threadIdentifier = FinishNotice.thread
         content.interruptionLevel = .active
-        content.sound = .default
+        content.sound = AureaDiveNotify.soundEnabled()
+            ? UNNotificationSound(
+                named: UNNotificationSoundName(
+                    AureaDiveNotify.soundName))
+            : nil
         let request = UNNotificationRequest(
-            identifier: id, content: content, trigger: nil)
+            identifier: kind.identifier,
+            content: content, trigger: nil)
         Task { try? await center.add(request) }
     }
 
+    func postFriendRequest() { postKind(.friendRequest) }
+    func postMessageReceived() { postKind(.message) }
+    func postAgentReply() { postKind(.agentReply) }
+    func testNotice() { postKind(.message) }
+
+    /// Label/reason are never put in the body any more
+    /// (generic text only); kept for callers.
     func postApprovalNeeded(label: String) {
-        let text = AureaChatReply.approvalNotice(label: label)
-        postAgentNotice(id: "aurea-agent-approval",
-                        title: text.title, body: text.body)
+        postKind(.approval)
     }
 
     func postEngineFinished(reason: String) {
-        // Build 38: completion only; other endings are silent.
-        guard let text = AureaChatReply.finishNotice(
-            reason: reason) else { return }
-        postAgentNotice(id: "aurea-agent-finish",
-                        title: text.title, body: text.body)
+        // Build 38: completion only; other endings silent.
+        guard AureaChatReply.finishNotice(
+            reason: reason) != nil else { return }
+        postKind(.done)
     }
 
     func trace(ok: Bool, via: String, sound: Bool, settings: Settings) {

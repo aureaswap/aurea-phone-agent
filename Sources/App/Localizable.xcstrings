@@ -41,12 +41,12 @@
         }
       }
     },
-    "%@ lets AUREA see this iPhone and operate it. Each step gets a ✓ when it is done.": {
+    "%@ lets Muse see this iPhone and operate it. Each step gets a ✓ when it is done.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ は、AUREA がこの iPhone を見て操作するための道具です。済んだものから ✓ が付きます。"
+            "value": "%@ は、Muse がこの iPhone を見て操作するための道具です。済んだものから ✓ が付きます。"
           }
         }
       }
@@ -77,6 +77,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@。%2$@（丸ボタンでやめられます）"
+          }
+        }
+      }
+    },
+    "1. Send the Muse Pair link to your Mac via AirDrop, open Muse Pair, and choose the MuseDive tab.\n2. Pair MG-mac in the iPhone Muse app and tap “Use current connection” (no Wi-Fi password needed).\n3. Scan the QR code shown on your Mac.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. 下のボタンからAirDrop等でMacへダウンロードリンクを送り、Muse Pairを開いて「MuseDive」タブを選びます。\n2. iPhoneの公式Museアプリで「MG-mac」を選び、Wi-Fi画面で「Use current connection」をタップします（パスワード不要）。\n3. Mac画面に出たQRコードを下のボタンから読み取ります。"
           }
         }
       }
@@ -121,27 +131,27 @@
         }
       }
     },
-    "A call with AUREA on another device is cut off. No voice or screen is sent, and the call is hung up as soon as it starts.": {
+    "A call with Muse on another device is cut off. No voice or screen is sent, and the call is hung up as soon as it starts.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ほかの端末で AUREA と通話中だと、その通話は切れます。声や画面は送らず、通話が始まったらすぐに切ります。"
+            "value": "ほかの端末で Muse と通話中だと、その通話は切れます。声や画面は送らず、通話が始まったらすぐに切ります。"
           }
         }
       }
     },
-    "A call with AUREA on another device will be cut off. Check anyway?": {
+    "A call with Muse on another device will be cut off. Check anyway?": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ほかの端末で AUREA と通話中だと、その通話は切れます。確かめますか？"
+            "value": "ほかの端末で Muse と通話中だと、その通話は切れます。確かめますか？"
           }
         }
       }
     },
-    "A longer Auto-Lock keeps the screen from locking while AUREA AI waits, so sharing does not stop": {
+    "A longer Auto-Lock keeps the screen from locking while MuseDive waits, so sharing does not stop": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -181,12 +191,42 @@
         }
       }
     },
+    "All steps": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一覧を見る"
+          }
+        }
+      }
+    },
     "Allow": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "許可する"
+          }
+        }
+      }
+    },
+    "Allow Bluetooth access for MuseDive in Settings.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定でMuseDiveのBluetoothアクセスを許可してください。"
+          }
+        }
+      }
+    },
+    "Allow camera access for MuseDive in Settings to scan the QR code.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QRコードを読み取るには、設定でMuseDiveのカメラアクセスを許可してください。"
           }
         }
       }
@@ -201,6 +241,26 @@
         }
       }
     },
+    "Already have pairing JSON? Paste it": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペアリングJSONを持っている場合はこちら"
+          }
+        }
+      }
+    },
+    "Already have pairing JSON? Paste it directly.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すでにペアリングJSONを持っている場合はそのまま貼り付けます。"
+          }
+        }
+      }
+    },
     "Already set ✓": {
       "localizations": {
         "ja": {
@@ -211,22 +271,22 @@
         }
       }
     },
-    "Also stops screen sharing and waiting for AUREA": {
+    "Also stops screen sharing and waiting for Muse": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面の共有と AUREA の待機も止めます"
+            "value": "画面の共有と Muse の待機も止めます"
           }
         }
       }
     },
-    "An ESP32 board (Cardputer, Stack-chan, …) running the AUREA AI firmware is AUREA's hands: it moves the pointer and types. Turn it on and choose it in %@. It gets a ✓ once it has connected.": {
+    "An ESP32 board (Cardputer, Stack-chan, …) running the MuseDive firmware is Muse's hands: it moves the pointer and types. Turn it on and choose it in %@. It gets a ✓ once it has connected.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA AI のファームを入れた ESP32 ボード（Cardputer・スタックチャンなど）が AUREA の手になり、ポインタを動かして文字を打ちます。電源を入れて、%@ で選んでください。一度つながると ✓ が付きます。"
+            "value": "MuseDive のファームを入れた ESP32 ボード（Cardputer・スタックチャンなど）が Muse の手になり、ポインタを動かして文字を打ちます。電源を入れて、%@ で選んでください。一度つながると ✓ が付きます。"
           }
         }
       }
@@ -251,12 +311,22 @@
         }
       }
     },
-    "Anyone who can talk to the same AUREA can operate this iPhone, from other devices too (the AUREA app, Stack-chan).": {
+    "Anyone who can talk to the same Muse can operate this iPhone, from other devices too (the Muse app, Stack-chan).": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "同じ AUREA に話しかけられる人は、ほかの端末（AUREA アプリやスタックチャン）からでもこの iPhone を操作できます。"
+            "value": "同じ Muse に話しかけられる人は、ほかの端末（Muse アプリやスタックチャン）からでもこの iPhone を操作できます。"
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "戻る"
           }
         }
       }
@@ -277,6 +347,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "ひとつ前へ"
+          }
+        }
+      }
+    },
+    "Because an iPhone cannot pair with itself over Bluetooth, choose how to run the one-time 1-minute pairing, then tap Next.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone1台同士ではBluetooth接続できないため、初回1分間のペアリング方法を選んで「次へ」を押してください。"
+          }
+        }
+      }
+    },
+    "Because an iPhone cannot pair with itself over Bluetooth, use a Mac, Windows PC, or a second phone for a one-time 1-minute setup.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone1台同士ではBluetooth接続できないため、初回だけMac・Windows・別スマホのいずれかを使って約1分でつなぎます。"
+          }
+        }
+      }
+    },
+    "Because an iPhone cannot pair with itself over Bluetooth, use either your Mac or a second phone for a one-time 1-minute setup.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone1台同士ではBluetooth接続できないため、初回だけMacか別スマホを使って約1分でつなぎます。"
           }
         }
       }
@@ -331,22 +431,22 @@
         }
       }
     },
-    "Cannot connect to AUREA: %@": {
+    "Cannot connect to Muse: %@": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA に接続できません: %@"
+            "value": "Muse に接続できません: %@"
           }
         }
       }
     },
-    "Cannot connect to the AUREA VM (retrying soon)": {
+    "Cannot connect to the Muse VM (retrying soon)": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA VM に接続できません（再試行待ち）"
+            "value": "Muse VM に接続できません（再試行待ち）"
           }
         }
       }
@@ -481,12 +581,12 @@
         }
       }
     },
-    "Check whether AUREA calls work": {
+    "Check whether Muse calls work": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA の通話が使えるか確かめる"
+            "value": "Muse の通話が使えるか確かめる"
           }
         }
       }
@@ -511,12 +611,12 @@
         }
       }
     },
-    "Checking the AUREA VM…": {
+    "Checking the Muse VM…": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA VM を確認中..."
+            "value": "Muse VM を確認中..."
           }
         }
       }
@@ -571,22 +671,22 @@
         }
       }
     },
-    "Connect AUREA": {
+    "Connect Muse": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA とつなぐ"
+            "value": "Muse とつなぐ"
           }
         }
       }
     },
-    "Connect AUREA first.": {
+    "Connect Muse first.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "先に AUREA と連携してください。"
+            "value": "先に Muse と連携してください。"
           }
         }
       }
@@ -611,6 +711,16 @@
         }
       }
     },
+    "Connect with the Muse app": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公式Museアプリとつなぐ"
+          }
+        }
+      }
+    },
     "Connected": {
       "localizations": {
         "ja": {
@@ -621,12 +731,12 @@
         }
       }
     },
-    "Connected to AUREA (waiting for instructions)": {
+    "Connected to Muse (waiting for instructions)": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA に接続済み（指示待ち）"
+            "value": "Muse に接続済み（指示待ち）"
           }
         }
       }
@@ -651,6 +761,16 @@
         }
       }
     },
+    "Connected. Tap “Use current connection” in the Muse app…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続しました。Museアプリで「Use current connection」をタップしてください…"
+          }
+        }
+      }
+    },
     "Connecting to %@": {
       "localizations": {
         "ja": {
@@ -661,22 +781,22 @@
         }
       }
     },
-    "Connecting to AUREA": {
+    "Connecting to Muse": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA とつないでいます"
+            "value": "Muse とつないでいます"
           }
         }
       }
     },
-    "Connecting to AUREA (%@)…": {
+    "Connecting to Muse (%@)…": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA に接続中 (%@)..."
+            "value": "Muse に接続中 (%@)..."
           }
         }
       }
@@ -731,6 +851,46 @@
         }
       }
     },
+    "Copied Mac app link": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンクをコピーしました"
+          }
+        }
+      }
+    },
+    "Copied link": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンクをコピーしました"
+          }
+        }
+      }
+    },
+    "Copy Mac app link": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Macアプリのリンクをコピー"
+          }
+        }
+      }
+    },
+    "Copy link instead": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンクをコピーする"
+          }
+        }
+      }
+    },
     "Could not (step %lld)": {
       "localizations": {
         "ja": {
@@ -781,12 +941,12 @@
         }
       }
     },
-    "Could not connect to AUREA.": {
+    "Could not connect to Muse.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA に接続できませんでした。"
+            "value": "Muse に接続できませんでした。"
           }
         }
       }
@@ -981,6 +1141,46 @@
         }
       }
     },
+    "Enter a Muse SDK token starting with mgst_.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mgst_で始まるMuse SDKトークンを入力してください。"
+          }
+        }
+      }
+    },
+    "Enter your Muse SDK token": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muse SDKトークンを入力する"
+          }
+        }
+      }
+    },
+    "Enter your Muse SDK token (mgst_…) and tap Start. On the other phone's Muse app, enable Allow community devices, select “MG-ios”, and tap “Use current connection”.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muse SDKトークン（mgst_…）を入れて開始を押し、別スマホの公式Museアプリで「Allow community devices」をオンにして「MG-ios」→「Use current connection」を選んでください。"
+          }
+        }
+      }
+    },
+    "Everything is ready. Tap Start to return home.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準備が整いました。「始める」を押してホームへ戻れます。"
+          }
+        }
+      }
+    },
     "First connect the board and turn on AssistiveTouch (01 and 02).": {
       "localizations": {
         "ja": {
@@ -1017,6 +1217,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "文字を貼るアプリ（メモ・LINE など）ごとに、%@ を「許可」にします。"
+          }
+        }
+      }
+    },
+    "Get SDK token (gadgets.muse.ai) ↗": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SDKトークンを取得（gadgets.muse.ai）↗"
           }
         }
       }
@@ -1071,12 +1281,42 @@
         }
       }
     },
+    "How would you like to pair?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "どうやってつなぎますか？"
+          }
+        }
+      }
+    },
+    "I see the QR code": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QRが出た → 次へ"
+          }
+        }
+      }
+    },
     "Idle": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "待機中"
+          }
+        }
+      }
+    },
+    "If it disconnects right away, open Settings → Bluetooth on the other phone, forget any old entry for this device, toggle Bluetooth off and on, and retry.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すぐ切れる場合は、相手スマホの「設定→Bluetooth」からこの端末の古い登録を削除し、Bluetoothをオフ→オンにしてやり直してください。"
           }
         }
       }
@@ -1111,6 +1351,16 @@
         }
       }
     },
+    "Import JSON from a Mac or PC": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac／PCで作ったJSONを取り込む"
+          }
+        }
+      }
+    },
     "Import the link details": {
       "localizations": {
         "ja": {
@@ -1131,12 +1381,22 @@
         }
       }
     },
-    "In Shortcuts, open Library › Apps › %@ (the Shortcuts button below goes there). Touch and hold the icon of the “%@” tile, not its name, and choose “New Shortcut”. Or tap +, search for “AUREA” and add “%@”.": {
+    "In Muse Pair on your Mac, select the “MuseDive” tab, enter your SDK token (mgst_…), and start pairing.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ショートカット App で ライブラリ › App › %1$@ を開きます（下のショートカットのボタンでそこへ移れます）。「%2$@」タイルの名前ではなくアイコンを長押しして、「新規ショートカット」を選びます。または ＋ を押し、「AUREA」で検索して「%3$@」を追加します。"
+            "value": "MacのMuse Pairで「MuseDive」タブを選び、SDKトークン（mgst_…）を入力してペアリングを開始します。"
+          }
+        }
+      }
+    },
+    "In Shortcuts, open Library › Apps › %@ (the Shortcuts button below goes there). Touch and hold the icon of the “%@” tile, not its name, and choose “New Shortcut”. Or tap +, search for “Muse” and add “%@”.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ショートカット App で ライブラリ › App › %1$@ を開きます（下のショートカットのボタンでそこへ移れます）。「%2$@」タイルの名前ではなくアイコンを長押しして、「新規ショートカット」を選びます。または ＋ を押し、「Muse」で検索して「%3$@」を追加します。"
           }
         }
       }
@@ -1411,6 +1671,16 @@
         }
       }
     },
+    "Linked to Muse (%@).": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Museと連携できました（%@）。"
+          }
+        }
+      }
+    },
     "Listening (⏸ sends)": {
       "localizations": {
         "ja": {
@@ -1481,97 +1751,107 @@
         }
       }
     },
-    "AUREA": {
+    "Muse": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA"
+            "value": "Muse"
           }
         }
       }
     },
-    "AUREA answered": {
+    "Muse SDK token (mgst_…)": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA が答えました"
+            "value": "Muse SDKトークン（mgst_…）"
           }
         }
       }
     },
-    "AUREA at work: %@": {
+    "Muse answered": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA の操作: %@"
+            "value": "Muse が答えました"
           }
         }
       }
     },
-    "AUREA can also press send and buy buttons. Nothing stops that automatically.": {
+    "Muse at work: %@": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA は送信や購入のボタンも押せます。それを自動で止める仕組みはありません。"
+            "value": "Muse の操作: %@"
           }
         }
       }
     },
-    "AUREA can see this iPhone's screen and operate it. Press “Stop” when you are finished.": {
+    "Muse can also press send and buy buttons. Nothing stops that automatically.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA がこの iPhone の画面を見て、操作できます。使い終わったら「止める」を押してください"
+            "value": "Muse は送信や購入のボタンも押せます。それを自動で止める仕組みはありません。"
           }
         }
       }
     },
-    "AUREA did not accept it (%lld)": {
+    "Muse can see this iPhone's screen and operate it. Press “Stop” when you are finished.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA が受け取りませんでした（%lld）"
+            "value": "Muse がこの iPhone の画面を見て、操作できます。使い終わったら「止める」を押してください"
           }
         }
       }
     },
-    "AUREA did not answer the call.": {
+    "Muse did not accept it (%lld)": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA から通話の返事がありませんでした。"
+            "value": "Muse が受け取りませんでした（%lld）"
           }
         }
       }
     },
-    "AUREA did not take the call (%lld%@).": {
+    "Muse did not answer the call.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA が通話を受け付けませんでした（%lld%@）。"
+            "value": "Muse から通話の返事がありませんでした。"
           }
         }
       }
     },
-    "AUREA has finished": {
+    "Muse did not take the call (%lld%@).": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA の操作がおわりました"
+            "value": "Muse が通話を受け付けませんでした（%lld%@）。"
           }
         }
       }
     },
-    "AUREA hears what you say and decides what to do on the iPhone.": {
+    "Muse has finished": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muse の操作がおわりました"
+          }
+        }
+      }
+    },
+    "Muse hears what you say and decides what to do on the iPhone.": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -1581,102 +1861,132 @@
         }
       }
     },
-    "AUREA is not connected yet": {
+    "Muse is already connected (%@). Tap Next to continue.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA とまだつないでいません"
+            "value": "Museはすでに連携済みです（%@）。「次へ」を押して進んでください。"
           }
         }
       }
     },
-    "AUREA is not connected yet. Set it up in Details › Connect AUREA.": {
+    "Muse is not connected yet": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA とまだつないでいません。くわしく › AUREA とつなぐ から設定してください"
+            "value": "Muse とまだつないでいません"
           }
         }
       }
     },
-    "AUREA refused (retrying soon)": {
+    "Muse is not connected yet. Set it up in Details › Connect Muse.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA から拒否されました（再試行待ち）"
+            "value": "Muse とまだつないでいません。くわしく › Muse とつなぐ から設定してください"
           }
         }
       }
     },
-    "AUREA removed this device": {
+    "Muse refused (retrying soon)": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA 側からデバイスが解除されました"
+            "value": "Muse から拒否されました（再試行待ち）"
           }
         }
       }
     },
-    "AUREA sees this iPhone as “%@”.": {
+    "Muse removed this device": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA の側では、この iPhone は「%@」という名前で見えます。"
+            "value": "Muse 側からデバイスが解除されました"
           }
         }
       }
     },
-    "AUREA then types Japanese without going back and forth between apps. In %@, turn on %@ and “Allow Full Access”. %@ It gets a ✓ once used.": {
+    "Muse requires a free SDK token (starting with mgst_) for community gadgets. Open the Muse page below, copy your token, and paste it into Muse Pair on your Mac.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA が日本語を打つ時に、アプリを行き来しないで済みます。%1$@ で %2$@ と「フルアクセスを許可」をオンにしてください。%3$@一度使うと ✓ が付きます。"
+            "value": "Museのカスタムガジェット連携には無料のSDKトークン（mgst_…）が必要です。下のページからトークンをコピーし、MacのMuse Pairに貼り付けてください。"
           }
         }
       }
     },
-    "AUREA turned the call down (reset_%lld).": {
+    "Muse sees this iPhone as “%@”.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA が通話を断りました（reset_%lld）。"
+            "value": "Muse の側では、この iPhone は「%@」という名前で見えます。"
           }
         }
       }
     },
-    "AUREA's operation stopped": {
+    "Muse then types Japanese without going back and forth between apps. In %@, turn on %@ and “Allow Full Access”. %@ It gets a ✓ once used.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA の操作が止まりました"
+            "value": "Muse が日本語を打つ時に、アプリを行き来しないで済みます。%1$@ で %2$@ と「フルアクセスを許可」をオンにしてください。%3$@一度使うと ✓ が付きます。"
           }
         }
       }
     },
-    "AUREA: “%@”": {
+    "Muse turned the call down (reset_%lld).": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA「%@」"
+            "value": "Muse が通話を断りました（reset_%lld）。"
           }
         }
       }
     },
-    "No answer from AUREA": {
+    "Muse's operation stopped": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA から応答がありません"
+            "value": "Muse の操作が止まりました"
+          }
+        }
+      }
+    },
+    "Muse: “%@”": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muse「%@」"
+          }
+        }
+      }
+    },
+    "Next": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次へ"
+          }
+        }
+      }
+    },
+    "No answer from Muse": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muse から応答がありません"
           }
         }
       }
@@ -1741,12 +2051,12 @@
         }
       }
     },
-    "No reply from AUREA (the work may still be going on)": {
+    "No reply from Muse (the work may still be going on)": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA から返事がありませんでした（作業は続いているかもしれません）"
+            "value": "Muse から返事がありませんでした（作業は続いているかもしれません）"
           }
         }
       }
@@ -1771,12 +2081,12 @@
         }
       }
     },
-    "Not available yet (AUREA does not take calls: 404%@). Talking with voice messages works as before.": {
+    "Not available yet (Muse does not take calls: 404%@). Talking with voice messages works as before.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "まだ使えません（AUREA が通話を受け付けていません。404%@）。音声メッセージの会話はこれまでどおり使えます。"
+            "value": "まだ使えません（Muse が通話を受け付けていません。404%@）。音声メッセージの会話はこれまでどおり使えます。"
           }
         }
       }
@@ -1791,12 +2101,12 @@
         }
       }
     },
-    "Not connected to AUREA": {
+    "Not connected to Muse": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA に接続していません"
+            "value": "Muse に接続していません"
           }
         }
       }
@@ -1921,12 +2231,22 @@
         }
       }
     },
-    "On iPhone the board's pointer only moves while AssistiveTouch is on. Turn on %@ and leave “%@” on the same page off. It gets a ✓ when the click test passes or the pointer moves for AUREA.": {
+    "On a Mac, run Scripts/muse-pair.sh (advertises MG-mac with the setup UUID), choose MG-mac in the iPhone Muse app, and tap “Use current connection” on the Wi-Fi screen (no password needed). If it drops right away, forget this Mac in iPhone Settings → Bluetooth and retry. Paste the saved JSON below.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone では、AssistiveTouch がオンの時だけボードのポインタが動きます。%1$@ をオンにし、同じ画面の「%2$@」はオフのままにしてください。クリックテストが成功するか、AUREA の操作でポインタが動くと ✓ が付きます。"
+            "value": "MacでScripts/muse-pair.shを実行（MG-macとUUIDを同時広告）し、iPhoneのMuseアプリで「MG-mac」を選んでWi-Fi画面で「Use current connection」をタップしてください（パスワード不要）。すぐ切れる場合はiPhoneの「設定→Bluetooth」からこのMacの登録を削除して再試行してください。保存されたJSONを下に貼り付けて取り込めます。"
+          }
+        }
+      }
+    },
+    "On iPhone the board's pointer only moves while AssistiveTouch is on. Turn on %@ and leave “%@” on the same page off. It gets a ✓ when the click test passes or the pointer moves for Muse.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone では、AssistiveTouch がオンの時だけボードのポインタが動きます。%1$@ をオンにし、同じ画面の「%2$@」はオフのままにしてください。クリックテストが成功するか、Muse の操作でポインタが動くと ✓ が付きます。"
           }
         }
       }
@@ -1941,12 +2261,12 @@
         }
       }
     },
-    "Once unlinked, AUREA cannot use this iPhone until the link details are imported again": {
+    "Once unlinked, Muse cannot use this iPhone until the link details are imported again": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "解除すると、連携情報をもう一度取り込むまで AUREA から使えません"
+            "value": "解除すると、連携情報をもう一度取り込むまで Muse から使えません"
           }
         }
       }
@@ -1957,6 +2277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "解除すると、もう一度つなぎ直す必要があります"
+          }
+        }
+      }
+    },
+    "Once you paste the mgst_… token in Muse Pair on your Mac and start pairing, tap Next below.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MacのMuse Pairにmgst_…トークンを貼り付けてペアリングを開始したら、下の「次へ」を押してください。"
           }
         }
       }
@@ -1991,6 +2321,46 @@
         }
       }
     },
+    "Open Camera & Scan QR": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラでQRコードを読み取る"
+          }
+        }
+      }
+    },
+    "Open Muse Pair on Windows, pair once, and scan the QR code.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WindowsでMuse Pairを開いて1回ペアリングし、QRコードを読み取ります。"
+          }
+        }
+      }
+    },
+    "Open Muse Pair on your Mac": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MacでMuse Pairを開く"
+          }
+        }
+      }
+    },
+    "Open Muse Pair on your Mac, pair once, and scan the QR code.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MacでMuse Pairを開いて1回ペアリングし、QRコードを読み取ります。"
+          }
+        }
+      }
+    },
     "Open Settings": {
       "localizations": {
         "ja": {
@@ -2007,6 +2377,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "バッテリーの画面を開いて"
+          }
+        }
+      }
+    },
+    "Open the official Muse app on this iPhone → Settings → Devices → Developer mode → enable “Allow community devices” → Add Device → choose “MG-mac”.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このiPhoneの公式Museアプリで「設定→Devices→Developer mode→Allow community devices」をオンにし、「Add Device→MG-mac」を選びます。"
+          }
+        }
+      }
+    },
+    "Open the official Muse app on this iPhone → Settings → Devices → Developer mode → enable “Allow community devices”.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このiPhoneの公式Museアプリで「設定→Devices→Developer mode→Allow community devices」をオンにします。"
+          }
+        }
+      }
+    },
+    "Opened on Mac": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Macで開いた → 次へ"
           }
         }
       }
@@ -2051,6 +2451,36 @@
         }
       }
     },
+    "Pair MG-mac in the Muse app": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公式MuseアプリでMG-macをつなぐ"
+          }
+        }
+      }
+    },
+    "Pair again with a Mac (QR)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Macで再ペアリング（QR）"
+          }
+        }
+      }
+    },
+    "Pair again with another phone (MG-ios)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別スマホで再ペアリング（MG-ios）"
+          }
+        }
+      }
+    },
     "Pair first": {
       "localizations": {
         "ja": {
@@ -2067,6 +2497,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "ボードとのペアリングをやり直してください"
+          }
+        }
+      }
+    },
+    "Pair with Muse": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Museとペアリング"
+          }
+        }
+      }
+    },
+    "Pair with Muse Pair on Windows": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WindowsのMuse Pairでペアリングする"
+          }
+        }
+      }
+    },
+    "Pair with Muse Pair on your Mac": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MacのMuse Pairでペアリングする"
+          }
+        }
+      }
+    },
+    "Pair with a second phone": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別スマホと直接ペアリング"
+          }
+        }
+      }
+    },
+    "Pair with another phone without a Mac (MG-ios)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別スマホだけでペアリング（Mac不要・MG-ios）"
           }
         }
       }
@@ -2111,6 +2591,26 @@
         }
       }
     },
+    "Paste JSON manually": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JSONを手動で貼り付ける"
+          }
+        }
+      }
+    },
+    "Paste pairing JSON": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペアリングJSONを貼り付け"
+          }
+        }
+      }
+    },
     "Paste the link details again": {
       "localizations": {
         "ja": {
@@ -2127,6 +2627,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "画面に触れないでください。画面の共有を尋ねるシートが出たら「%@」を選んでください。"
+          }
+        }
+      }
+    },
+    "Point the camera at the QR code shown in Muse Pair on your Mac.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MacのMuse Pairに表示されたQRコードをカメラに映してください。"
+          }
+        }
+      }
+    },
+    "Point this iPhone's camera at the QR code shown in Muse Pair. MuseDive will link automatically.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muse Pairに出たQRコードをカメラに映すだけで自動的に連携されます。"
           }
         }
       }
@@ -2171,96 +2691,12 @@
         }
       }
     },
-    "Start screen sharing": {
+    "Prepare and wait": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面共有を始める"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开始屏幕共享"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開始螢幕共享"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "화면 공유 시작"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Iniciar pantalla compartida"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Partager l'écran"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bildschirm teilen"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compartilhar tela"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Начать показ экрана"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "بدء مشاركة الشاشة"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "स्क्रीन साझा करना शुरू करें"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mulai berbagi layar"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bắt đầu chia sẻ màn hình"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "เริ่มแชร์หน้าจอ"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ekran paylaşımını başlat"
+            "value": "準備して待機する"
           }
         }
       }
@@ -2335,12 +2771,12 @@
         }
       }
     },
-    "Press “Start screen sharing”: AUREA AI connects the board, shares the screen and lines up the pointer, then waits for AUREA.": {
+    "Press “Prepare and wait”: MuseDive connects the board, shares the screen and lines up the pointer, then waits for Muse.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「画面共有を始める」を押すと、ボードとつなぎ、画面を共有し、ポインタを合わせてから、AUREA の指示を待ちます"
+            "value": "「準備して待機する」を押すと、ボードとつなぎ、画面を共有し、ポインタを合わせてから、Muse の指示を待ちます"
           }
         }
       }
@@ -2455,6 +2891,46 @@
         }
       }
     },
+    "Scan QR code": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QRコードを読み取る"
+          }
+        }
+      }
+    },
+    "Scan QR code from Mac": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MacのQRコードを読み取る"
+          }
+        }
+      }
+    },
+    "Scan the QR code on Windows": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WindowsのQRコードを読み取る"
+          }
+        }
+      }
+    },
+    "Scan the QR code on your Mac": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MacのQRコードを読み取る"
+          }
+        }
+      }
+    },
     "Screen sharing": {
       "localizations": {
         "ja": {
@@ -2535,12 +3011,62 @@
         }
       }
     },
+    "Send Mac app link (AirDrop…)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Macアプリのリンクを送る（AirDrop等）"
+          }
+        }
+      }
+    },
+    "Send link via AirDrop…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AirDropでMacへ送る…"
+          }
+        }
+      }
+    },
     "Send now": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "今すぐ送る"
+          }
+        }
+      }
+    },
+    "Send the Muse Pair app via AirDrop, pair once, and scan the QR code.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AirDropでMuse PairをMacへ送り、1回ペアリングしてQRを読み取ります。"
+          }
+        }
+      }
+    },
+    "Send the link below to your Mac (via AirDrop, Mail, or LINE) or open it directly on your Mac. Follow the steps in Muse Pair until the QR code appears, then tap Next.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下のリンクをMacへ送る（AirDrop・メール・LINE等）か、Macで直接開いてください。MacのMuse Pairの案内どおりに進めてQRコードが出たら「次へ」を押してください。"
+          }
+        }
+      }
+    },
+    "Send the link below to your Windows PC (via Mail or LINE) or open it directly on Windows. Unzip and open Muse Pair, follow the steps until the QR code appears, then tap Next.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下のリンクをWindowsへ送る（メール・LINE等）か、Windowsで直接開いてください。解凍してMuse Pairを開き、案内どおりに進めてQRコードが出たら「次へ」を押してください。"
           }
         }
       }
@@ -2555,7 +3081,7 @@
         }
       }
     },
-    "Sending to AUREA": {
+    "Sending to Muse": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -2615,6 +3141,26 @@
         }
       }
     },
+    "Share Mac app link…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Macアプリのリンクを共有…"
+          }
+        }
+      }
+    },
+    "Share Windows app link…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windowsアプリのリンクを共有…"
+          }
+        }
+      }
+    },
     "Share the entire screen: choose “%@”": {
       "localizations": {
         "ja": {
@@ -2635,22 +3181,22 @@
         }
       }
     },
-    "Sharing the screen (the text read after each operation goes to AUREA, and a picture when asked)": {
+    "Sharing the screen (the text read after each operation goes to Muse, and a picture when asked)": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面共有中（操作のたびに読み取った文字を、求められた時は画像も AUREA へ送ります）"
+            "value": "画面共有中（操作のたびに読み取った文字を、求められた時は画像も Muse へ送ります）"
           }
         }
       }
     },
-    "Show AUREA's avatar": {
+    "Show Muse's avatar": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA のアバターを出す"
+            "value": "Muse のアバターを出す"
           }
         }
       }
@@ -2675,12 +3221,12 @@
         }
       }
     },
-    "Shows AUREA's face in a small window. While it is up, this does what the window's ⏸ does.": {
+    "Shows Muse's face in a small window. While it is up, this does what the window's ⏸ does.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA の顔を小窓で出します。出ている時は、小窓の ⏸ と同じ動きをします。"
+            "value": "Muse の顔を小窓で出します。出ている時は、小窓の ⏸ と同じ動きをします。"
           }
         }
       }
@@ -2691,6 +3237,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "認証を再取得します..."
+          }
+        }
+      }
+    },
+    "Skip for now": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あとで設定"
           }
         }
       }
@@ -2715,12 +3271,42 @@
         }
       }
     },
+    "Start": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始める"
+          }
+        }
+      }
+    },
+    "Start Bluetooth pairing (MG-ios)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetoothペアリングを始める（MG-ios）"
+          }
+        }
+      }
+    },
     "Start the click test": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "クリックテストを始める"
+          }
+        }
+      }
+    },
+    "Starting Bluetooth…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetoothを準備中…"
           }
         }
       }
@@ -2765,12 +3351,32 @@
         }
       }
     },
+    "Step-by-step": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1つずつ進む"
+          }
+        }
+      }
+    },
     "Stop": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "止める"
+          }
+        }
+      }
+    },
+    "Stop Bluetooth pairing": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetoothペアリングを止める"
           }
         }
       }
@@ -2805,12 +3411,12 @@
         }
       }
     },
-    "Stopped. Screen sharing and the link to AUREA are off too.": {
+    "Stopped. Screen sharing and the link to Muse are off too.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "止めました。画面の共有と AUREA とのつながりも切りました"
+            "value": "止めました。画面の共有と Muse とのつながりも切りました"
           }
         }
       }
@@ -2845,12 +3451,12 @@
         }
       }
     },
-    "Take instructions from AUREA": {
+    "Take instructions from Muse": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA の指示を受ける"
+            "value": "Muse の指示を受ける"
           }
         }
       }
@@ -2885,22 +3491,22 @@
         }
       }
     },
-    "Talk to AUREA": {
+    "Talk to Muse": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA に話しかける"
+            "value": "Muse に話しかける"
           }
         }
       }
     },
-    "Talks to AUREA right on the screen you are looking at. If screen sharing is off, AUREA AI prepares first.": {
+    "Talks to Muse right on the screen you are looking at. If screen sharing is off, MuseDive prepares first.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "いま見ている画面のまま、AUREA に話しかけます。画面の共有が止まっていれば、先に準備します。"
+            "value": "いま見ている画面のまま、Muse に話しかけます。画面の共有が止まっていれば、先に準備します。"
           }
         }
       }
@@ -2915,12 +3521,62 @@
         }
       }
     },
+    "Tap Add Device and choose “MG-mac”.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「Add Device」をタップして「MG-mac」を選びます。"
+          }
+        }
+      }
+    },
+    "Tap below and choose your Mac in AirDrop. Your Mac will download Muse Pair automatically—unzip and open it.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下のボタンからAirDropでMacを選ぶと自動でダウンロードが始まります。解凍してMuse Pairを開いてください。"
+          }
+        }
+      }
+    },
+    "Tap below to open the Share sheet, then choose AirDrop (or Mail / LINE) to send the link to your Mac. Or open this URL directly on your Mac:": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下のボタンから共有画面を開き、AirDrop（またはメール・LINE等）でMacへ送ってください。Macのブラウザで下のURLを直接開いてもダウンロードできます："
+          }
+        }
+      }
+    },
     "Tap outside the sharing sheet and the avatar comes up": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "共有のシートの外をタップすると、アバターが出ます"
+          }
+        }
+      }
+    },
+    "Tap “Start the click test” below": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下の「クリックテストを始める」を押してください"
+          }
+        }
+      }
+    },
+    "Testing… do not touch the screen": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テスト中です。画面に触れずにお待ちください…"
           }
         }
       }
@@ -3005,12 +3661,12 @@
         }
       }
     },
-    "The board does not offer the AUREA AI service": {
+    "The board does not offer the MuseDive service": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ボードに AUREA AI 用のサービスがありません"
+            "value": "ボードに MuseDive 用のサービスがありません"
           }
         }
       }
@@ -3041,6 +3697,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ボードで設定アプリのバッテリー画面を開いて、動きを確かめます。"
+          }
+        }
+      }
+    },
+    "The camera is not available on this device.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末ではカメラを利用できません。"
           }
         }
       }
@@ -3125,7 +3791,7 @@
         }
       }
     },
-    "The keyboard link has no authentication. While AUREA AI waits, other apps on this iPhone can read the text about to be typed.": {
+    "The keyboard link has no authentication. While MuseDive waits, other apps on this iPhone can read the text about to be typed.": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -3365,7 +4031,7 @@
         }
       }
     },
-    "The waiting time is over, so AUREA AI stopped waiting.": {
+    "The waiting time is over, so MuseDive stopped waiting.": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -3435,6 +4101,16 @@
         }
       }
     },
+    "This device cannot advertise over Bluetooth LE.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末はBluetooth LEの広告に対応していません。"
+          }
+        }
+      }
+    },
     "This iPhone": {
       "localizations": {
         "ja": {
@@ -3455,12 +4131,32 @@
         }
       }
     },
+    "This step is ready. Tap Next to continue.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このステップはOKです。「次へ」を押して進んでください。"
+          }
+        }
+      }
+    },
     "This version is not supported": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "対応していない版です"
+          }
+        }
+      }
+    },
+    "Tip: If MG-mac disconnects right away, open iPhone Settings → Bluetooth, forget any old entry for your Mac, toggle Bluetooth off/on, and retry.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ヒント：すぐ切れる場合はiPhoneの「設定→Bluetooth」からMacの古い登録を削除し、Bluetoothをオフ→オンにしてやり直してください。"
           }
         }
       }
@@ -3475,6 +4171,16 @@
         }
       }
     },
+    "Token entered": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トークンを入れた → 次へ"
+          }
+        }
+      }
+    },
     "Too many steps (16 at most)": {
       "localizations": {
         "ja": {
@@ -3485,12 +4191,12 @@
         }
       }
     },
-    "Touch the face to talk to AUREA. If AUREA AI is not prepared yet, it prepares first.": {
+    "Touch the face to talk to Muse. If MuseDive is not prepared yet, it prepares first.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "顔に触れると AUREA に話しかけられます。準備がまだなら先に済ませます"
+            "value": "顔に触れると Muse に話しかけられます。準備がまだなら先に済ませます"
           }
         }
       }
@@ -3501,6 +4207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "うまくいかない時"
+          }
+        }
+      }
+    },
+    "Turn Bluetooth on in Settings and try again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定でBluetoothをオンにしてからやり直してください。"
           }
         }
       }
@@ -3655,6 +4371,16 @@
         }
       }
     },
+    "Use another iPhone or Android with the official Muse app installed.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公式Museアプリが入った別のiPhoneやAndroidで直接つなぎます。"
+          }
+        }
+      }
+    },
     "Use the iPhone upright": {
       "localizations": {
         "ja": {
@@ -3705,12 +4431,22 @@
         }
       }
     },
-    "Waiting for the board to connect. Until then AUREA can do nothing.": {
+    "Waiting for the Muse app to select MG-ios…": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ボードがつながるのを待っています。それまで AUREA は何もできません"
+            "value": "公式MuseアプリでMG-iosが選ばれるのを待機中…"
+          }
+        }
+      }
+    },
+    "Waiting for the board to connect. Until then Muse can do nothing.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボードがつながるのを待っています。それまで Muse は何もできません"
           }
         }
       }
@@ -3735,12 +4471,22 @@
         }
       }
     },
-    "When everything is ready, press “Start screen sharing” on the first screen. If something does not work, see Details › Troubleshooting.": {
+    "When asked for Wi-Fi, tap “Use current connection” (no password needed). A QR code will appear on your Mac.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "準備ができたら、最初の画面で「画面共有を始める」を押してください。うまくいかない時は、くわしく › うまくいかない時 を見てください。"
+            "value": "Wi-Fi画面が出たら「Use current connection」をタップしてください（パスワード不要）。Mac画面にQRコードが出ます。"
+          }
+        }
+      }
+    },
+    "When everything is ready, press “Prepare and wait” on the first screen. If something does not work, see Details › Troubleshooting.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準備ができたら、最初の画面で「準備して待機する」を押してください。うまくいかない時は、くわしく › うまくいかない時 を見てください。"
           }
         }
       }
@@ -3765,37 +4511,37 @@
         }
       }
     },
-    "While AUREA AI is prepared and the board is connected, AUREA can tap, swipe, type and open apps. Pressing “Stop” or turning the board off stops it.": {
+    "While MuseDive is prepared and the board is connected, Muse can tap, swipe, type and open apps. Pressing “Stop” or turning the board off stops it.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "準備が済んでボードがつながっている間、AUREA はタップ・スワイプ・文字入力・アプリを開くことができます。「止める」を押すか、ボードの電源を切ると止まります。"
+            "value": "準備が済んでボードがつながっている間、Muse はタップ・スワイプ・文字入力・アプリを開くことができます。「止める」を押すか、ボードの電源を切ると止まります。"
           }
         }
       }
     },
-    "While AUREA AI waits, AUREA can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in %@. With “Take instructions from AUREA” off, AUREA AI does not connect to AUREA by itself while waiting; once a conversation connects, AUREA can operate.": {
+    "While MuseDive waits, Muse can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in %@. With “Take instructions from Muse” off, MuseDive does not connect to Muse by itself while waiting; once a conversation connects, Muse can operate.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "待機中は、AUREA がこの iPhone の画面を見て操作できます。丸ボタンで止まるのは会話だけです。使い終わったら、%@ の「止める」を押してください。「AUREA の指示を受ける」をオフにすると、待機中に自動でつなぎに行かなくなります。会話でつながれば、AUREA は操作できます。"
+            "value": "待機中は、Muse がこの iPhone の画面を見て操作できます。丸ボタンで止まるのは会話だけです。使い終わったら、%@ の「止める」を押してください。「Muse の指示を受ける」をオフにすると、待機中に自動でつなぎに行かなくなります。会話でつながれば、Muse は操作できます。"
           }
         }
       }
     },
-    "While AUREA AI waits, AUREA can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in %@. With “Take instructions from AUREA” off, AUREA AI does not connect to AUREA by itself while waiting; once a conversation or the avatar connects, AUREA can operate.": {
+    "While MuseDive waits, Muse can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in %@. With “Take instructions from Muse” off, MuseDive does not connect to Muse by itself while waiting; once a conversation or the avatar connects, Muse can operate.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "待機中は、AUREA がこの iPhone の画面を見て操作できます。丸ボタンで止まるのは会話だけです。使い終わったら、%@ の「止める」を押してください。「AUREA の指示を受ける」をオフにすると、待機中に自動でつなぎに行かなくなります。会話やアバターでつながれば、AUREA は操作できます。"
+            "value": "待機中は、Muse がこの iPhone の画面を見て操作できます。丸ボタンで止まるのは会話だけです。使い終わったら、%@ の「止める」を押してください。「Muse の指示を受ける」をオフにすると、待機中に自動でつなぎに行かなくなります。会話やアバターでつながれば、Muse は操作できます。"
           }
         }
       }
     },
-    "While connected, AUREA AI asks for instructions only while waiting. It answers with one word (checked / not checked / not run) and never sends what is on the screen.": {
+    "While connected, MuseDive asks for instructions only while waiting. It answers with one word (checked / not checked / not run) and never sends what is on the screen.": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -3815,32 +4561,82 @@
         }
       }
     },
-    "While the screen is shared, each operation AUREA asks for sends AUREA the text read from the screen afterwards. When AUREA asks, a picture of the screen goes too. Pictures sent may stay with AUREA (the last one is also kept as a file on AUREA's VM). No video is sent.": {
+    "While the screen is shared, each operation Muse asks for sends Muse the text read from the screen afterwards. When Muse asks, a picture of the screen goes too. Pictures sent may stay with Muse (the last one is also kept as a file on Muse's VM). No video is sent.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面を共有している間、AUREA の指示で操作するたびに、操作後の画面から読み取った文字を AUREA に送ります。AUREA が求めた時は画面の画像も送ります。送った画像は AUREA の側に残ることがあります（最後の 1 枚は AUREA の VM にファイルとしても置かれます）。動画は送りません。"
+            "value": "画面を共有している間、Muse の指示で操作するたびに、操作後の画面から読み取った文字を Muse に送ります。Muse が求めた時は画面の画像も送ります。送った画像は Muse の側に残ることがあります（最後の 1 枚は Muse の VM にファイルとしても置かれます）。動画は送りません。"
           }
         }
       }
     },
-    "With AUREA AI's shortcut on AssistiveTouch's %@, one press starts talking from any app. It gets a ✓ once AUREA AI has set it or it has been used.": {
+    "With MuseDive's shortcut on AssistiveTouch's %@, one press starts talking from any app. It gets a ✓ once MuseDive has set it or it has been used.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AUREA AI のショートカットを AssistiveTouch の %@ に割り当てると、どのアプリからでも押すだけで話せます。AUREA AI が設定するか、一度使うと ✓ が付きます。"
+            "value": "MuseDive のショートカットを AssistiveTouch の %@ に割り当てると、どのアプリからでも押すだけで話せます。MuseDive が設定するか、一度使うと ✓ が付きます。"
           }
         }
       }
     },
-    "With the avatar out, AUREA's face floats over every app.": {
+    "With Windows": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アバターを出すと、どのアプリの上にも AUREA の顔が浮かびます"
+            "value": "Windowsとつなぐ"
+          }
+        }
+      }
+    },
+    "With a Mac (Recommended)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Macとつなぐ（おすすめ）"
+          }
+        }
+      }
+    },
+    "With a second phone (No Mac)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のスマホとつなぐ（Mac不要）"
+          }
+        }
+      }
+    },
+    "With a second phone (No PC)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のスマホとつなぐ（PC不要）"
+          }
+        }
+      }
+    },
+    "With a second phone (another iPhone or Android), enter your Muse SDK token (mgst_…) and tap Start. In the official Muse app on the other phone, enable Allow community devices, choose MG-ios, and tap “Use current connection” on the Wi-Fi screen (no password needed).": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のスマホ（他のiPhoneやAndroid）があればMac不要でつなげます。Muse SDKトークン（mgst_…）を入力して開始を押し、別スマホの公式Museアプリで「Allow community devices」をオンにして「MG-ios」を選び、Wi-Fi画面で「Use current connection」をタップしてください（パスワード不要）。"
+          }
+        }
+      }
+    },
+    "With the avatar out, Muse's face floats over every app.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アバターを出すと、どのアプリの上にも Muse の顔が浮かびます"
           }
         }
       }
@@ -3905,6 +4701,800 @@
         }
       }
     },
+    "Your voice goes to Muse and is not kept on this iPhone.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話しかけた声は Muse に送ります。この iPhone には残しません。"
+          }
+        }
+      }
+    },
+    "Your voice goes to Muse and is not kept on this iPhone. While the avatar is out, the microphone stays open (the orange dot at the top of the screen).": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話しかけた声は Muse に送ります。この iPhone には残しません。アバターを出している間はマイクが開いたままです（画面上部のオレンジの点）。"
+          }
+        }
+      }
+    },
+    "Your voice goes to Muse, and one notice tells you when an operation ends. Nothing you say is kept on this iPhone. To talk with the round button, turn on %@.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声を Muse に届け、操作がおわった時に一度だけ知らせます。声はこの iPhone に保存しません。丸ボタンで話すには %@ をオンにしてください。"
+          }
+        }
+      }
+    },
+    "“%@”": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」"
+          }
+        }
+      }
+    },
+    "“End” ends the conversation.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「やめる」で会話を終えます"
+          }
+        }
+      }
+    },
+    "%@ lets AUREA see this iPhone and operate it. Each step gets a ✓ when it is done.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ は、AUREA がこの iPhone を見て操作するための道具です。済んだものから ✓ が付きます。"
+          }
+        }
+      }
+    },
+    "A call with AUREA on another device is cut off. No voice or screen is sent, and the call is hung up as soon as it starts.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかの端末で AUREA と通話中だと、その通話は切れます。声や画面は送らず、通話が始まったらすぐに切ります。"
+          }
+        }
+      }
+    },
+    "A call with AUREA on another device will be cut off. Check anyway?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかの端末で AUREA と通話中だと、その通話は切れます。確かめますか？"
+          }
+        }
+      }
+    },
+    "A longer Auto-Lock keeps the screen from locking while AUREA AI waits, so sharing does not stop": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動ロックを長めにすると、待っている間に画面がロックされず、共有が止まりません"
+          }
+        }
+      }
+    },
+    "Also stops screen sharing and waiting for AUREA": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の共有と AUREA の待機も止めます"
+          }
+        }
+      }
+    },
+    "An ESP32 board (Cardputer, Stack-chan, …) running the AUREA AI firmware is AUREA's hands: it moves the pointer and types. Turn it on and choose it in %@. It gets a ✓ once it has connected.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA AI のファームを入れた ESP32 ボード（Cardputer・スタックチャンなど）が AUREA の手になり、ポインタを動かして文字を打ちます。電源を入れて、%@ で選んでください。一度つながると ✓ が付きます。"
+          }
+        }
+      }
+    },
+    "Anyone who can talk to the same AUREA can operate this iPhone, from other devices too (the AUREA app, Stack-chan).": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同じ AUREA に話しかけられる人は、ほかの端末（AUREA アプリやスタックチャン）からでもこの iPhone を操作できます。"
+          }
+        }
+      }
+    },
+    "Cannot connect to AUREA: %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA に接続できません: %@"
+          }
+        }
+      }
+    },
+    "Cannot connect to the AUREA VM (retrying soon)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA VM に接続できません（再試行待ち）"
+          }
+        }
+      }
+    },
+    "Check whether AUREA calls work": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA の通話が使えるか確かめる"
+          }
+        }
+      }
+    },
+    "Checking the AUREA VM…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA VM を確認中..."
+          }
+        }
+      }
+    },
+    "Connect AUREA": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA とつなぐ"
+          }
+        }
+      }
+    },
+    "Connect AUREA first.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先に AUREA と連携してください。"
+          }
+        }
+      }
+    },
+    "Connected to AUREA (waiting for instructions)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA に接続済み（指示待ち）"
+          }
+        }
+      }
+    },
+    "Connecting to AUREA": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA とつないでいます"
+          }
+        }
+      }
+    },
+    "Connecting to AUREA (%@)…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA に接続中 (%@)..."
+          }
+        }
+      }
+    },
+    "Could not connect to AUREA.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA に接続できませんでした。"
+          }
+        }
+      }
+    },
+    "In Shortcuts, open Library › Apps › %@ (the Shortcuts button below goes there). Touch and hold the icon of the “%@” tile, not its name, and choose “New Shortcut”. Or tap +, search for “AUREA” and add “%@”.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ショートカット App で ライブラリ › App › %1$@ を開きます（下のショートカットのボタンでそこへ移れます）。「%2$@」タイルの名前ではなくアイコンを長押しして、「新規ショートカット」を選びます。または ＋ を押し、「AUREA」で検索して「%3$@」を追加します。"
+          }
+        }
+      }
+    },
+    "AUREA": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA"
+          }
+        }
+      }
+    },
+    "AUREA answered": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA が答えました"
+          }
+        }
+      }
+    },
+    "AUREA at work: %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA の操作: %@"
+          }
+        }
+      }
+    },
+    "AUREA can also press send and buy buttons. Nothing stops that automatically.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA は送信や購入のボタンも押せます。それを自動で止める仕組みはありません。"
+          }
+        }
+      }
+    },
+    "AUREA can see this iPhone's screen and operate it. Press “Stop” when you are finished.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA がこの iPhone の画面を見て、操作できます。使い終わったら「止める」を押してください"
+          }
+        }
+      }
+    },
+    "AUREA did not accept it (%lld)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA が受け取りませんでした（%lld）"
+          }
+        }
+      }
+    },
+    "AUREA did not answer the call.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA から通話の返事がありませんでした。"
+          }
+        }
+      }
+    },
+    "AUREA did not take the call (%lld%@).": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA が通話を受け付けませんでした（%lld%@）。"
+          }
+        }
+      }
+    },
+    "AUREA has finished": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA の操作がおわりました"
+          }
+        }
+      }
+    },
+    "AUREA hears what you say and decides what to do on the iPhone.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話しかけた声を受け取り、この iPhone で何をするかを決める相手です。"
+          }
+        }
+      }
+    },
+    "AUREA is not connected yet": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA とまだつないでいません"
+          }
+        }
+      }
+    },
+    "AUREA is not connected yet. Set it up in Details › Connect AUREA.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA とまだつないでいません。くわしく › AUREA とつなぐ から設定してください"
+          }
+        }
+      }
+    },
+    "AUREA refused (retrying soon)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA から拒否されました（再試行待ち）"
+          }
+        }
+      }
+    },
+    "AUREA removed this device": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA 側からデバイスが解除されました"
+          }
+        }
+      }
+    },
+    "AUREA sees this iPhone as “%@”.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA の側では、この iPhone は「%@」という名前で見えます。"
+          }
+        }
+      }
+    },
+    "AUREA then types Japanese without going back and forth between apps. In %@, turn on %@ and “Allow Full Access”. %@ It gets a ✓ once used.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA が日本語を打つ時に、アプリを行き来しないで済みます。%1$@ で %2$@ と「フルアクセスを許可」をオンにしてください。%3$@一度使うと ✓ が付きます。"
+          }
+        }
+      }
+    },
+    "AUREA turned the call down (reset_%lld).": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA が通話を断りました（reset_%lld）。"
+          }
+        }
+      }
+    },
+    "AUREA's operation stopped": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA の操作が止まりました"
+          }
+        }
+      }
+    },
+    "AUREA: “%@”": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA「%@」"
+          }
+        }
+      }
+    },
+    "No answer from AUREA": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA から応答がありません"
+          }
+        }
+      }
+    },
+    "No reply from AUREA (the work may still be going on)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA から返事がありませんでした（作業は続いているかもしれません）"
+          }
+        }
+      }
+    },
+    "Not available yet (AUREA does not take calls: 404%@). Talking with voice messages works as before.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだ使えません（AUREA が通話を受け付けていません。404%@）。音声メッセージの会話はこれまでどおり使えます。"
+          }
+        }
+      }
+    },
+    "Not connected to AUREA": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA に接続していません"
+          }
+        }
+      }
+    },
+    "On iPhone the board's pointer only moves while AssistiveTouch is on. Turn on %@ and leave “%@” on the same page off. It gets a ✓ when the click test passes or the pointer moves for AUREA.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone では、AssistiveTouch がオンの時だけボードのポインタが動きます。%1$@ をオンにし、同じ画面の「%2$@」はオフのままにしてください。クリックテストが成功するか、AUREA の操作でポインタが動くと ✓ が付きます。"
+          }
+        }
+      }
+    },
+    "Once unlinked, AUREA cannot use this iPhone until the link details are imported again": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解除すると、連携情報をもう一度取り込むまで AUREA から使えません"
+          }
+        }
+      }
+    },
+    "Start screen sharing": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面共有を始める"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始屏幕共享"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始螢幕共享"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 공유 시작"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar pantalla compartida"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager l'écran"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildschirm teilen"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhar tela"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начать показ экрана"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بدء مشاركة الشاشة"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "स्क्रीन साझा करना शुरू करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mulai berbagi layar"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bắt đầu chia sẻ màn hình"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เริ่มแชร์หน้าจอ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran paylaşımını başlat"
+          }
+        }
+      }
+    },
+    "Press “Start screen sharing”: AUREA AI connects the board, shares the screen and lines up the pointer, then waits for AUREA.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「画面共有を始める」を押すと、ボードとつなぎ、画面を共有し、ポインタを合わせてから、AUREA の指示を待ちます"
+          }
+        }
+      }
+    },
+    "Sending to AUREA": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信中"
+          }
+        }
+      }
+    },
+    "Sharing the screen (the text read after each operation goes to AUREA, and a picture when asked)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面共有中（操作のたびに読み取った文字を、求められた時は画像も AUREA へ送ります）"
+          }
+        }
+      }
+    },
+    "Show AUREA's avatar": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA のアバターを出す"
+          }
+        }
+      }
+    },
+    "Shows AUREA's face in a small window. While it is up, this does what the window's ⏸ does.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA の顔を小窓で出します。出ている時は、小窓の ⏸ と同じ動きをします。"
+          }
+        }
+      }
+    },
+    "Stopped. Screen sharing and the link to AUREA are off too.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止めました。画面の共有と AUREA とのつながりも切りました"
+          }
+        }
+      }
+    },
+    "Take instructions from AUREA": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA の指示を受ける"
+          }
+        }
+      }
+    },
+    "Talk to AUREA": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA に話しかける"
+          }
+        }
+      }
+    },
+    "Talks to AUREA right on the screen you are looking at. If screen sharing is off, AUREA AI prepares first.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "いま見ている画面のまま、AUREA に話しかけます。画面の共有が止まっていれば、先に準備します。"
+          }
+        }
+      }
+    },
+    "The board does not offer the AUREA AI service": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボードに AUREA AI 用のサービスがありません"
+          }
+        }
+      }
+    },
+    "The keyboard link has no authentication. While AUREA AI waits, other apps on this iPhone can read the text about to be typed.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーボードの連携には認証がありません。待機中は、同じ iPhone のほかのアプリが、これから入力する文字を読めます。"
+          }
+        }
+      }
+    },
+    "The waiting time is over, so AUREA AI stopped waiting.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待つ時間が過ぎたので、待機をやめました"
+          }
+        }
+      }
+    },
+    "Touch the face to talk to AUREA. If AUREA AI is not prepared yet, it prepares first.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顔に触れると AUREA に話しかけられます。準備がまだなら先に済ませます"
+          }
+        }
+      }
+    },
+    "Waiting for the board to connect. Until then AUREA can do nothing.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボードがつながるのを待っています。それまで AUREA は何もできません"
+          }
+        }
+      }
+    },
+    "When everything is ready, press “Start screen sharing” on the first screen. If something does not work, see Details › Troubleshooting.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準備ができたら、最初の画面で「画面共有を始める」を押してください。うまくいかない時は、くわしく › うまくいかない時 を見てください。"
+          }
+        }
+      }
+    },
+    "While AUREA AI is prepared and the board is connected, AUREA can tap, swipe, type and open apps. Pressing “Stop” or turning the board off stops it.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準備が済んでボードがつながっている間、AUREA はタップ・スワイプ・文字入力・アプリを開くことができます。「止める」を押すか、ボードの電源を切ると止まります。"
+          }
+        }
+      }
+    },
+    "While AUREA AI waits, AUREA can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in %@. With “Take instructions from AUREA” off, AUREA AI does not connect to AUREA by itself while waiting; once a conversation connects, AUREA can operate.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待機中は、AUREA がこの iPhone の画面を見て操作できます。丸ボタンで止まるのは会話だけです。使い終わったら、%@ の「止める」を押してください。「AUREA の指示を受ける」をオフにすると、待機中に自動でつなぎに行かなくなります。会話でつながれば、AUREA は操作できます。"
+          }
+        }
+      }
+    },
+    "While AUREA AI waits, AUREA can see this iPhone's screen and operate it. The round button only stops the conversation. When you are finished, press “Stop” in %@. With “Take instructions from AUREA” off, AUREA AI does not connect to AUREA by itself while waiting; once a conversation or the avatar connects, AUREA can operate.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待機中は、AUREA がこの iPhone の画面を見て操作できます。丸ボタンで止まるのは会話だけです。使い終わったら、%@ の「止める」を押してください。「AUREA の指示を受ける」をオフにすると、待機中に自動でつなぎに行かなくなります。会話やアバターでつながれば、AUREA は操作できます。"
+          }
+        }
+      }
+    },
+    "While connected, AUREA AI asks for instructions only while waiting. It answers with one word (checked / not checked / not run) and never sends what is on the screen.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "つないでいる間は、待機中だけ指示を取りに行きます。相手に返すのは「確認できた／できなかった／実行しなかった」の一語だけで、画面の内容は送りません。"
+          }
+        }
+      }
+    },
+    "While the screen is shared, each operation AUREA asks for sends AUREA the text read from the screen afterwards. When AUREA asks, a picture of the screen goes too. Pictures sent may stay with AUREA (the last one is also kept as a file on AUREA's VM). No video is sent.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面を共有している間、AUREA の指示で操作するたびに、操作後の画面から読み取った文字を AUREA に送ります。AUREA が求めた時は画面の画像も送ります。送った画像は AUREA の側に残ることがあります（最後の 1 枚は AUREA の VM にファイルとしても置かれます）。動画は送りません。"
+          }
+        }
+      }
+    },
+    "With AUREA AI's shortcut on AssistiveTouch's %@, one press starts talking from any app. It gets a ✓ once AUREA AI has set it or it has been used.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AUREA AI のショートカットを AssistiveTouch の %@ に割り当てると、どのアプリからでも押すだけで話せます。AUREA AI が設定するか、一度使うと ✓ が付きます。"
+          }
+        }
+      }
+    },
+    "With the avatar out, AUREA's face floats over every app.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アバターを出すと、どのアプリの上にも AUREA の顔が浮かびます"
+          }
+        }
+      }
+    },
     "Your voice goes to AUREA and is not kept on this iPhone.": {
       "localizations": {
         "ja": {
@@ -3931,26 +5521,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "声を AUREA に届け、操作がおわった時に一度だけ知らせます。声はこの iPhone に保存しません。丸ボタンで話すには %@ をオンにしてください。"
-          }
-        }
-      }
-    },
-    "“%@”": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%@」"
-          }
-        }
-      }
-    },
-    "“End” ends the conversation.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「やめる」で会話を終えます"
           }
         }
       }

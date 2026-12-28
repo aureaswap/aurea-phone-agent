@@ -1,6 +1,6 @@
 // 学習キャッシュバック (preparing) in-app screen:
 // big balance card first (今月の貢献度 large, with
-// クレジット / AUR / ポイント conversion, progress
+// クレジット / ポイント conversion, progress
 // to 100 and the 受け取る button), then 今日の質問
 // (answer stored on this device only), みんなの答え
 // (anonymous aggregate, still 0件), 月間集計, the
@@ -17,6 +17,8 @@ struct AureaTalkCashbackView: View {
     @State private var notice: String? = nil
     @State private var summary:
         AureaTalkCashback.SummaryState? = nil
+    @State private var serverStatus:
+        AureaTalkCashback.ServerStatus? = nil
     @State private var showClaim = false
     @State private var choice:
         AureaTalkCashback.Choice = .credits
@@ -49,6 +51,12 @@ struct AureaTalkCashbackView: View {
     }
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -154,6 +162,20 @@ struct AureaTalkCashbackView: View {
             Text(AureaTalkCashback.conversionNote)
                 .font(.system(size: 12))
                 .foregroundStyle(Aurea.muted)
+            // Real server state from
+            // /api/learning-cashback/status; until it
+            // answers (or if it never does) the sheet
+            // keeps its honest 準備中 wording above.
+            if let serverStatus {
+                Text(serverStatus.line)
+                    .font(.system(size: 12,
+                                  weight: .bold))
+                    .foregroundStyle(serverStatus.isLive
+                                     ? .white
+                                     : Aurea.gold)
+                    .accessibilityIdentifier(
+                        "talk-cashback-server-status")
+            }
             receiveButton
         }
         .padding(16)
@@ -246,7 +268,7 @@ struct AureaTalkCashbackView: View {
         .accessibilityIdentifier("talk-cashback-reload")
     }
 
-    // MARK: - Claim (3択 + 解放方法 + 同意)
+    // MARK: - Claim (2択 + 解放方法 + 同意)
 
     private var claimSection: some View {
         section("受け取り方法") {
@@ -523,7 +545,9 @@ struct AureaTalkCashbackView: View {
     }
 
     private func load() async {
+        async let status = client.serverStatus()
         summary = await client.summary()
+        serverStatus = await status
     }
 
     private func section(

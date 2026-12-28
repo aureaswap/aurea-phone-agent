@@ -32,12 +32,20 @@ struct AureaOpenRoomsView: View {
     @State private var newVisibility:
         AureaOpenRooms.Visibility = .public
     @State private var composer = ""
+    @State private var messageSounds: Bool =
+        AureaMessageSounds.enabled
 
     private var allRooms: [AureaOpenRooms.Room] {
-        AureaOpenRooms.sampleRooms + [draft].compactMap { $0 }
+        AureaOpenRooms.officialRooms + AureaOpenRooms.sampleRooms + [draft].compactMap { $0 }
     }
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -54,21 +62,19 @@ struct AureaOpenRoomsView: View {
                                           weight: .heavy))
                             .foregroundStyle(.white)
                         Spacer()
-                        Text(AureaOpenRooms.preparing)
-                            .font(.system(size: 12,
-                                          weight: .bold))
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 3)
-                            .background(Capsule()
-                                .fill(Aurea.gold))
                     }
+                    AureaPosterCard(
+                        imageName: "poster_open_chat",
+                        label: "オープンチャットの公式キャラクター集合ポスター")
                     Text(AureaOpenRooms.note)
                         .font(.system(size: 14))
                         .foregroundStyle(Aurea.muted)
                     Text(AureaOpenRooms.sampleLabel)
                         .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(Aurea.gold)
+                    Text(AureaOpenRooms.inviteSearchNote)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Aurea.muted)
 
                     listSection
                     roomSection
@@ -133,7 +139,13 @@ struct AureaOpenRoomsView: View {
             }
             ForEach(results) { room in
                 Button { selected = room } label: {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let poster = posterName(room.id) {
+                            AureaPosterCard(
+                                imageName: poster,
+                                label: room.name + "のポスター",
+                                height: 132)
+                        }
                         HStack {
                             Text(room.name)
                                 .font(.system(
@@ -143,7 +155,8 @@ struct AureaOpenRoomsView: View {
                             Spacer()
                             Text(joined.contains(room.id)
                                  ? "参加中"
-                                 : AureaOpenRooms.preparing)
+                                 : (room.sample
+                                    ? "サンプル" : "公式"))
                                 .font(.system(size: 11,
                                               weight: .bold))
                                 .foregroundStyle(Aurea.gold)
@@ -171,6 +184,15 @@ struct AureaOpenRoomsView: View {
                     selected = invite
                 }
             }
+        }
+    }
+
+    private func posterName(_ roomId: String) -> String? {
+        switch roomId {
+        case "official_android_ai": return "poster_room_android"
+        case "official_iphone_ai": return "poster_room_iphone"
+        case "official_windows": return "poster_room_windows"
+        default: return nil
         }
     }
 
@@ -393,6 +415,21 @@ struct AureaOpenRoomsView: View {
 
     private var safetySection: some View {
         section("安全") {
+            Toggle("メッセージ音（送信音・受信音）",
+                   isOn: $messageSounds)
+                .font(.system(size: 15))
+                .foregroundStyle(.white)
+                .onChange(of: messageSounds) { _, checked in
+                    UserDefaults.standard.set(
+                        checked,
+                        forKey: AureaMessageSounds.key)
+                    if checked {
+                        AureaMessageSounds.playReceive()
+                    }
+                    notice = checked
+                        ? "メッセージ音をONにしました（控えめな音量です）。"
+                        : "メッセージ音をOFFにしました。"
+                }
             Toggle("知らない人からの連絡を制限する（既定でON）",
                    isOn: $strangerLimit)
                 .font(.system(size: 15))
@@ -431,12 +468,7 @@ struct AureaOpenRoomsView: View {
                 .foregroundStyle(.white)
             content()
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 18)
-            .fill(Aurea.card))
-        .overlay(RoundedRectangle(cornerRadius: 18)
-            .strokeBorder(Aurea.line, lineWidth: 1))
+        .aureaNeonCard()
     }
 
     private func chip(

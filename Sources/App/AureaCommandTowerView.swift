@@ -8,16 +8,23 @@ struct AureaCommandTowerView: View {
     @State private var notice: String? = nil
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("司令塔（準備中）")
+                    Text("まとめて指示（準備中）")
                         .font(.system(size: 22, weight: .bold))
                         .foregroundStyle(Color.white)
                     Text("承認・通知・端末・緊急停止を" +
-                         "1画面に。実配線は準備中で、" +
-                         "この画面から実行されるものは" +
-                         "ありません。")
+                         "1画面に。未読通知と端末連動は" +
+                         "実数を表示します。承認キューは" +
+                         "準備中で、この画面から実行" +
+                         "されるものはありません。")
                         .font(.system(size: 14))
                         .foregroundStyle(Aurea.muted)
                     Text(AureaCommandTower.summaryLine(
@@ -25,6 +32,9 @@ struct AureaCommandTowerView: View {
                         .font(.system(size: 15,
                                       weight: .bold))
                         .foregroundStyle(Aurea.gold)
+                    AureaRealFeedSection(
+                        emergencyStopped: emergencyStopped,
+                        fullList: false)
                     if emergencyStopped {
                         Text("緊急停止中：すべての操作を" +
                              "拒否します。")
@@ -66,7 +76,7 @@ struct AureaCommandTowerView: View {
                 .padding(16)
             }
             .background(Aurea.navy.ignoresSafeArea())
-            .navigationTitle("司令塔")
+            .navigationTitle("まとめて指示")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

@@ -27,6 +27,12 @@ struct AureaConnectView: View {
     }
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         VStack(spacing: 0) {
             header
             tabs
@@ -267,6 +273,12 @@ private struct AureaConnectDetailView: View {
     @State private var loginSaved = false
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {

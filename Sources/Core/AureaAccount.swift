@@ -156,7 +156,8 @@ enum AureaAccountLogic {
             case .disabled:
                 return "エージェントメールは準備中です。"
             case .signInRequired:
-                return "先にサインインしてください。"
+                return "サインインの有効期限が切れています。"
+                    + "再度サインインしてから発行してください。"
             case .failed:
                 return "発行できませんでした。"
                     + "通信を確認してもう一度どうぞ。"
@@ -166,7 +167,12 @@ enum AureaAccountLogic {
 
     static func classifyReserve(
         reserved: Bool, reason: String?,
-        address: String?, verified: Bool) -> ReserveResult {
+        address: String?, verified: Bool,
+        httpStatus: Int = 0) -> ReserveResult {
+        // Expired access token with no usable refresh
+        // token (pre-2026-12-27 builds discarded it):
+        // say so instead of a generic network error.
+        if httpStatus == 401 { return .signInRequired }
         if reserved, let address,
            address.lowercased().hasSuffix("@aureamail.com") {
             return .issued(address: address,
@@ -204,6 +210,16 @@ enum AureaAccountLogic {
     /// token is never logged or shown.
     static func oauthAccessToken(callback: String)
         -> String? {
+        oauthToken(callback: callback, key: "access_token")
+    }
+
+    static func oauthRefreshToken(callback: String)
+        -> String? {
+        oauthToken(callback: callback, key: "refresh_token")
+    }
+
+    private static func oauthToken(
+        callback: String, key: String) -> String? {
         guard let hash = callback.firstIndex(of: "#")
         else { return nil }
         for pair in callback[callback.index(after: hash)...]
@@ -211,7 +227,7 @@ enum AureaAccountLogic {
             let parts = pair.split(separator: "=",
                                    maxSplits: 1)
             guard parts.count == 2,
-                  parts[0] == "access_token" else { continue }
+                  String(parts[0]) == key else { continue }
             let token = String(parts[1])
                 .removingPercentEncoding ?? String(parts[1])
             return token.isEmpty ? nil : token
@@ -277,8 +293,21 @@ struct AureaAccountClient {
             return AureaAccountLogic.signInErrorLabel(
                 status: reply["http_status"] as? Int ?? 0)
         }
-        AureaKeychain.jwt = token
+        storeSession(reply)
         return nil
+    }
+
+    /// Keep BOTH tokens: the access token expires in
+    /// about an hour, the refresh token renews it.
+    private func storeSession(_ reply: [String: Any]) {
+        if let token = reply["access_token"] as? String,
+           !token.isEmpty {
+            AureaKeychain.jwt = token
+        }
+        if let refresh = reply["refresh_token"] as? String,
+           !refresh.isEmpty {
+            AureaKeychain.refreshToken = refresh
+        }
     }
 
     /// Ask the backend to email a sign-in code/link
@@ -319,11 +348,14 @@ struct AureaAccountClient {
             return AureaAccountLogic.signInErrorLabel(
                 status: reply["http_status"] as? Int ?? 0)
         }
-        AureaKeychain.jwt = access
+        storeSession(reply)
         return nil
     }
 
-    func signOut() { AureaKeychain.jwt = "" }
+    func signOut() {
+        AureaKeychain.jwt = ""
+        AureaKeychain.refreshToken = ""
+    }
 
     var googleAuthorizeURL: URL? {
         URL(string: AureaAccountLogic.googleAuthorizeURL(
@@ -340,6 +372,11 @@ struct AureaAccountClient {
                 + "メールでのサインインも使えます。"
         }
         AureaKeychain.jwt = token
+        if let refresh = AureaAccountLogic
+            .oauthRefreshToken(
+                callback: callback.absoluteString) {
+            AureaKeychain.refreshToken = refresh
+        }
         return nil
     }
 
@@ -382,6 +419,7 @@ struct AureaAccountClient {
         let state = await rpc("ai_email_state", [:])
         let signedInFlag = (mine["signed_in"] as? Bool ?? true)
             && (mine["reason"] as? String) != "not_signed_in"
+            && (mine["http_status"] as? Int ?? 0) != 401
         return AureaAccountLogic.classifyMail(
             address: mine["address"] as? String,
             enabled: state["enabled"] as? Bool,
@@ -408,7 +446,8 @@ struct AureaAccountClient {
             reserved: reserved,
             reason: json["reason"] as? String,
             address: json["address"] as? String,
-            verified: verified)
+            verified: verified,
+            httpStatus: json["http_status"] as? Int ?? 0)
     }
 
     /// Build 74: real credit balance for the signed-in
@@ -515,10 +554,26 @@ struct AureaAccountClient {
 
     private func rpc(_ name: String, _ body: [String: Any])
         async -> [String: Any] {
-        await post(
+        let first = await post(
             "\(Self.supabaseURL)/rest/v1/rpc/\(name)", body,
             bearer: AureaKeychain.jwt.isEmpty
                 ? nil : AureaKeychain.jwt)
+        // Expired access token: renew once with the
+        // refresh token and retry the same RPC once.
+        guard (first["http_status"] as? Int ?? 0) == 401,
+              !AureaKeychain.refreshToken.isEmpty
+        else { return first }
+        let renewed = await post(
+            "\(Self.supabaseURL)/auth/v1/token"
+                + "?grant_type=refresh_token",
+            ["refresh_token": AureaKeychain.refreshToken],
+            bearer: nil)
+        guard let token = renewed["access_token"] as? String,
+              !token.isEmpty else { return first }
+        storeSession(renewed)
+        return await post(
+            "\(Self.supabaseURL)/rest/v1/rpc/\(name)", body,
+            bearer: token)
     }
 
     private func post(_ absolute: String,

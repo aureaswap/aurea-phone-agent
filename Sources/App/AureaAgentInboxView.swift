@@ -9,6 +9,11 @@ import SwiftUI
 struct AureaAgentInboxView: View {
     var emergencyStopped: Bool = false
     var close: () -> Void = {}
+    /// Real on-device tray (approvalWaiting /
+    /// completed recorded by the engine). Samples
+    /// below stay labelled サンプル.
+    @ObservedObject private var prefs =
+        AureaPhonePreferences.shared
     @State private var notice: String? = nil
     @State private var relay: AureaAgentInbox.RelayState =
         .notConnected
@@ -24,6 +29,12 @@ struct AureaAgentInboxView: View {
     }
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -56,6 +67,13 @@ struct AureaAgentInboxView: View {
                         .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(Aurea.gold)
 
+                    AureaRealFeedSection(
+                        emergencyStopped: emergencyStopped,
+                        fullList: false)
+                    liveTraySection
+                    AureaPhoneBackendSection(
+                        kind: .inbox,
+                        emergencyStopped: emergencyStopped)
                     rosterSection
                     inboxSection
                     pairingSection
@@ -80,6 +98,50 @@ struct AureaAgentInboxView: View {
                 }
             } message: {
                 Text(notice ?? "")
+            }
+        }
+    }
+
+    /// Real tray: engine-recorded approvalWaiting /
+    /// completed notices on this iPhone (real counts,
+    /// including a real 0). Marking read is local
+    /// only; approval itself stays in the approval
+    /// card, never decided here.
+    private var liveTraySection: some View {
+        section(AureaAgentLiveTray.trayTitle) {
+            Text(AureaAgentLiveTray.trayLine(prefs.notices))
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(Aurea.gold)
+            Text(AureaAgentLiveTray.trayNote)
+                .font(.system(size: 13))
+                .foregroundStyle(Aurea.muted)
+            ForEach(Array(prefs.notices.reversed()
+                .enumerated()), id: \.offset) { _, entry in
+                HStack(alignment: .top, spacing: 8) {
+                    Text(AureaNoticeInbox.label(entry))
+                        .font(.system(size: 14,
+                                      weight: entry.read
+                                          ? .regular : .bold))
+                        .foregroundStyle(entry.read
+                            ? Aurea.muted : .white)
+                        .frame(maxWidth: .infinity,
+                               alignment: .leading)
+                    Text(Date(timeIntervalSince1970:
+                                  entry.at),
+                         style: .time)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Aurea.muted)
+                }
+                .padding(.vertical, 4)
+            }
+            if AureaAgentLiveTray.unreadCount(
+                prefs.notices) > 0 {
+                chip(AureaAgentLiveTray.markTrayReadLabel,
+                     on: false) {
+                    prefs.markNoticesRead()
+                }
+                .accessibilityIdentifier(
+                    "agent-inbox-tray-mark-read")
             }
         }
     }

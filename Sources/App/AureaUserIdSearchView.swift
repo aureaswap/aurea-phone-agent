@@ -20,6 +20,13 @@ struct AureaUserIdSearchView: View {
     @State private var idMessage: String? = nil
     @State private var phoneInput = ""
     @State private var phoneMessage: String? = nil
+    @State private var unifiedQuery = ""
+    @State private var unifiedMessage: String? = nil
+    @State private var foundHandle = ""
+    @State private var foundVia = "id"
+    @State private var domainInput = ""
+    @State private var localInput = ""
+    @State private var domainMessage: String? = nil
     @State private var requested: Set<String> = Set(
         UserDefaults.standard.stringArray(
             forKey: "aurea_user_id_requested") ?? [])
@@ -36,6 +43,12 @@ struct AureaUserIdSearchView: View {
             as? Bool ?? true
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -52,14 +65,6 @@ struct AureaUserIdSearchView: View {
                                           weight: .heavy))
                             .foregroundStyle(.white)
                         Spacer()
-                        Text(AureaUserIdSearch.preparing)
-                            .font(.system(size: 12,
-                                          weight: .bold))
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 3)
-                            .background(Capsule()
-                                .fill(Aurea.gold))
                     }
                     Text(AureaUserIdSearch.note)
                         .font(.system(size: 14))
@@ -69,8 +74,10 @@ struct AureaUserIdSearchView: View {
                         .foregroundStyle(Aurea.gold)
 
                     ownSection
+                    unifiedSection
                     idSection
                     phoneSection
+                    domainSection
                     safetySection
                 }
                 .padding(16)
@@ -98,9 +105,8 @@ struct AureaUserIdSearchView: View {
     private var ownSection: some View {
         section("自分のユーザーID") {
             Text(ownId.isEmpty
-                ? "まだ決めていません（この端末内の下書き）"
-                : "@" + ownId
-                    + "（この端末内の下書き・重複チェックは準備中）")
+                ? "まだ決めていません。下で自分のIDを決められます（ログインが必要です）"
+                : "@" + ownId)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Aurea.gold)
             field("ユーザーID（英数字と_、4〜20文字）",
@@ -108,7 +114,7 @@ struct AureaUserIdSearchView: View {
             Text(AureaUserIdSearch.changeNote)
                 .font(.system(size: 13))
                 .foregroundStyle(Aurea.muted)
-            Button("ユーザーIDを決める（準備中・端末内下書き）") {
+            Button("ユーザーIDを決める") {
                 setOwnId()
             }
             .frame(minHeight: 48)
@@ -141,14 +147,35 @@ struct AureaUserIdSearchView: View {
             notice = msg
             return
         }
-        ownId = AureaUserIdSearch.normalizeId(ownInput)
-        UserDefaults.standard.set(
-            ownId, forKey: "aurea_user_id_own")
-        UserDefaults.standard.set(
-            today, forKey: "aurea_user_id_changed_day")
-        notice = "@" + ownId + " をこの端末内に保存しました。"
-            + "重複チェックは実配線が終わるまでしません。"
-            + AureaUserIdSearch.changeNote
+        // 2026-12-28: profile_set でサーバーへ登録
+        // （重複・変更間隔はサーバー判定）。
+        let wanted = AureaUserIdSearch.normalizeId(ownInput)
+        Task {
+            let reply = await AureaServerClient().diveSocial(
+                ["action": "profile_set", "handle": wanted])
+            switch reply["error"] as? String {
+            case nil:
+                ownId = wanted
+                UserDefaults.standard.set(
+                    ownId, forKey: "aurea_user_id_own")
+                UserDefaults.standard.set(
+                    today, forKey: "aurea_user_id_changed_day")
+                notice = "@" + ownId
+                    + " で友達に探してもらえます。"
+                    + AureaUserIdSearch.changeNote
+            case "handle_taken":
+                notice = "そのIDは既に使われています。"
+                    + "別のIDにしてください。"
+            case "handle_change_too_soon":
+                notice = "IDの変更は月1回までです。"
+            case "not_signed_in":
+                notice = "ログインが必要です。"
+                    + "サインインしてからIDを決めてください。"
+            default:
+                notice = "登録できませんでした。"
+                    + "時間をおいて試してください。"
+            }
+        }
     }
 
     private var idSection: some View {
@@ -310,6 +337,170 @@ struct AureaUserIdSearchView: View {
         } else {
             notice = AureaUserIdSearch.gateNotice(gate)
         }
+    }
+
+
+    /// 2026-12-27: ID・電話番号・メールで探す（完全一致）。
+    /// Museメール / AUREAエージェントメール / 所有確認済み
+    /// 自分のドメインのメールも同じ検索。実配線は
+    /// /api/dive-social（準備中はサーバーがそう返す）。
+    private var unifiedSection: some View {
+        section(AureaUserIdSearch.searchTitle) {
+            Text(AureaUserIdSearch.emailNote)
+                .font(.system(size: 13))
+                .foregroundStyle(Aurea.muted)
+            field("ID・電話番号・メールアドレス",
+                  text: $unifiedQuery)
+                .keyboardType(.emailAddress)
+            Button("完全一致で探す") {
+                Task { await searchUnified() }
+            }
+            .frame(minHeight: 48)
+            if let unifiedMessage {
+                Text(unifiedMessage)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Aurea.muted)
+            }
+            if !foundHandle.isEmpty {
+                Button("@" + foundHandle
+                    + " に友達追加を申請") {
+                    Task { await requestFound() }
+                }
+                .frame(minHeight: 48)
+            }
+        }
+    }
+
+    private func searchUnified() async {
+        foundHandle = ""
+        let kind = AureaUserIdSearch.classifyQuery(unifiedQuery)
+        if kind == .invalid {
+            unifiedMessage = "ID・電話番号・メールアドレスの"
+                + "どれかで、正確に入力してください。"
+            return
+        }
+        if emergencyStopped {
+            unifiedMessage = AureaUserIdSearch.gateNotice(
+                .blockedEmergencyStop)
+            return
+        }
+        let reply = await AureaServerClient().diveSocial(
+            ["action": "search", "query": unifiedQuery])
+        if reply["found"] as? Bool == true,
+           let person = reply["person"] as? [String: Any],
+           let handle = person["handle"] as? String {
+            foundHandle = handle
+            foundVia = reply["via"] as? String ?? kind.via
+            let name = person["display_name"] as? String ?? ""
+            unifiedMessage = "見つかりました: "
+                + (name.isEmpty ? "@" + handle
+                   : name + "（@" + handle + "）")
+        } else if reply["error"] as? String
+            == "dive_social_preparing" {
+            unifiedMessage = "実配線は準備中です。"
+                + "実在のユーザーはまだ検索できません。"
+        } else if reply["error"] as? String
+            == "not_signed_in" {
+            unifiedMessage = "検索にはログインが必要です。"
+        } else if reply["error"] as? String
+            == "search_rate_limited" {
+            unifiedMessage = "検索は1時間に20回までです。"
+                + "少し待ってください。"
+        } else {
+            unifiedMessage = "見つかりませんでした。"
+                + "完全一致のみで、一覧表示はしません。"
+        }
+    }
+
+    private func requestFound() async {
+        let reply = await AureaServerClient().diveSocial(
+            ["action": "friend_request",
+             "handle": foundHandle, "via": foundVia])
+        notice = reply["requested"] as? Bool == true
+            ? "@" + foundHandle + " へ友達追加を申請しました。"
+            : "申請できませんでした（相手の知らない人からの"
+                + "連絡制限、またはログインが必要です）。"
+    }
+
+    /// 自分のドメインでエージェントメール（名前@自分の
+    /// ドメイン）。DNS TXT所有確認が通るまで準備中。
+    private var domainSection: some View {
+        section("自分のドメインのメール（準備中）") {
+            Text(AureaUserIdSearch.domainNote)
+                .font(.system(size: 13))
+                .foregroundStyle(Aurea.muted)
+            field("自分のドメイン（例: example.com）",
+                  text: $domainInput)
+                .keyboardType(.URL)
+            field("名前（例: vert）", text: $localInput)
+            Button("ドメインを登録して所有確認へ（準備中）") {
+                Task { await registerDomain() }
+            }
+            .frame(minHeight: 48)
+            Button("所有確認を再チェック") {
+                Task { await verifyDomain() }
+            }
+            .frame(minHeight: 48)
+            if let domainMessage {
+                Text(domainMessage)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Aurea.muted)
+            }
+            ForEach(AureaUserIdSearch.dnsGuide, id: \.0) { item in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.0)
+                        .font(.system(size: 15,
+                                      weight: .semibold))
+                        .foregroundStyle(.white)
+                    Text(item.1)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Aurea.muted)
+                }
+                .padding(.vertical, 2)
+            }
+        }
+    }
+
+    private func registerDomain() async {
+        if let error = AureaUserIdSearch
+            .validateDomain(domainInput) {
+            domainMessage = error
+            return
+        }
+        if let error = AureaUserIdSearch
+            .validateLocalPart(localInput) {
+            domainMessage = error
+            return
+        }
+        let reply = await AureaServerClient().diveSocial(
+            ["action": "domain_register",
+             "domain": domainInput.lowercased(),
+             "local_part": localInput.lowercased()])
+        if let domains = reply["domains"] as? [[String: Any]],
+           let row = domains.first(where: {
+               ($0["domain"] as? String)
+                   == domainInput.lowercased() }) {
+            domainMessage = "DNSにTXTを設定してください: "
+                + ((row["txt_name"] as? String) ?? "")
+                + " = " + ((row["txt_value"] as? String) ?? "")
+                + "。確認が通るまで準備中です。"
+        } else {
+            domainMessage = "登録できませんでした（準備中、"
+                + "またはログインが必要です）。"
+        }
+    }
+
+    private func verifyDomain() async {
+        let reply = await AureaServerClient().diveSocial(
+            ["action": "domain_verify",
+             "domain": domainInput.lowercased()])
+        domainMessage = reply["verified"] as? Bool == true
+            ? "所有確認が通りました。"
+                + localInput.lowercased() + "@"
+                + domainInput.lowercased()
+                + " で検索できるようになります。"
+            : ((reply["note"] as? String)
+                ?? "まだ確認できていません（準備中）。")
     }
 
     private var safetySection: some View {

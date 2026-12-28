@@ -38,6 +38,12 @@ struct AureaAllInOneView: View {
     @State private var calendarTick = 0
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {

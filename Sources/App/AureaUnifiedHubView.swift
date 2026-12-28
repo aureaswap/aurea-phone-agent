@@ -28,6 +28,12 @@ struct AureaUnifiedHubView: View {
     @State private var inboxCount = ""
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 6) {

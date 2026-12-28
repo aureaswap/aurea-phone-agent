@@ -28,6 +28,12 @@ struct AureaLineMessageView: View {
     @State private var lineTurns: [String] = []
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading,

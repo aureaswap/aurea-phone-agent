@@ -1,12 +1,17 @@
-// アカウント一括作成・紐付けウィザード（準備中）
-// in-app screen. Profile (表示名/希望ID/メール)
-// is decided once, sites are picked from the
-// connector catalog, and each site gets its own
-// generated password saved only in the Keychain
-// vault — never shown, never reused. 本人確認 /
-// SMS / 画像認証 / 規約同意 stop at 本人待ち.
-// Real account creation is not wired yet.
+// アカウント一括作成・紐付けウィザード in-app
+// screen (sequential route wired 2026-12-27).
+// Profile (表示名/希望ID/メール) is decided once,
+// sites are picked from the connector catalog,
+// each site gets its own generated password saved
+// only in the Keychain vault — never shown, never
+// reused. Plans are then walked one at a time:
+// copy fields / vault password (confirmed,
+// expiring pasteboard), complete 本人確認 / SMS /
+// 画像認証 / 規約同意 on the official page, mark
+// 完了 / 失敗. Progress persists on-device.
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 
 struct AureaBulkAccountWizardView: View {
     var emergencyStopped: Bool = false
@@ -25,7 +30,11 @@ struct AureaBulkAccountWizardView: View {
     @State private var selected: Set<String> = []
     @State private var consent: Bool = false
     @State private var plans:
-        [AureaBulkAccountWizard.SitePlan] = []
+        [AureaBulkAccountWizard.SitePlan] =
+        AureaBulkAccountWizard.decodePlans(
+            UserDefaults.standard.string(
+                forKey: "bulk_account_plans") ?? "")
+    @State private var confirmCopyPassword = false
     /// Rows drawn at once (paging only — selection
     /// itself has no cap).
     @State private var displayLimit: Int = 60
@@ -48,6 +57,12 @@ struct AureaBulkAccountWizardView: View {
     }
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -90,6 +105,7 @@ struct AureaBulkAccountWizardView: View {
                     profileSection
                     siteSection
                     runSection
+                    currentSection
                 }
                 .padding(16)
             }
@@ -109,6 +125,17 @@ struct AureaBulkAccountWizardView: View {
                 }
             } message: {
                 Text(notice ?? "")
+            }
+            .confirmationDialog(
+                "このサイトのパスワードをコピーしますか？",
+                isPresented: $confirmCopyPassword,
+                titleVisibility: .visible) {
+                Button("コピーする") { copyPassword() }
+                Button("やめる", role: .cancel) {}
+            } message: {
+                Text("このサイト専用のパスワードだけを"
+                     + "コピーします。画面には表示せず、"
+                     + "約60秒でクリップボードから消えます。")
             }
             .confirmationDialog(
                 "保存したエージェント番号（"
@@ -348,13 +375,184 @@ struct AureaBulkAccountWizardView: View {
                     "bulk-account-more-plans")
             }
             Button(running
-                   ? "順番に準備中…（準備中）"
-                   : "順番に準備する（準備中）") { run() }
+                   ? "順番に準備中…"
+                   : "順番に準備する") { run() }
                 .font(.system(size: 16, weight: .bold))
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .disabled(running)
                 .accessibilityIdentifier("bulk-account-run")
         }
+    }
+
+    private var currentSection: some View {
+        section("4. 順番に作る") {
+            Text(AureaBulkAccountWizard.currentLine(plans))
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(Aurea.gold)
+                .accessibilityIdentifier(
+                    "bulk-account-current")
+            if let current = AureaBulkAccountWizard
+                .currentPlan(plans) {
+                Text("公式登録画面を開き、表示名・希望ID・"
+                     + "メール・このサイト専用パスワードを"
+                     + "貼り付けてください。本人確認・SMS・"
+                     + "画像認証・規約同意は公式画面で"
+                     + "本人が行います。")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Aurea.muted)
+                Button("公式登録画面を探す（Web検索）") {
+                    if emergencyStopped {
+                        notice = AureaBulkAccountWizard
+                            .gateNotice(
+                                .blockedEmergencyStop)
+                    } else if let url =
+                        AureaBulkAccountWizard
+                            .officialSearchURL(
+                                siteName:
+                                    current.siteName) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                .font(.system(size: 16, weight: .bold))
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .accessibilityIdentifier(
+                    "bulk-account-open-official")
+                ForEach(
+                    AureaBulkAccountWizard
+                        .copyFields(profile)) { field in
+                    Button(field.label + "をコピー") {
+                        if field.value.isEmpty {
+                            notice = field.label
+                                + "が入力されていません。"
+                        } else {
+                            UIPasteboard.general.string =
+                                field.value
+                            notice = field.label
+                                + "をコピーしました。"
+                                + "公式画面に貼り付けて"
+                                + "ください。"
+                        }
+                    }
+                    .font(.system(size: 15, weight: .bold))
+                    .frame(
+                        maxWidth: .infinity, minHeight: 48)
+                    .accessibilityIdentifier(
+                        "bulk-account-copy-" + field.label)
+                }
+                Text(AureaBulkAccountWizard
+                    .passwordCopyNote)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Aurea.muted)
+                Button("このサイトのパスワードをコピー（確認あり）") {
+                    if emergencyStopped {
+                        notice = AureaBulkAccountWizard
+                            .gateNotice(
+                                .blockedEmergencyStop)
+                    } else if !current.vaultSaved {
+                        notice = "このサイトのパスワードは"
+                            + "保管庫に保存されていません。"
+                    } else {
+                        confirmCopyPassword = true
+                    }
+                }
+                .font(.system(size: 15, weight: .bold))
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .accessibilityIdentifier(
+                    "bulk-account-copy-password")
+                Button("作成できた（完了にする）") {
+                    mark(current, .done)
+                }
+                .font(.system(size: 16, weight: .bold))
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .accessibilityIdentifier(
+                    "bulk-account-mark-done")
+                Button("作成できなかった（失敗にする）") {
+                    mark(current, .failed)
+                }
+                .font(.system(size: 15, weight: .bold))
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .accessibilityIdentifier(
+                    "bulk-account-mark-failed")
+            } else {
+                Text(plans.isEmpty
+                     ? "サイトを選んで「順番に準備する」を"
+                       + "押すと、ここにいま作る1件が出ます。"
+                     : "本人待ちは終わりました。失敗した分は"
+                       + "再挑戦できます。")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Aurea.muted)
+                ForEach(plans.filter {
+                    $0.status == .failed
+                }) { plan in
+                    Button(plan.siteName
+                           + "をもう一度本人待ちにする") {
+                        mark(plan, .userWait)
+                    }
+                    .font(.system(size: 15, weight: .bold))
+                    .frame(
+                        maxWidth: .infinity, minHeight: 48)
+                    .accessibilityIdentifier(
+                        "bulk-account-retry-"
+                        + plan.connectorId)
+                }
+            }
+        }
+    }
+
+    private func persistPlans() {
+        UserDefaults.standard.set(
+            AureaBulkAccountWizard.encodePlans(plans),
+            forKey: "bulk_account_plans")
+    }
+
+    private func mark(
+        _ plan: AureaBulkAccountWizard.SitePlan,
+        _ next: AureaBulkAccountWizard.Status
+    ) {
+        if emergencyStopped {
+            notice = AureaBulkAccountWizard
+                .gateNotice(.blockedEmergencyStop)
+            return
+        }
+        plans = AureaBulkAccountWizard.markStatus(
+            plans, connectorId: plan.connectorId,
+            next: next)
+        persistPlans()
+        if next == .done {
+            notice = plan.siteName + "を完了にしました。\n"
+                + AureaBulkAccountWizard
+                    .progressLine(plans)
+        }
+    }
+
+    private func copyPassword() {
+        guard let current = AureaBulkAccountWizard
+            .currentPlan(plans) else { return }
+        if emergencyStopped {
+            notice = AureaBulkAccountWizard
+                .gateNotice(.blockedEmergencyStop)
+            return
+        }
+        let username = AureaBulkAccountWizard
+            .normalizeId(desiredId)
+        guard let secret = AureaKeychainVault().get(
+            site: current.siteName, username: username)
+        else {
+            notice = "保管庫にこのサイトのパスワードが"
+                + "見つかりませんでした。"
+            return
+        }
+        // Local-only, expiring pasteboard item.
+        UIPasteboard.general.setItems(
+            [[UTType.utf8PlainText.identifier: secret]],
+            options: [
+                .localOnly: true,
+                .expirationDate:
+                    Date().addingTimeInterval(60),
+            ])
+        notice = "パスワードをコピーしました。"
+            + "公式画面に貼り付けてください"
+            + "（約60秒で消えます）。"
     }
 
     private func toggle(
@@ -445,6 +643,7 @@ struct AureaBulkAccountWizardView: View {
                 await Task.yield()
             }
             running = false
+            persistPlans()
             notice = (stopped
                 ? "緊急停止中のため、残りは停止しました。"
                 : AureaBulkAccountWizard.gateNotice(gate))

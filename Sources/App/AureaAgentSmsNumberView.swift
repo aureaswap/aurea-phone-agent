@@ -17,6 +17,12 @@ struct AureaAgentSmsNumberView: View {
     @State private var confirmDelete: Bool = false
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {

@@ -38,6 +38,9 @@ struct AureaAgentView: View {
     @State private var profileNameDraft = ""
     @State private var profileNotice = ""
     @State private var pickedProfilePhoto: PhotosPickerItem?
+    // Kit-in-Dive (2026-12-28, preparing): last kit reply
+    // shown under the kit section buttons.
+    @State private var kitNotice = ""
 
     var body: some View {
         List {
@@ -165,6 +168,103 @@ struct AureaAgentView: View {
                 Text(AureaSettingsCopy.approvalHeader)
             } footer: {
                 Text(AureaSettingsCopy.approvalFooter)
+            }
+
+            Section {
+                // Offline / confidential mode
+                // (2026-12-27, preparing): the toggle
+                // is always reachable here; the chat
+                // banner shows the live state. No
+                // model package ships with the app.
+                Toggle("機密モード（外部送信なし・準備中）",
+                       isOn: $engine.confidentialMode)
+                    .accessibilityIdentifier(
+                        "settings-confidential-mode")
+                Text(engine.offlineBanner
+                    ?? "オンラインです。機密モードを入れると"
+                    + "外部へ送信しません。")
+                    .font(.footnote)
+                    .accessibilityIdentifier(
+                        "settings-offline-state")
+                Text(AureaOfflineModelStore
+                    .packageInstalled()
+                    ? "AUREA AIモデル: 導入済み"
+                        + "（実行は準備中）"
+                    : AureaOfflineMode.modelMissingText)
+                    .font(.footnote)
+                    .accessibilityIdentifier(
+                        "settings-offline-model")
+                // Local AI endpoint (2026-12-27,
+                // preparing): empty = 未接続・準備中.
+                // Only loopback / home-LAN addresses
+                // are accepted (AureaLocalAiClient);
+                // saving an external URL never makes
+                // it usable.
+                TextField(
+                    "ローカルAI接続先（例: "
+                        + "http://192.168.1.10:11434）",
+                    text: $engine.localAiUrl)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .font(.footnote)
+                    .accessibilityIdentifier(
+                        "settings-local-ai-url")
+                Text(AureaLocalAiClient.statusText(
+                    engine.localAiUrl))
+                    .font(.footnote)
+                    .accessibilityIdentifier(
+                        "settings-local-ai-state")
+                Text(AureaOfflineMode.canDoText)
+                    .font(.footnote)
+                Text(AureaOfflineMode.cannotDoText)
+                    .font(.footnote)
+                Text("AUREA AIモデルの導入は、オンライン時に"
+                    + "承認してからダウンロードし、"
+                    + "検証（ハッシュ・サイズ・端末の"
+                    + "メモリ）を通ったものだけを受け入れます"
+                    + "（準備中）。")
+                    .font(.footnote)
+            } header: {
+                Text("オフライン・機密モード（準備中）")
+            }
+
+            Section {
+                // Kit-in-Dive (2026-12-28, preparing):
+                // local kit + learning kit inside the app,
+                // no download. Chat commands work too
+                // (キット状態 / 間違い登録：… / AIテスト /
+                // 作業パック / テンプレート).
+                Text(engine.kitStatusText)
+                    .font(.footnote)
+                    .accessibilityIdentifier("settings-kit-state")
+                Button(engine.kitState.learningOptIn
+                    ? "学習協力を切る（現在ON・本文なし最小記録のみ）"
+                    : "学習協力を入れる（既定OFF・準備中）") {
+                    kitNotice = engine.runKitCommand(
+                        engine.kitState.learningOptIn
+                            ? "学習協力オフ" : "学習協力オン")
+                        ?? ""
+                }
+                .accessibilityIdentifier("settings-kit-optin")
+                Button("作業パックを端末内で試す（準備中）") {
+                    kitNotice = engine.runKitCommand("作業パック")
+                        ?? ""
+                }
+                .accessibilityIdentifier("settings-kit-workpack")
+                Button("AIテスト（間違い再学習・準備中）") {
+                    kitNotice = engine.runKitCommand("AIテスト")
+                        ?? ""
+                }
+                .accessibilityIdentifier("settings-kit-quiz")
+                if !kitNotice.isEmpty {
+                    Text(kitNotice)
+                        .font(.footnote)
+                        .accessibilityIdentifier(
+                            "settings-kit-notice")
+                }
+            } header: {
+                Text("ローカルキット・学習キット（アプリ内・準備中）")
             }
 
             Section {

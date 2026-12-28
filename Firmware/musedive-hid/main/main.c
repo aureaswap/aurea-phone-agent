@@ -5,7 +5,7 @@
 #include "esp_log.h"
 #include "nvs_flash.h"
 
-static const char *TAG = "musedive";
+static const char *TAG = "aurea-dive";
 
 void app_main(void)
 {
@@ -15,7 +15,7 @@ void app_main(void)
         e = nvs_flash_init();
     }
     ESP_ERROR_CHECK(e);
-    ESP_LOGI(TAG, "MuseDive HID %s, board %s", esp_app_get_description()->version, advp_board_id());
+    ESP_LOGI(TAG, "AUREA Dive HID %s, board %s", esp_app_get_description()->version, advp_board_id());
     musedive_console_start();
     musedive_host_start();
     musedive_board_start();

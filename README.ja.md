@@ -1,8 +1,16 @@
 # MuseDive for iPhone
 
+[![App Storeから無料ダウンロード](https://img.shields.io/badge/App_Store-無料ダウンロード-0D96F6?style=for-the-badge&logo=apple&logoColor=white)](https://apps.apple.com/app/musedive/id6848588987)
+
+**公開ソース版 0.1.3（Build 12）** では、Mac または Windows の Muse Pair に表示された QR コードを iPhone で読み取って、いつもの Muse に接続できます。[初回接続の手順](#クイックスタート)
+
 [English](README.md) · [必要なもの](#必要なもの) · [クイックスタート](#クイックスタート) · [ファームウェア書き込み](https://notef-neighbor.github.io/musedive-iphone/) · [高速化の測定結果](docs/PERFORMANCE.md)
 
-声で頼むと、MuseがiPhoneの画面を見てアプリを開き、タップや文字入力を行います。初期設定にはMac、操作時には対応ESP32が必要です。
+声で頼むと、MuseがiPhoneの画面を見てアプリを開き、タップや文字入力を行います。操作には対応する ESP32 が必要です。
+
+**開発者向け**　[未署名IPA](https://github.com/notef-neighbor/musedive-iphone/releases/download/ios-v0.1.3-build12/MuseDive-unsigned.ipa) · [SHA-256](https://github.com/notef-neighbor/musedive-iphone/releases/download/ios-v0.1.3-build12/MuseDive-unsigned.ipa.sha256) · [Windows用テスト一式 ZIP](https://github.com/notef-neighbor/musedive-iphone/releases/download/ios-v0.1.3-build12/MuseDive-Windows-test.zip) · [Windowsからのインストール（実機未検証）](docs/WINDOWS.ja.md)
+
+IPA はインストール前に署名が必要です。iPhone に直接入れる場合は上の App Store ボタンからどうぞ。
 
 ![AssistiveTouchからMuseを呼び出し、カーソルが配車アプリへ移動する様子](docs/musedive.gif)
 
@@ -59,7 +67,7 @@
 - **BLE が使える ESP32 ボード**（Cardputer ADV・スタックチャンなど。MuseDive のファーム〈BLE マウス＋キーボードと AdvLink〉を入れ、iPhone と Bluetooth ペアリング済み。アプリは AdvLink のサービスで探すので、ボードの名前は問いません）
   - ファームは **ブラウザから書き込めます**: <https://notef-neighbor.github.io/musedive-iphone/>（パソコンの Chrome か Edge。ESP32-S3・C3・C6・初代 ESP32 に対応。試した基板は M5Stack CoreS3、目安は Seeed XIAO ESP32S3）
 - **Muse アカウント ＆ SDK トークン**（[gadgets.muse.ai](https://gadgets.muse.ai/settings/sdk-tokens) で `mgst_...` を発行。トークンは各自で取り、[Gadget SDK Terms](https://gadgets.muse.ai/sdk-terms) の範囲〈個人・非商用など〉で使ってください）
-- **Mac + Xcode**（初回ビルド・転送・ワンタイム BLE ペアリング用。運用時は不要）
+- **初回接続用の Mac または Windows PC**（Bluetooth 対応）。別のスマホの Muse アプリを使う方法もあります。ソースからビルドする場合は Mac と Xcode が必要です。
 
 ---
 
@@ -88,7 +96,17 @@
 
 ## クイックスタート
 
-### 1. ビルド＆iPhone へインストール
+1. **iPhone にインストール**　[App Store](https://apps.apple.com/app/musedive/id6848588987) から入れるか、署名済みの公開ソース版を用意します。
+2. **パソコンで Muse Pair を開く**　[Mac 版](https://museearth.ai/download/muse-pair) または [Windows 版](https://museearth.ai/download/muse-pair-windows) を入手します。自分の SDK トークンを入力し、Muse アプリの「設定」→「デバイス」から、パソコンに表示された名前のデバイスを追加します。
+3. **iPhone で QR コードを読み取る**　MuseDive の初回設定でパソコンの種類を選び、Muse Pair の QR コードを読み取ります。QR コードには認証情報が含まれます。画像を保存・共有しないでください。
+4. **操作の準備**　[初期設定](#iphone-側の初期設定)に沿って ESP32 と AssistiveTouch を準備し、[最初の動作確認](#最初の動作確認)へ進みます。
+
+Mac での QR 接続は実機確認済みです。公開ソース版の Windows 経由の接続と IPA の署名・転送は実機未検証です。別のスマホを使う場合は、MuseDive の Bluetooth 連携を開始して、もう一台の Muse アプリから `MG-ios` を選びます。
+
+### 開発者向けに Mac からビルドする
+以下は手動で導入する場合の手順です。QR 接続済みならペアリングをやり直す必要はありません。
+
+#### 1. ビルドと転送
 `Config/local.env.example` を `Config/local.env` にコピーして自分の Team ID / Device UDID（必要なら Bundle ID）を設定します（`Config/local.env` は `.gitignore` 済み）：
 
 ```bash
@@ -96,7 +114,7 @@ cp -n Config/local.env.example Config/local.env
 bash Scripts/device.sh build && bash Scripts/device.sh install
 ```
 
-### 2. 初回の Muse ペアリング（1 回だけ）
+#### 2. Mac のコマンドラインで連携する場合
 iOS では同一端末内の 2 アプリ間で BLE ペアリングできないため、初回のみ Mac（または別端末）の BLE で `mgst_...` トークンを使ってペアリング鍵を取得し、iPhone のキーチェーンへ取り込みます：
 
 ```bash
@@ -109,11 +127,11 @@ bash Scripts/muse-pair.sh --token-file /path/to/sdk-token --out Config/muse-pair
 bash Scripts/device.sh muse-stage Config/muse-pairing.json
 ```
 
-> **注意（macOS と同一 iCloud の iPhone 間の BLE 干渉）：** iPhone と Mac 間に Apple の隠し CloudPaired 鍵が残っている場合、iPhone の Muse アプリからの BLE 接続が 0.7 秒で切れることがあります。別端末（Android 等）の Muse アプリから `MG-mac` を追加するとそのまま通ります。
+> **注意（iPhone ⇔ Mac の直接ペアリングで接続直後に切れる／「firmware update」が出る場合）：** `Scripts/muse-pair.sh` は既定で `MG-mac` と公式セットアップ Service UUID を同時広告（`--advertisement name-and-service`）します（UUID を省く `--advertisement name-only` では現行の iOS 版 Muse アプリがファーム更新エラーで拒否します）。iPhone 側にこの Mac の古い Bluetooth 登録が残っていると接続直後（約 0.7 秒）で切断されるため、**iPhone の「設定」>「Bluetooth」でこの Mac の登録を削除**し、Mac・iPhone の Bluetooth をオフ→オンしてから再試行してください。以前に別の広告名で検出していた場合、iOS のキャッシュで一時的に古い名前や Mac 名が表示されることがあります。
 
 「Muse とつなぐ」の「Muse の通話が使えるか確かめる」は、音声や画面を送らずにリアルタイム通話を一度だけ試します。ほかの端末で Muse と通話中だと、その通話は切れます。受付後は最長35秒待ち、通話が始まったらすぐに切ります。2026-12-16 時点では、コミュニティ製ガジェットからの通話は [Muse Gadget SDK の報告 #310](https://github.com/facebookincubator/muse-gadget-sdk/issues/310) で HTTP 404（`not_found`）となっています。
 
-### 3. 実行（以降は Mac 不要！）
+### 実行
 初回は「はじめの設定」で6項目を確認できます。あとから「くわしく」→「はじめの設定」で開き直せます。
 
 1. BLE HID 基板の電源を入れる

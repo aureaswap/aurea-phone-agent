@@ -33,6 +33,12 @@ struct AureaAccountView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 10) {
@@ -42,6 +48,10 @@ struct AureaAccountView: View {
                         + "エージェントメール")
                         .font(.headline).foregroundStyle(Theme.ink)
                 }
+
+                // Moving plush 3D cast above the affiliate
+                // code (user order 2026-12-27).
+                Plush3DView(compact: true)
 
                 if signedIn {
                     if loaded {

@@ -296,7 +296,12 @@ struct AureaConnectTile: View {
                         x: size * 0.18, y: size * 0.18,
                         width: size * 0.64,
                         height: size * 0.64))
-                    .fill(Color(hex: logo.fillHex))
+                    // X mark: inner diagonal is a cutout;
+                    // even-odd keeps it hollow (2026-12-27
+                    // user: Dive X logo looked wrong).
+                    .fill(Color(hex: logo.fillHex),
+                          style: FillStyle(
+                            eoFill: item.id == "x"))
                 if let fill2 = logo.fillHex2,
                    let path2 = logo.pathData2 {
                     AureaSVGPath.path(
@@ -323,7 +328,8 @@ struct AureaConnectTile: View {
         .accessibilityHidden(true)
     }
     /// Category symbol for services whose real logo
-    /// is not bundled (913 of 1,184 at build 107).
+    /// is not bundled (339 of 528 after the
+    /// 2026-12-27 prune; 189 real logos).
     static func symbol(for category: String) -> String {
         let rules: [(String, String)] = [
             ("Google", "magnifyingglass"),

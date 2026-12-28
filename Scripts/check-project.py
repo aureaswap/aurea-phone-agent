@@ -214,3 +214,340 @@ earn_view = (root/'Sources/App/AureaEarnRoutesView.swift').read_text()
 assert 'AureaEarnRoutes.routes' in earn_view
 assert 'route.status.rawValue' in earn_view
 print('Build 110 card caps + earn routes sheet: PASS')
+
+# Build 111: the message window keeps a visible minimum
+# height + top layout priority, and auxiliary bars hide
+# while the keyboard is up (real-device report
+# 2026-12-26: messages crushed out of the window).
+home_src = (root/'Sources/App/AureaChatHomeView.swift').read_text()
+assert '.frame(minHeight: 160, maxHeight: .infinity)' in home_src
+assert '.layoutPriority(3)' in home_src
+assert home_src.count('!composerFocused') >= 4
+assert 'onChange(of: composerFocused)' in home_src
+print('Build 111 message window priority: PASS')
+
+# Build 112: chat must not read as offline when the guest
+# allowance / one domain / a slow answer is the real cause
+# (real-device report 2026-12-26 22:03).
+client_src = (root/'Sources/Core/AureaServerClient.swift').read_text()
+assert 'X-Aurea-Client' in client_src
+assert 'aureaagent.com/api/guest-chat' in client_src
+assert client_src.count('timeout: 60') >= 3
+print('Build 112 chat offline guard: PASS')
+
+# Build 113: per-agent PCs/browsers (preparing,
+# 2026-12-27) — same shape as the Web core, in the
+# top-left menu, every machine 準備中・未接続,
+# registration never online, state-changing work
+# waits for approval, emergency stop wired to the
+# app-wide stop, state stored on-device only.
+fleet_core = (root/'Sources/Core/AureaAgentFleet.swift').read_text()
+for word in ['エージェントごとのPC・ブラウザ', 'ヴェルト',
+             'ボルト', 'ナイト教授', '準備中・未接続',
+             'markVerifiedOnline', 'awaitingApproval',
+             'secret_field_rejected', 'not_owned_by_agent',
+             'aurea_agent_fleet_state_v1']:
+    assert word in fleet_core, word
+assert fleet_core.count('": [') == 16
+fleet_view = (root/'Sources/App/AureaAgentFleetView.swift').read_text()
+for ident in ['agent-fleet-emergency', 'agent-fleet-switch-',
+              'agent-fleet-add-', 'agent-fleet-delegate-',
+              'agent-fleet-approve-']:
+    assert ident in fleet_view, ident
+home_src = (root/'Sources/App/AureaChatHomeView.swift').read_text()
+assert 'showAgentFleet' in home_src
+assert 'AureaAgentFleetView(' in home_src
+assert 'case "agentFleet":' in home_src
+menu_src = (root/'Sources/Core/AureaMenuLabels.swift').read_text()
+assert '"agentFleet":' in menu_src
+assert 'MenuItem(id: "agentFleet"' in menu_src
+assert (root/'Tests/AureaAgentFleetTests.swift').exists()
+assert plistlib.loads(
+    (root/'Config/Info.plist').read_bytes()
+ )['CFBundleVersion'] in ('113', '114', '115', '116', '117', '118', '119', '120', '121', '122', '123', '124')
+print('Build 113 agent fleet (menu, preparing, approval, stop): PASS')
+
+# Build 114: 作業ログ履歴 (2026-12-27) — real records
+# only (iPhone work log + notices + AgentFleet queue),
+# status filters with counts, UTC-only times, device
+# per row, Windows 準備中・未接続 until a verified
+# connection, secrets masked before storage/display.
+hist_core = (root/'Sources/Core/AureaWorkLogHistory.swift').read_text()
+for word in ['作業ログ履歴', '全部', '実行中', '完了',
+             '失敗', '承認待ち', '準備中・未接続',
+             'utcText', 'windowsNotice', 'AureaSecretRedactor']:
+    assert word in hist_core, word
+assert 'JST' not in hist_core
+home_src = (root/'Sources/App/AureaChatHomeView.swift').read_text()
+for ident in ['worklog-filter-', 'worklog-windows',
+              'worklog-row-', 'AureaWorkHistory.build']:
+    assert ident in home_src, ident
+assert 'finishTask' in fleet_core
+assert 'createdAt' in fleet_core
+assert (root/'Tests/AureaWorkLogHistoryTests.swift').exists()
+assert plistlib.loads(
+    (root/'Config/Info.plist').read_bytes()
+)['CFBundleVersion'] in ('114', '115', '116', '117', '118', '119', '120', '121', '122', '123', '124')
+print('Build 114 work log history (filters, UTC, devices, windows preparing): PASS')
+
+# Build 115: offline / confidential mode
+# (2026-12-27, preparing) -- NWPathMonitor
+# detection, explicit banner, confidential never
+# falls back to cloud, held work proposed for
+# approval after reconnect (never auto-run),
+# model package accepted only after hash/size/RAM/
+# telemetry validation + approval. Public copy
+# says only AUREA AIモデル.
+offline_core = (root/'Sources/Core/AureaOfflineMode.swift').read_text()
+for word in ['オフライン中・外部送信なし', '機密モード',
+             'モデル未導入・準備中', 'AUREA AIモデル',
+             '自動では実行しません', 'holdForApproval',
+             'telemetry_unverified', 'hash_mismatch',
+             'ram_insufficient', 'mayResendHeld']:
+    assert word in offline_core, word
+conn = (root/'Sources/App/AureaConnectivity.swift').read_text()
+for word in ['NWPathMonitor', 'AureaOfflineModelStore',
+             'packageInstalled', 'runtimeReady']:
+    assert word in conn, word
+engine_src = (root/'Sources/App/AureaAgentEngine.swift').read_text()
+for word in ['confidentialMode', 'offlineBanner',
+             'AureaOfflineMode.decide',
+             'mayResendHeld']:
+    assert word in engine_src, word
+home_src = (root/'Sources/App/AureaChatHomeView.swift').read_text()
+assert 'offline-mode-bar' in home_src
+assert 'confidential-mode-toggle' in home_src
+settings_src = (root/'Sources/App/AureaAgentView.swift').read_text()
+assert 'settings-confidential-mode' in settings_src
+assert 'settings-offline-model' in settings_src
+assert (root/'Tests/AureaOfflineModeTests.swift').exists()
+assert plistlib.loads(
+    (root/'Config/Info.plist').read_bytes()
+ )['CFBundleVersion'] in ('115', '116', '117', '118', '119', '120', '121', '122', '123', '124')
+print('Build 115 offline/confidential mode (preparing): PASS')
+
+# Build 116: connector prune 1,184 -> 528
+# (2026-12-27) -- same prune as the web catalog:
+# core 64 (25 available / 27 key / 12 preparing) +
+# catalog 464 (452 preparing + 12 public-read
+# available) = 528 (37 / 27 / 464), logos shown 189.
+import re as _re
+_cat = (root/'Sources/Core/AureaConnectCatalog.swift').read_text()
+assert len(_re.findall(r'AureaConnectItem\(id:', _cat)) == 64
+assert len(_re.findall(r'state: \.available, path:', _cat)) == 25
+assert len(_re.findall(r'state: \.key, path:', _cat)) == 27
+assert len(_re.findall(r'state: \.preparing, path:', _cat)) == 12
+_extra = (root/'Sources/Core/AureaConnectCatalogExtra.swift').read_text()
+_rows = [l for l in _extra.splitlines()
+         if _re.match(r'x[0-9a-f]{10}\|', l)]
+assert len(_rows) == 464
+assert sum(1 for l in _rows if l.endswith('|ok')) == 12
+assert '連携コネクタ（528件）' in (
+    root/'Sources/Core/AureaPreparingHub.swift').read_text()
+assert plistlib.loads(
+    (root/'Config/Info.plist').read_bytes()
+)['CFBundleVersion'] in ('116', '117', '118', '119', '120', '121', '122', '123', '124')
+print('Build 116 connector prune 528 (37/27/464): PASS')
+
+# Build 117: local AI client (2026-12-27,
+# preparing) -- loopback / home-LAN endpoint only,
+# credentials-in-URL and external hosts refused,
+# secret-looking text never sent, probe
+# /v1/models + /api/tags, chat
+# /v1/chat/completions, confidential/offline
+# conversation answered locally or held, never
+# the cloud. Public copy says only AUREA AIモデル.
+local_core = (root/'Sources/Core/AureaLocalAiClient.swift').read_text()
+for word in ['ローカルAI（自宅内）', '未接続・準備中',
+             'AUREA AIモデル', 'クラウドへは',
+             'credentials_in_url', 'host_not_local',
+             'secretBlocked', '/v1/models', '/api/tags',
+             '/v1/chat/completions',
+             'willPerformHTTPRedirection']:
+    assert word in local_core, word
+engine_src = (root/'Sources/App/AureaAgentEngine.swift').read_text()
+for word in ['localAiUrl', 'AureaLocalAiClient.chat',
+             'aurea.localAiUrl']:
+    assert word in engine_src, word
+settings_src = (root/'Sources/App/AureaAgentView.swift').read_text()
+assert 'settings-local-ai-url' in settings_src
+assert 'settings-local-ai-state' in settings_src
+assert (root/'Tests/AureaLocalAiClientTests.swift').exists()
+assert plistlib.loads(
+    (root/'Config/Info.plist').read_bytes()
+)['CFBundleVersion'] in ('117', '118', '119', '120', '121', '122', '123', '124')
+print('Build 117 local AI client (LAN only, preparing): PASS')
+
+# Build 118: button collapse (2026-12-27) -- the
+# auxiliary button rows (suggestions / screen
+# share / workbar / AI suggestions) live behind
+# one 「できること」toggle, closed by default.
+# Composer / emergency row / bottom nav stay
+# always visible.
+home_src = (root/'Sources/App/AureaChatHomeView.swift').read_text()
+for word in ['showExtraButtons', 'extraButtonsToggle',
+             'できること', 'extra-buttons-toggle']:
+    assert word in home_src, word
+assert plistlib.loads(
+    (root/'Config/Info.plist').read_bytes()
+)['CFBundleVersion'] in ('118', '119', '120', '121', '122', '123', '124')
+print('Build 118 button collapse: PASS')
+
+# Build 119: link extraction stops before Japanese
+# text (2026-12-27) -- a URL followed directly by
+# 、予報発表 must not swallow it into the link.
+line_src = (root/'Sources/Core/AureaChatLineUi.swift').read_text()
+assert 'A-Za-z0-9' in line_src
+assert '[^\\s<>' not in line_src
+assert plistlib.loads(
+    (root/'Config/Info.plist').read_bytes()
+)['CFBundleVersion'] in ('119', '120', '121', '122', '123', '124')
+print('Build 119 link extraction: PASS')
+
+
+# Build 120: smartphone improve-7 phone side
+# (2026-12-27, preparing) -- remembered app recipes
+# (templates + taught, share opt-in, no personal
+# info), frequency-capped proactive suggestions
+# (OFF-able, location consent), voice barge-in /
+# backchannel with the fixed オーリア reading, and
+# the offline minimum (memo / reminder / plain
+# conversation, sync only after reconnect +
+# approval). Execution rides the existing engine;
+# approval gate and emergency stop unchanged.
+improve7_core = (root/'Sources/Core/AureaImprove7.swift').read_text()
+for word in ['ロピアでいつもの', '業務スーパーでいつもの',
+             'shareOptIn', 'containsPersonalInfo',
+             'locationNoConsent', 'dailyCap',
+             '自然で人間らしい声', 'オーリア',
+             'keepSpeakingBackchannel', 'stopNow',
+             'pendingSync', 'maySync', 'handleLocal']:
+    assert word in improve7_core, word
+improve7_view = (root/'Sources/App/AureaImprove7View.swift').read_text()
+for word in ['improve7-sheet', 'improve7-save-recipe',
+             'improve7-suggest-toggle',
+             'improve7-barge-toggle', 'improve7-memo']:
+    assert word in improve7_view, word
+home_src = (root/'Sources/App/AureaChatHomeView.swift').read_text()
+assert 'showImprove7' in home_src
+assert 'AureaImprove7.matchRecipe' in home_src
+assert 'AureaImprove7.handleLocal' in home_src
+assert '"improve7"' in (root/'Sources/Core/AureaMenuLabels.swift').read_text()
+assert (root/'Tests/AureaImprove7Tests.swift').exists()
+assert plistlib.loads(
+    (root/'Config/Info.plist').read_bytes()
+)['CFBundleVersion'] in ('120', '121', '122', '123', '124')
+print('Build 120 smartphone improve-7 (preparing): PASS')
+
+
+# Build 121: phone backend storage wiring
+# (2026-12-28, preparing) -- agentInbox /
+# agentNotifications / schedule save+list+delete
+# against the Portal login-gated storage APIs.
+# Consent is explicit, saving never starts
+# execution, receipts stay on-device, and the menu
+# items stay preparing until signed-in real-device
+# E2E passes.
+pb_core = (root/'Sources/Core/AureaPhoneBackend.swift').read_text()
+for word in ['agent-inbox', 'agent-notifications',
+             'agent-schedule', 'waiting_user',
+             'consentLabel', '実行は始まりません',
+             'decodeReceipts', 'errorLine']:
+    assert word in pb_core, word
+pb_client = (root/'Sources/Core/AureaServerClient.swift').read_text()
+for word in ['phoneBackendList', 'phoneBackendSave',
+             'phoneBackendDelete']:
+    assert word in pb_client, word
+pb_section = (root/'Sources/App/AureaPhoneBackendSection.swift').read_text()
+for word in ['phone-backend-title-', 'phone-backend-consent-',
+             '保存しました', '削除しました']:
+    assert word in pb_section, word
+for view, kind in [
+        ('Sources/App/AureaAgentInboxView.swift', '.inbox'),
+        ('Sources/App/AureaAgentNotificationsView.swift',
+         '.notifications'),
+        ('Sources/App/AureaAgentNextView.swift', '.schedule')]:
+    src = (root/view).read_text()
+    assert 'AureaPhoneBackendSection(' in src, view
+    assert f'kind: {kind}' in src, view
+menu_src = (root/'Sources/Core/AureaMenuLabels.swift').read_text()
+for item in ['agentInbox', 'agentNotifications', 'schedule']:
+    assert f'MenuItem(id: "{item}"' in menu_src, item
+assert (root/'Tests/AureaPhoneBackendTests.swift').exists()
+assert plistlib.loads(
+    (root/'Config/Info.plist').read_bytes()
+)['CFBundleVersion'] in ('121', '122', '123', '124')
+print('Build 121 phone backend wiring (preparing): PASS')
+
+
+# Build 122: on-device offline brain
+# (2026-12-28, preparing) -- bundled knowledge
+# search, conversation, summary, draft, dictionary
+# translation, arithmetic and an approval-waiting
+# planner, all pure logic with no network. The
+# quantized AUREA AIモデル stays not installed;
+# modelReady keeps its meaning.
+brain_core = (root/'Sources/Core/AureaOfflineBrain.swift').read_text()
+for word in ['AureaOfflineBrain', 'searchThreshold',
+             '端末内頭脳で回答可', '確認させてください',
+             '承認待ち', '実行しません']:
+    assert word in brain_core, word
+assert 'URLSession' not in brain_core
+engine_src = (root/'Sources/App/AureaAgentEngine.swift').read_text()
+assert 'AureaOfflineBrain.answer' in engine_src
+assert (root/'Tests/AureaOfflineBrainTests.swift').exists()
+assert plistlib.loads(
+    (root/'Config/Info.plist').read_bytes()
+)['CFBundleVersion'] in ('122', '123', '124')
+print('Build 122 offline brain (preparing): PASS')
+
+
+# Build 123: kit-in-Dive (2026-12-28, preparing) --
+# local kit + learning kit inside the app, no download.
+# Pure logic, no network; submit/sync/train wait for
+# approval and offline work is held.
+kit_core = (root/'Sources/Core/AureaKitInDive.swift').read_text()
+for word in ['AureaKitInDive', 'handleCommand',
+             'ローカルキット・学習キット', '品質ゲート通過',
+             '学習協力', '間違い登録', '作業パック',
+             'テンプレート', 'AUREA AIモデル']:
+    assert word in kit_core, word
+assert 'URLSession' not in kit_core
+assert 'qwen' not in kit_core.lower()
+engine_src = (root/'Sources/App/AureaAgentEngine.swift').read_text()
+assert 'runKitCommand' in engine_src
+assert 'aurea.kitInDiveState' in engine_src
+view_src = (root/'Sources/App/AureaAgentView.swift').read_text()
+assert 'settings-kit-state' in view_src
+assert (root/'Tests/AureaKitInDiveTests.swift').exists()
+assert plistlib.loads(
+    (root/'Config/Info.plist').read_bytes()
+)['CFBundleVersion'] in ('123', '124')
+print('Build 123 kit-in-Dive (preparing): PASS')
+
+# Build 124 Dive notifications (2026-12-28): five kinds,
+# per-kind/sound ON/OFF, generic bodies, original sound,
+# friend decide + profile_set wiring. Push stays preparing.
+notify_core = (root/'Sources/Core/AureaDiveNotify.swift').read_text()
+for word in ['friendRequest', 'agentReply', 'approval',
+             'aurea_receive.wav', 'アプリで確認してください']:
+    assert word in notify_core, word
+assert 'URLSession' not in notify_core
+fin = (root/'Sources/App/FinishNotifier.swift').read_text()
+for word in ['postKind', 'postFriendRequest',
+             'postMessageReceived', 'postAgentReply',
+             'UNNotificationSoundName']:
+    assert word in fin, word
+friends_view = (root/'Sources/App/AureaFriendsView.swift').read_text()
+for word in ['friends_mine', 'friend_decide',
+             'message_send', 'messages_list',
+             'postFriendRequest', 'postMessageReceived']:
+    assert word in friends_view, word
+uid_view = (root/'Sources/App/AureaUserIdSearchView.swift').read_text()
+assert 'profile_set' in uid_view
+notif_view = (root/'Sources/App/AureaAgentNotificationsView.swift').read_text()
+for word in ['通知設定', 'テスト通知を出す', '通知を許可する']:
+    assert word in notif_view, word
+assert (root/'Tests/AureaDiveNotifyTests.swift').exists()
+assert (root/'Sources/App/aurea_receive.wav').exists()
+print('Build 124 Dive notifications (push preparing): PASS')

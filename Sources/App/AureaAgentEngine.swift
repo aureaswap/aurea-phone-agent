@@ -7,6 +7,7 @@
 #if !LAB_PAD
 import Foundation
 import SwiftUI
+import Combine
 
 @MainActor
 final class AureaAgentEngine: ObservableObject {
@@ -41,12 +42,121 @@ final class AureaAgentEngine: ObservableObject {
     /// launch and persisted on every change, so closing
     /// the app no longer loses them.
     @Published private(set) var offlineQueued: [String]
+    /// Offline / confidential mode (2026-12-27,
+    /// preparing): real connectivity from
+    /// NWPathMonitor, confidential toggle persisted
+    /// on this iPhone only. In either state nothing
+    /// is sent to the cloud; held work is proposed
+    /// for approval after reconnect, never auto-run.
+    let connectivity = AureaConnectivity()
+    @Published var confidentialMode: Bool {
+        didSet {
+            UserDefaults.standard.set(
+                confidentialMode,
+                forKey: "aurea.confidentialMode")
+        }
+    }
+    /// Local AI endpoint (2026-12-27, preparing):
+    /// loopback / home-LAN base URL for confidential
+    /// and offline conversation. Empty = 未接続・
+    /// 準備中 (the default). Validation lives in
+    /// AureaLocalAiClient; an external or credential-
+    /// carrying URL is stored as typed but never
+    /// used. This iPhone only, never uploaded.
+    @Published var localAiUrl: String {
+        didSet {
+            UserDefaults.standard.set(
+                localAiUrl,
+                forKey: "aurea.localAiUrl")
+        }
+    }
+    /// Kit-in-Dive (2026-12-28, preparing): local kit +
+    /// learning kit inside the app. State stays on this
+    /// iPhone (UserDefaults JSON); submit/sync/train
+    /// never run from here.
+    @Published private(set) var kitState:
+        AureaKitInDive.State
+    var kitStatusText: String {
+        AureaKitInDive.statusLines(
+            kitState, ramGb: Self.deviceRamGb,
+            online: connectivity.state == .online,
+            confidential: confidentialMode,
+            modelReady: AureaOfflineModelStore.modelReady)
+            .joined(separator: "\n")
+    }
+    static var deviceRamGb: Double {
+        Double(ProcessInfo.processInfo.physicalMemory)
+            / 1024 / 1024 / 1024
+    }
+    func persistKit() {
+        UserDefaults.standard.set(
+            AureaKitInDive.encode(kitState),
+            forKey: "aurea.kitInDiveState")
+        objectWillChange.send()
+    }
+    /// Kit commands run on this iPhone only; returns the
+    /// reply when handled, nil for ordinary chat.
+    func runKitCommand(_ text: String) -> String? {
+        let result = AureaKitInDive.handleCommand(
+            kitState, text: text, ramGb: Self.deviceRamGb,
+            online: connectivity.state == .online,
+            confidential: confidentialMode,
+            emergencyStopped:
+                AureaSafety.shared.emergencyStopped,
+            modelReady: AureaOfflineModelStore.modelReady)
+        if !result.handled { return nil }
+        persistKit()
+        return result.reply
+    }
+    /// Device-data AI (2026-12-28, preparing): file /
+    /// table / screen-number text read on this iPhone
+    /// only, per-category permission (default OFF) in
+    /// UserDefaults; emergency stop blocks new reads and
+    /// send/pay/delete/sign are never executed here.
+    @Published private(set) var deviceDataState:
+        AureaDeviceDataAi.State
+    func runDeviceDataCommand(_ text: String) -> String? {
+        let result = AureaDeviceDataAi.handleCommand(
+            deviceDataState, text: text,
+            emergencyStopped:
+                AureaSafety.shared.emergencyStopped)
+        if !result.handled { return nil }
+        UserDefaults.standard.set(
+            AureaDeviceDataAi.encode(deviceDataState),
+            forKey: "aurea.deviceDataAiState")
+        objectWillChange.send()
+        return result.reply
+    }
+    var offlineBanner: String? {
+        AureaOfflineMode.bannerText(
+            connectivity: connectivity.state,
+            confidential: confidentialMode,
+            modelReady: AureaOfflineModelStore.modelReady,
+            pendingCount: offlineQueued.count)
+    }
 
     init() {
         offlineQueued = AureaOfflineQueue.decode(
             UserDefaults.standard.string(
                 forKey: AureaOfflineQueue.storageKey))
+        confidentialMode = UserDefaults.standard
+            .bool(forKey: "aurea.confidentialMode")
+        localAiUrl = UserDefaults.standard
+            .string(forKey: "aurea.localAiUrl") ?? ""
+        kitState = AureaKitInDive.decode(
+            UserDefaults.standard
+                .string(forKey: "aurea.kitInDiveState"))
+        deviceDataState = AureaDeviceDataAi.decode(
+            UserDefaults.standard
+                .string(forKey: "aurea.deviceDataAiState"))
+        // Republish connectivity changes so the
+        // offline banner appears/disappears live.
+        connectivityCancellable = connectivity
+            .objectWillChange.sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
     }
+    private var connectivityCancellable: AnyCancellable?
 
     private func persistOffline() {
         UserDefaults.standard.set(
@@ -127,8 +237,107 @@ final class AureaAgentEngine: ObservableObject {
         task = Task {
             let reply: String
             var cardReply: AureaChatCardReply?
-            if let local = AureaChatReply.localReply(trimmed) {
+            // Offline / confidential gate: decide
+            // before any network call. Confidential
+            // never falls back to the cloud.
+            let decision = AureaOfflineMode.decide(
+                text: trimmed,
+                connectivity: connectivity.state,
+                confidential: confidentialMode,
+                modelReady:
+                    AureaOfflineModelStore.modelReady,
+                emergencyStopped:
+                    AureaSafety.shared.emergencyStopped,
+                isOperation: false)
+            // Offline brain (2026-12-28, preparing):
+            // bundled on-device scope answers with no
+            // network, distinct from the quantized
+            // AUREA AIモデル (modelReady unchanged).
+            // Plans are shown and execution stays held;
+            // unknown scope falls through to local AI /
+            // honest hold with one clarifying question.
+            let brain = decision.mayUseNetwork
+                ? nil
+                : AureaOfflineBrain.answer(
+                    trimmed,
+                    emergencyStopped:
+                        AureaSafety.shared.emergencyStopped)
+            if let deviceDataReply =
+                runDeviceDataCommand(trimmed) {
+                // Device-data AI command: on-device
+                // only, before any network decision.
+                reply = deviceDataReply
+            } else if let kitReply = runKitCommand(trimmed) {
+                // Kit-in-Dive command: on-device only,
+                // online/offline/confidential alike.
+                reply = kitReply
+            } else if let local = AureaChatReply.localReply(trimmed) {
                 reply = local
+            } else if let brain, brain.answered,
+                      decision.route != .holdForApproval,
+                      decision.route != .emergencyBlocked {
+                reply = brain.text
+            } else if let brain, brain.answered,
+                      !brain.steps.isEmpty,
+                      decision.route == .holdForApproval {
+                offlineQueued = AureaOfflineQueue.enqueue(
+                    offlineQueued, trimmed)
+                persistOffline()
+                reply = brain.text
+                    + "\n実行は保留に入れました。"
+                    + "接続が戻ったら承認してから実行します。"
+            } else if !decision.mayUseNetwork {
+                // Local AI (2026-12-27, preparing):
+                // plain conversation in confidential /
+                // offline mode goes to the configured
+                // loopback / home-LAN endpoint only.
+                // Network and approval work and secret-
+                // looking text never go there, and a
+                // local failure holds the text on this
+                // iPhone -- never the cloud.
+                let localEligible =
+                    (decision.route == .modelMissing
+                        || decision.route
+                            == .onDeviceOnly)
+                    && AureaLocalAiClient.isConfigured(
+                        localAiUrl)
+                var localReply: String?
+                var localPrefix: String?
+                if localEligible {
+                    switch await AureaLocalAiClient.chat(
+                        rawURL: localAiUrl,
+                        userText: trimmed) {
+                    case .answered(let text):
+                        localReply = text
+                    case .secretBlocked:
+                        localPrefix =
+                            AureaLocalAiClient.secretText
+                    case .notConfigured, .failed:
+                        localPrefix =
+                            AureaLocalAiClient.failedText
+                    }
+                }
+                if let localReply {
+                    reply = localReply
+                } else {
+                    if decision.route == .modelMissing
+                        || decision.route
+                            == .holdForApproval {
+                        offlineQueued =
+                            AureaOfflineQueue.enqueue(
+                                offlineQueued, trimmed)
+                        persistOffline()
+                    }
+                    let held = AureaOfflineMode.heldReply(
+                        text: trimmed, decision: decision,
+                        connectivity: connectivity.state,
+                        confidential: confidentialMode)
+                    let brainPrefix = (brain?.answered == false)
+                        ? brain?.text : nil
+                    reply = [localPrefix, brainPrefix, held]
+                        .compactMap { $0 }
+                        .joined(separator: "\n")
+                }
             } else {
                 let history = AureaPhonePreferences.shared.history
                 let context = history.suffix(4)
@@ -190,6 +399,23 @@ final class AureaAgentEngine: ObservableObject {
             fromUser: false, text: reply)
         if !running { status = "指示待ち" }
         guard let preview = textPreview, !preview.isEmpty else { return }
+        // Offline / confidential: the preview never
+        // leaves this iPhone; the local summary above
+        // is the whole answer and the ask is held.
+        if connectivity.state == .offline
+            || confidentialMode {
+            if !ask.isEmpty {
+                offlineQueued = AureaOfflineQueue
+                    .enqueue(offlineQueued, ask)
+                persistOffline()
+            }
+            AureaPhonePreferences.shared.appendHistory(
+                fromUser: false,
+                text: AureaOfflineMode.modelMissingText
+                    + AureaOfflineMode.cannotDoText)
+            if !running { status = "指示待ち" }
+            return
+        }
         let question = AureaAttachmentAsk.serverQuestion(
             base: AureaChatReply.attachmentServerQuestion(
                 name: name, textPreview: preview),
@@ -259,6 +485,39 @@ final class AureaAgentEngine: ObservableObject {
             chat(trimmed)
             return
         }
+        // Offline / confidential: the operation
+        // engine needs server judgement, so the goal
+        // is held for approval after reconnect and
+        // never executed or uploaded meanwhile.
+        // Emergency stop keeps its own message below.
+        if (connectivity.state == .offline
+            || confidentialMode),
+           !AureaSafety.shared.emergencyStopped {
+            offlineQueued = AureaOfflineQueue.enqueue(
+                offlineQueued, trimmed)
+            persistOffline()
+            let decision = AureaOfflineMode.decide(
+                text: trimmed,
+                connectivity: connectivity.state,
+                confidential: confidentialMode,
+                modelReady:
+                    AureaOfflineModelStore.modelReady,
+                emergencyStopped: false,
+                isOperation: true)
+            let held = AureaOfflineMode.heldReply(
+                text: trimmed,
+                decision: decision.route == .cloud
+                    ? AureaOfflineMode.Decision(
+                        route: .holdForApproval,
+                        kind: decision.kind)
+                    : decision,
+                connectivity: connectivity.state,
+                confidential: confidentialMode)
+            append(held)
+            AureaPhonePreferences.shared.appendHistory(
+                fromUser: false, text: held)
+            return
+        }
         latestChoices = []
         latestConnectCard = nil
         latestWorkedMs = nil
@@ -313,6 +572,27 @@ final class AureaAgentEngine: ObservableObject {
     /// while running) can never send the same item twice.
     func resendOffline() {
         guard !running else { return }
+        // The tap is the approval. Still offline or
+        // confidential: keep the queue untouched and
+        // say so; nothing is sent and nothing is lost.
+        guard AureaOfflineMode.mayResendHeld(
+            connectivity: connectivity.state,
+            confidential: confidentialMode,
+            approved: true,
+            emergencyStopped:
+                AureaSafety.shared.emergencyStopped)
+        else {
+            let note = confidentialMode
+                ? "機密モード中のため保留は送信しません。"
+                    + "機密モードを切ってから承認してください。"
+                : connectivity.state == .offline
+                ? "まだオフラインです。保留はこの端末に"
+                    + "残っています（外部送信なし）。"
+                : "緊急停止中のため保留は送信しません。"
+            AureaPhonePreferences.shared.appendHistory(
+                fromUser: false, text: note)
+            return
+        }
         let (next, rest) = AureaOfflineQueue.dequeue(
             offlineQueued)
         offlineQueued = rest

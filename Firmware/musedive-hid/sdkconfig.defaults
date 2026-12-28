@@ -17,7 +17,7 @@ CONFIG_BT_NIMBLE_MAX_CCCDS=24
 # Bonding with an iPhone overflowed the 4 KB host stack on the Muse SDK's HID build.
 CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=8192
 CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU=247
-CONFIG_BT_NIMBLE_SVC_GAP_DEVICE_NAME="MuseDive"
+CONFIG_BT_NIMBLE_SVC_GAP_DEVICE_NAME="AUREA Dive"
 
 # One 4 MB DIO image boots on every common module of a chip (4, 8 or 16 MB; QIO or DIO flash). PSRAM stays off
 # (the default), so modules with octal or quad PSRAM boot the same image.

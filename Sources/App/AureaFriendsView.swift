@@ -10,6 +10,7 @@
 // items say so; copy / partial copy / memo save /
 // reply quote / announce pin are on-device only.
 import SwiftUI
+import Contacts
 
 struct AureaFriendsView: View {
     var emergencyStopped: Bool = false
@@ -23,6 +24,22 @@ struct AureaFriendsView: View {
     @State private var stamps: [Int: String] = [:]
     @State private var menuTarget: MenuTarget? = nil
     @State private var partialText: String? = nil
+    @State private var liveStatus =
+        "「友達一覧を読み込む」で実データを取得します（ログインが必要です）。"
+    @State private var liveLines: [String] = []
+    @State private var incomingReqs:
+        [(id: String, line: String)] = []
+    @State private var sendHandle = ""
+    @State private var sendBody = ""
+    @State private var confirmSend = false
+    // Invite card (2026-12-28): contacts are real
+    // device data after permission; share only via
+    // the OS sheet after confirmation.
+    @State private var contactNames: [String]? = nil
+    @State private var contactSearch = ""
+    @State private var sharePerson: String? = nil
+    @State private var confirmShare = false
+    @State private var showShareSheet = false
 
     struct MenuTarget: Identifiable {
         let index: Int
@@ -31,6 +48,12 @@ struct AureaFriendsView: View {
     }
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -47,18 +70,12 @@ struct AureaFriendsView: View {
                                           weight: .heavy))
                             .foregroundStyle(.white)
                         Spacer()
-                        Text(AureaFriends.preparing)
-                            .font(.system(size: 12,
-                                          weight: .bold))
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 3)
-                            .background(Capsule()
-                                .fill(Aurea.gold))
                     }
                     Text(AureaFriends.note)
                         .font(.system(size: 14))
                         .foregroundStyle(Aurea.muted)
+
+                    liveSection
 
                     section("友達追加") {
                         ForEach(AureaFriends.AddMethod.allCases,
@@ -70,6 +87,8 @@ struct AureaFriendsView: View {
                             }
                         }
                     }
+
+                    inviteSection
 
                     section("友達") {
                         Text("まだ友達はいません（0人）。"
@@ -144,6 +163,15 @@ struct AureaFriendsView: View {
             } message: {
                 Text(notice ?? "")
             }
+            .confirmationDialog(
+                "送信の確認", isPresented: $confirmSend) {
+                Button("送る") {
+                    Task { await sendLive() }
+                }
+                Button("やめる", role: .cancel) {}
+            } message: {
+                Text("@" + sendHandle + " へ送ります。")
+            }
             .sheet(item: $menuTarget) { target in
                 AureaFriendsLongPressSheet(
                     text: target.text,
@@ -181,7 +209,226 @@ struct AureaFriendsView: View {
                 }
                 .padding(20)
                 .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+                .interactiveDismissDisabled(false)
             }
+        }
+    }
+
+    // MARK: - Live dive-social (2026-12-28)
+
+    private var liveSection: some View {
+        section("友達一覧・メッセージ送信") {
+            Text("ログイン中のみ使えます。友達一覧は実データだけを表示し、"
+                 + "メッセージは友達にだけ送れます。"
+                 + "届いた申請・新しいメッセージはアプリ通知で知らせます"
+                 + "（通知一覧の通知設定でON/OFFできます）。")
+                .font(.system(size: 13))
+                .foregroundStyle(Aurea.muted)
+            Text(emergencyStopped
+                 ? "緊急停止中です。送信しません。"
+                 : liveStatus)
+                .font(.system(size: 14))
+                .foregroundStyle(Aurea.gold)
+            Button("友達一覧を読み込む") {
+                Task { await loadLive() }
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+            ForEach(liveLines, id: \.self) { line in
+                Text(line)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Aurea.muted)
+            }
+            ForEach(incomingReqs, id: \.id) { req in
+                HStack(spacing: 8) {
+                    Text(req.line)
+                        .font(.system(size: 14))
+                        .foregroundStyle(.white)
+                    Spacer()
+                    Button("友達になる") {
+                        Task {
+                            await decide(req.id, accept: true)
+                        }
+                    }
+                    .frame(minHeight: 48)
+                    Button("断る") {
+                        Task {
+                            await decide(req.id, accept: false)
+                        }
+                    }
+                    .frame(minHeight: 48)
+                }
+            }
+            TextField("相手のユーザーID（例: vert）",
+                      text: $sendHandle)
+                .font(.system(size: 16))
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 12)
+                    .fill(Aurea.navy))
+                .foregroundStyle(.white)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            TextField("メッセージ（1000文字まで）",
+                      text: $sendBody)
+                .font(.system(size: 16))
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 12)
+                    .fill(Aurea.navy))
+                .foregroundStyle(.white)
+            Button("メッセージを送る") {
+                if emergencyStopped {
+                    liveStatus = "緊急停止中です。送信しません。"
+                } else if sendHandle.isEmpty
+                    || sendBody.isEmpty
+                    || sendBody.count > 1000 {
+                    liveStatus = "相手のユーザーIDとメッセージ"
+                        + "（1〜1000文字）を入力してください。"
+                } else {
+                    confirmSend = true
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+        }
+    }
+
+    private func socialError(_ reply: [String: Any]) -> String? {
+        switch reply["error"] as? String {
+        case nil: return nil
+        case "not_signed_in":
+            return "ログインが必要です。サインインしてから開き直してください。"
+        case "dive_social_preparing":
+            return "実配線は準備中です。"
+        case "not_friends":
+            return "友達ではない相手へは送れません。"
+        case "blocked":
+            return "ブロック関係のため送れません。"
+        case "profile_required":
+            return "先にユーザーID・検索で自分のIDを決めてください。"
+        case "secret_not_allowed":
+            return "秘密情報らしい内容は送れません。"
+        default:
+            return "できませんでした。時間をおいて試してください。"
+        }
+    }
+
+    private func personLine(_ item: [String: Any]) -> String {
+        let handle = item["handle"] as? String ?? ""
+        let name = item["display_name"] as? String ?? ""
+        if !name.isEmpty && !handle.isEmpty {
+            return name + "（@" + handle + "）"
+        }
+        if !handle.isEmpty { return "@" + handle }
+        return name.isEmpty ? "（名前未設定）" : name
+    }
+
+    private func loadLive() async {
+        liveStatus = "読み込んでいます…"
+        let reply = await AureaServerClient().diveSocial(
+            ["action": "friends_mine"])
+        if let error = socialError(reply) {
+            liveStatus = error
+            return
+        }
+        var lines: [String] = []
+        var reqs: [(id: String, line: String)] = []
+        var total = 0
+        for (key, label) in [("friends", "友達"),
+                             ("incoming", "届いた申請"),
+                             ("outgoing", "申請中")] {
+            let rows = reply[key] as? [[String: Any]] ?? []
+            if rows.isEmpty { continue }
+            total += rows.count
+            lines.append(label + " " + String(rows.count) + "件")
+            for row in rows {
+                if key == "incoming",
+                   let rid = row["request_id"] as? String,
+                   !rid.isEmpty {
+                    reqs.append((rid, personLine(row)))
+                } else {
+                    lines.append(personLine(row))
+                }
+            }
+        }
+        liveLines = lines
+        incomingReqs = reqs
+        liveStatus = total == 0
+            ? "友達はまだ0人です。申請もありません。"
+                + "ユーザーID・検索から友達追加を申請できます。"
+            : "実データを表示しています（合計"
+                + String(total) + "件）。"
+        // 新着チェック: 申請数・受信総数の増加で汎用通知。
+        let incoming = (reply["incoming"]
+            as? [[String: Any]])?.count ?? 0
+        if AureaDiveNotify.grew(
+            seen: AureaDiveNotify.seenCount("friend_req"),
+            now: incoming) {
+            FinishNotifier.shared.postFriendRequest()
+        }
+        AureaDiveNotify.setSeenCount("friend_req", incoming)
+        let friends = Array(
+            (reply["friends"] as? [[String: Any]] ?? [])
+                .prefix(20))
+        if !friends.isEmpty {
+            var received = 0
+            var counted = true
+            for f in friends {
+                guard let h = f["handle"] as? String
+                else { continue }
+                let mr = await AureaServerClient().diveSocial(
+                    ["action": "messages_list", "handle": h])
+                guard let msgs = mr["messages"]
+                    as? [[String: Any]] else {
+                    counted = false
+                    break
+                }
+                received += msgs.filter {
+                    ($0["mine"] as? Bool) == false
+                }.count
+            }
+            if counted {
+                if AureaDiveNotify.grew(
+                    seen: AureaDiveNotify.seenCount("message"),
+                    now: received) {
+                    FinishNotifier.shared
+                        .postMessageReceived()
+                }
+                AureaDiveNotify.setSeenCount(
+                    "message", received)
+            }
+        }
+    }
+
+    private func decide(_ requestId: String,
+                        accept: Bool) async {
+        if emergencyStopped {
+            liveStatus = "緊急停止中です。決めません。"
+            return
+        }
+        let reply = await AureaServerClient().diveSocial(
+            ["action": "friend_decide",
+             "request_id": requestId, "accept": accept])
+        liveStatus = socialError(reply) ?? (accept
+            ? "友達になりました。一覧を読み込み直してください。"
+            : "申請を断りました。一覧を読み込み直してください。")
+    }
+
+    private func sendLive() async {
+        if emergencyStopped {
+            liveStatus = "緊急停止中です。送信しません。"
+            return
+        }
+        let handle = sendHandle
+            .trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: "@", with: "")
+            .lowercased()
+        let reply = await AureaServerClient().diveSocial(
+            ["action": "message_send",
+             "handle": handle, "body": sendBody])
+        if let error = socialError(reply) {
+            liveStatus = error
+        } else {
+            sendBody = ""
+            liveStatus = "@" + handle + " へ送信しました。"
         }
     }
 
@@ -431,6 +678,174 @@ struct AureaFriendsView: View {
         }
     }
 
+
+    // 招待カード (2026-12-28, structure reference
+    // only): big heading, short description, one
+    // large coloured share button, small note +
+    // blue link, contacts list + search + invite.
+    private var inviteSection: some View {
+        section("友達を招待する") {
+            Text("リンクをシェアして、一緒に使ってもらえます。")
+                .font(.system(size: 14))
+                .foregroundStyle(Aurea.muted)
+            Button {
+                sharePerson = nil
+                confirmShare = true
+            } label: {
+                Text("リンクをシェア")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(Color.black)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background(LinearGradient(
+                        colors: [Color(red: 245 / 255,
+                                       green: 196 / 255,
+                                       blue: 81 / 255),
+                                 Color(red: 1, green: 215 / 255,
+                                       blue: 0)],
+                        startPoint: .leading,
+                        endPoint: .trailing),
+                        in: RoundedRectangle(
+                            cornerRadius: 16,
+                            style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("invite-share")
+            HStack(alignment: .top, spacing: 8) {
+                Text("スマホAIは準備中です。配布はまだ始まっていません。")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Aurea.muted)
+                Spacer(minLength: 0)
+                Button("詳しくはこちら") {
+                    notice = "リンクをシェアすると、相手に"
+                        + "案内ページ（準備中）が届きます。"
+                        + "送信は共有シートであなたが選んだ"
+                        + "アプリからだけ行われ、自動送信は"
+                        + "しません。緊急停止中はシェア"
+                        + "できません。"
+                }
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Color(red: 110 / 255,
+                                       green: 168 / 255,
+                                       blue: 1))
+                .frame(minHeight: 44)
+            }
+            Text("連絡先から招待")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(.white)
+                .padding(.top, 8)
+            if let names = contactNames {
+                Text("連絡先 \(names.count)件（この端末の実データ）")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Aurea.muted)
+                TextField("連絡先を検索", text: $contactSearch)
+                    .font(.system(size: 16))
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier(
+                        "invite-contact-search")
+                let shown = names.filter {
+                    contactSearch.isEmpty
+                        || $0.localizedCaseInsensitiveContains(
+                            contactSearch)
+                }.prefix(50)
+                if shown.isEmpty {
+                    Text("表示できる連絡先がありません。")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Aurea.muted)
+                }
+                ForEach(Array(shown), id: \.self) { name in
+                    HStack(spacing: 10) {
+                        Text(name)
+                            .font(.system(size: 16))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        Button("招待") {
+                            sharePerson = name
+                            confirmShare = true
+                        }
+                        .font(.system(size: 14,
+                                      weight: .bold))
+                        .foregroundStyle(Color.black)
+                        .frame(minWidth: 76, minHeight: 44)
+                        .background(Color(red: 245 / 255,
+                                          green: 196 / 255,
+                                          blue: 81 / 255),
+                                    in: Capsule())
+                    }
+                }
+            } else {
+                Text("連絡先はまだ表示していません。"
+                     + "許可すると、この端末の連絡先一覧から"
+                     + "招待できる人を選べます。")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Aurea.muted)
+                Button("連絡先を表示する") {
+                    loadContacts()
+                }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier(
+                    "invite-contacts-load")
+            }
+        }
+        .confirmationDialog(
+            "シェアの確認", isPresented: $confirmShare) {
+            Button("シェアする") {
+                if emergencyStopped {
+                    notice = "緊急停止中は招待リンクを"
+                        + "シェアしません。"
+                } else {
+                    showShareSheet = true
+                }
+            }
+            Button("やめる", role: .cancel) {}
+        } message: {
+            Text((sharePerson.map {
+                    $0 + " さんへの招待リンク"
+                 } ?? "招待リンク")
+                 + "を共有シートで送ります。")
+        }
+        .sheet(isPresented: $showShareSheet) {
+            AureaInviteShareSheet(
+                text: "AUREA Dive（スマホAI、準備中）"
+                    + "の案内です: "
+                    + "https://aureaswap.com"
+                    + "/ai-phone-agent?lang=ja")
+        }
+    }
+
+    private func loadContacts() {
+        let store = CNContactStore()
+        store.requestAccess(for: .contacts) { granted, _ in
+            guard granted else {
+                DispatchQueue.main.async {
+                    notice = "連絡先の許可がありません。"
+                        + "設定アプリから許可してください。"
+                }
+                return
+            }
+            var names: [String] = []
+            let request = CNContactFetchRequest(
+                keysToFetch: [
+                    CNContactGivenNameKey as CNKeyDescriptor,
+                    CNContactFamilyNameKey as CNKeyDescriptor,
+                ])
+            try? store.enumerateContacts(
+                with: request) { contact, stop in
+                let name = [contact.familyName,
+                            contact.givenName]
+                    .filter { !$0.isEmpty }
+                    .joined(separator: " ")
+                if !name.isEmpty { names.append(name) }
+                if names.count >= 500 {
+                    stop.pointee = true
+                }
+            }
+            DispatchQueue.main.async {
+                contactNames = Array(Set(names)).sorted()
+            }
+        }
+    }
+
     private func section(
         _ title: String,
         @ViewBuilder content: () -> some View
@@ -489,6 +904,12 @@ struct AureaFriendsLongPressSheet: View {
     @State private var showMore = false
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         ScrollView {
             VStack(spacing: 14) {
                 HStack(spacing: 4) {
@@ -572,4 +993,19 @@ struct AureaFriendsLongPressSheet: View {
         }
         .accessibilityLabel(stamp)
     }
+}
+
+
+/// OS share sheet for the invite link (user picks
+/// the app; nothing sends automatically).
+struct AureaInviteShareSheet: UIViewControllerRepresentable {
+    var text: String
+    func makeUIViewController(
+        context: Context) -> UIActivityViewController {
+        UIActivityViewController(
+            activityItems: [text], applicationActivities: nil)
+    }
+    func updateUIViewController(
+        _ controller: UIActivityViewController,
+        context: Context) {}
 }

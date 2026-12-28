@@ -212,6 +212,12 @@ struct AureaProfileReadableView: View {
     var onOther: () -> Void
 
     var body: some View {
+
+        sheetBody.aureaSheetChrome()
+
+    }
+
+    private var sheetBody: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading,
@@ -343,7 +349,7 @@ struct AureaProfileReadableView: View {
 
     private var creditCard: some View {
         AureaReadableRow(icon: "creditcard.fill",
-                         title: "ウォレット", sub: creditSub,
+                         title: "クレジット残高", sub: creditSub,
                          pill: "準備中",
                          identifier: "profile-credits",
                          action: openCredits)
@@ -354,14 +360,14 @@ struct AureaProfileReadableView: View {
     private var menuCard: some View {
         VStack(spacing: 0) {
             AureaReadableRow(icon: "powerplug.fill",
-                             title: "コネクター",
+                             title: "外部サービス連携",
                              sub: "AIサービス設定・連携アプリ",
                              pill: "利用可能", pillLive: true,
                              identifier: "profile-connect",
                              action: openConnect)
             divider
             AureaReadableRow(icon: "message.fill",
-                             title: "メッセージチャネル",
+                             title: "メッセージの受信方法",
                              sub: "エージェントメール・LINE",
                              pill: "利用可能", pillLive: true,
                              identifier: "profile-mail",
@@ -369,7 +375,7 @@ struct AureaProfileReadableView: View {
             divider
             AureaReadableRow(icon: "phone.fill",
                              title: "電話",
-                             sub: "電話デスク・エージェント専用番号",
+                             sub: "AI電話・エージェント専用番号",
                              pill: "準備中",
                              identifier: "profile-phone",
                              action: openPhoneDesk)
@@ -386,32 +392,29 @@ struct AureaProfileReadableView: View {
             AureaReadableRow(icon: "person.2.fill",
                              title: "友達・メッセージ",
                              sub: "友達追加・AIが間に入るメッセージ",
-                             pill: "準備中",
                              identifier: "profile-friends",
                              action: openFriends)
             divider
             AureaReadableRow(icon: "person.3.fill",
                              title: "オープンチャット",
                              sub: "テーマごとの部屋を作って話す",
-                             pill: "準備中",
                              identifier: "profile-open-rooms",
                              action: openOpenRooms)
             divider
             AureaReadableRow(icon: "person.crop.circle.badge.magnifyingglass",
                              title: "ユーザーID・検索",
                              sub: "自分のIDを決めてID・電話番号で探す",
-                             pill: "準備中",
                              identifier: "profile-user-id",
                              action: openUserIdSearch)
             divider
             AureaReadableRow(icon: "sparkles",
-                             title: "スキル",
+                             title: "できること（スキル）",
                              sub: "できることの一覧",
                              identifier: "profile-skills",
                              action: openSkills)
             divider
             AureaReadableRow(icon: "desktopcomputer",
-                             title: "デバイス",
+                             title: "スマホとPCの連携",
                              sub: "スマホPC連動・画面共有（準備中）",
                              pill: "準備中",
                              identifier: "profile-pc-link",
@@ -432,7 +435,7 @@ struct AureaProfileReadableView: View {
                              action: openAgentNotifications)
             divider
             AureaReadableRow(icon: "bubble.left.and.bubble.right.fill",
-                             title: "学習キャッシュバック",
+                             title: "話して貯まる",
                              sub: "話すだけで貯まる・今日の質問・受け取り",
                              pill: "準備中",
                              identifier: "profile-talk-cashback",
@@ -446,28 +449,27 @@ struct AureaProfileReadableView: View {
                              action: openCloudWindows)
             divider
             AureaReadableRow(icon: "person.crop.circle.badge.plus",
-                             title: "アカウント一括作成",
+                             title: "アカウントをまとめて作成",
                              sub: "表示名・希望IDを決めて順番に作る",
-                             pill: "準備中",
                              identifier: "profile-bulk-account",
                              action: openBulkAccountWizard)
             divider
             AureaReadableRow(icon: "building.2.fill",
-                             title: "司令塔",
+                             title: "まとめて指示",
                              sub: "承認・通知・端末を1画面で",
                              pill: "準備中",
                              identifier: "profile-command-tower",
                              action: openCommandTower)
             divider
             AureaReadableRow(icon: "internaldrive.fill",
-                             title: "容量クリーンアップ",
+                             title: "容量を空ける",
                              sub: "空き容量・重複写真・大きなファイル",
                              pill: "準備中",
                              identifier: "profile-phone-cleanup",
                              action: openPhoneCleanup)
             divider
             AureaReadableRow(icon: "key.fill",
-                             title: "セキュアな認証情報ストレージ",
+                             title: "パスワード保管庫",
                              sub: "パスワード保管庫（端末内）",
                              identifier: "profile-vault",
                              action: openConnect)

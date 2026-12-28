@@ -11,12 +11,22 @@
         }
       }
     },
-    "NSPhotoLibraryAddUsageDescription": {
+    "NSContactsUsageDescription": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "チャットで作成した画像や動画は、作成カードの「保存」を押したときだけ写真ライブラリに保存します。"
+            "value": "AUREA Diveは、招待する相手を選べるよう、このiPhoneの中だけで連絡先を表示します。連絡先が送信されることはありません。"
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MacのMuse Pairに表示されるペアリング用QRコードを読み取ります。"
           }
         }
       }
@@ -37,6 +47,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "画面を共有している間、AUREA の指示で操作するたびに、画面から読み取った文字を AUREA に送ります。求められた時は画面の画像も送ります。送った画像は AUREA の側に残ることがあります（最後の 1 枚は AUREA の VM にファイルとしても置かれます）。この iPhone に録画は残しません。"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryAddUsageDescription": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チャットで作成した画像や動画は、作成カードの「保存」を押したときだけ写真ライブラリに保存します。"
           }
         }
       }
@@ -100,6 +120,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "AUREA Diveは、今日のカレンダーの予定をこのiPhoneの中だけで朝のまとめに表示します。予定のタイトルが送信されることはありません。"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryUsageDescription": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "容量クリーンアップで「走査」を押したときだけ、このiPhoneの中で写真ライブラリを数えて重複・大きな写真を一覧にします。送信はせず、削除は必ず確認してから行います。"
           }
         }
       }

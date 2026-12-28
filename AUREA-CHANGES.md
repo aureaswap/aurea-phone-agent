@@ -564,3 +564,66 @@ Product name: AUREA Phone Agent. No Muse/Meta trademarks used as product name.
   with per-item delete and per-section reset; labels
   in 16 languages. Legacy saved state decodes with
   the new sections empty.
+- 2026-12-27 build114: 作業ログ履歴 (user proposal
+  「AI dive Windowsで作業してるログ履歴を表示させる
+  のはどう？」). The 作業履歴 sheet now merges only
+  real on-device records — this iPhone's work log
+  (memory/pin, 完了), the notice inbox (承認待ち/完了)
+  and the AgentFleet task queue — with status filter
+  chips 全部/実行中/完了/失敗/承認待ち and real counts,
+  per-row device (iPhone/Android/Windows PC/browser/
+  cloud), agent name, and UTC-only times (時刻不明 for
+  rows saved before timestamps). Windows has no real
+  connection yet, so its log reads 準備中・未接続 and
+  queued Windows work is 待機中（準備中・未接続）,
+  never 実行中; no sample rows. Fleet tasks gained
+  createdAt/updatedAt (optional, legacy state still
+  decodes), completed/failed statuses via finishTask
+  (nothing calls it yet — real finish only, 準備中),
+  and secret-shaped titles are masked before storage.
+  Undo/clear of the local work log unchanged.
+  Linux: no swiftc, check-project.py PASS (incl. new
+  build114 section) + Python mirror of the logic;
+  Tests/AureaWorkLogHistoryTests.swift added but not
+  run. Real-device install pending (build113 was the
+  last built); no distribution, no announcement.
+- 2026-12-27 build117: local AI client (preparing).
+  Confidential/offline conversation can be answered
+  by an AUREA AIモデル endpoint on this device or
+  the home LAN (AureaLocalAiClient): loopback and
+  private IPv4 only (127/8, 10/8, 172.16/12,
+  192.168/16, localhost, ::1); external hosts,
+  credential-carrying and query URLs refused;
+  redirects never followed; secret-looking text is
+  not sent even to the LAN and is held redacted;
+  only the current message is sent (no history,
+  attachments or operations). Probe /v1/models then
+  /api/tags, chat /v1/chat/completions; the model
+  id is request-internal and never shown (public
+  copy: AUREA AIモデル only). Settings field in the
+  offline section, default empty = 未接続・準備中.
+  Local failure holds the text with an honest note;
+  never a cloud fallback. Linux: no swiftc,
+  check-project.py PASS (incl. new build117
+  section) + Python mirror of the pure logic;
+  Tests/AureaLocalAiClientTests.swift added but not
+  run. Real-device install pending; no
+  distribution, no announcement, 準備中 maintained.
+- 2026-12-28 build124: Dive notifications (push
+  preparing). Five kinds (friend request / message /
+  agent reply / approval / done) with per-kind ON/OFF
+  + sound ON/OFF in 通知一覧 (AureaDiveNotify),
+  fixed generic bodies only (no names, message text
+  or secrets; approval/finish labels no longer enter
+  the body), original in-house aurea_receive.wav as
+  the notification sound. Friends screen wired to
+  dive-social (friends_mine, friend_decide,
+  message_send, messages_list poll -> generic notice
+  on growth, cap 20 friends); own user ID now
+  registers via profile_set (server checks duplicates
+  / change interval). Emergency stop blocks decide /
+  send / ID set. Linux: no swiftc, check-project.py
+  PASS (incl. new build124 section);
+  Tests/AureaDiveNotifyTests.swift added but not run.
+  Real-device install pending; APNs push still
+  準備中, no announcement.

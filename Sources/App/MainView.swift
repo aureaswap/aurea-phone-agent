@@ -125,14 +125,14 @@ struct MainView: View {
         switch page {
         case .details: DetailsView(session: session, progress: watcher.progress, route: $route)
         case .setup:
-            SetupView(progress: watcher.progress, boardName: link.boardName, selfSetup: selfSetup,
+            SetupView(muse: muse, progress: watcher.progress, boardName: link.boardName, selfSetup: selfSetup,
                       status: selfSetup.running ? phaseText : "", busy: session.busy && !selfSetup.running,
                       problem: session.noteIsProblem ? session.note : nil,
                       actions: .init(openMuseLink: { route.append(.museLink) }, requestPermissions: watcher.requestPermissions,
                                      openAppSettings: SetupWatcher.openSettings, findBoard: { link.find() },
                                      openClickTest: { route.append(.clickTest) },
-                                     setUpRest: { session.setUpByItself() }, stop: { session.stop() }))
-                .onAppear { seen = true }
+                                     setUpRest: { session.setUpByItself() }, stop: { session.stop() },
+                                     finish: { seen = true }))
         case .clickTest: ClickTestView(session: session)
         case .museLink: MuseLinkView(muse: muse, busy: active)
         case .bridge: BridgeView(bridge: session.bridge, busy: active)

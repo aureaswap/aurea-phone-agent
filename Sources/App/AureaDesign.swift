@@ -1,5 +1,6 @@
 #if !LAB_PAD
 import SwiftUI
+import AVFoundation
 
 /// AUREA design language shared with the Windows AI dashboard:
 /// deep navy, gold accent, violet glow, approval cards, status pills.
@@ -131,4 +132,129 @@ struct AureaEmergencyStop: View {
     }
     .padding()
 }
+
+/// 戻る導線の共通クローム (2026-12-27 ユーザー指摘
+/// 「スマホAIで戻るのができない」): every sheet gets a
+/// visible top-left 戻る button that dismisses via the
+/// environment (works even if a close closure is stale),
+/// a visible drag indicator for swipe-down, and
+/// interactive dismiss explicitly enabled. Applied to
+/// every sheet screen; approval sheet keeps its own
+/// interactiveDismissDisabled(true) on purpose.
+struct AureaSheetChrome: ViewModifier {
+    @Environment(\.dismiss) private var dismiss
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .topLeading) {
+                Button {
+                    dismiss()
+                } label: {
+                    HStack(spacing: 2) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 15,
+                                          weight: .bold))
+                        Text("戻る")
+                            .font(.system(size: 15,
+                                          weight: .bold))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .background(Capsule().fill(
+                        Aurea.card.opacity(0.92)))
+                    .overlay(Capsule().strokeBorder(
+                        Aurea.line, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 10)
+                .padding(.top, 6)
+                .accessibilityIdentifier("sheet-back")
+                .accessibilityLabel("戻る")
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .interactiveDismissDisabled(false)
+    }
+}
+
+extension View {
+    func aureaSheetChrome() -> some View {
+        modifier(AureaSheetChrome())
+    }
+}
+
+
+/// Poster image card (2026-12-28): dedicated art, official
+/// cast + chunky gold type + violet radial burst, 16:9.
+struct AureaPosterCard: View {
+    let imageName: String
+    let label: String
+    var height: CGFloat = 168
+    var body: some View {
+        Image(imageName)
+            .resizable()
+            .scaledToFill()
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .clipped()
+            .clipShape(RoundedRectangle(
+                cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(
+                cornerRadius: 20, style: .continuous)
+                .strokeBorder(Aurea.gold, lineWidth: 1))
+            .shadow(color: Aurea.violet.opacity(0.35),
+                    radius: 12)
+            .accessibilityLabel(label)
+    }
+}
+
+/// Neon section card: navy gradient + violet edge.
+struct AureaNeonCard: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 20,
+                                 style: .continuous)
+                    .fill(LinearGradient(
+                        colors: [Aurea.card, Aurea.navy],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing)))
+            .overlay(RoundedRectangle(
+                cornerRadius: 20, style: .continuous)
+                .strokeBorder(Aurea.violet.opacity(0.65),
+                              lineWidth: 1))
+    }
+}
+
+extension View {
+    func aureaNeonCard() -> some View {
+        modifier(AureaNeonCard())
+    }
+}
+
+/// Message sounds (2026-12-28): fully original short soft
+/// tones generated in-house. Default ON, quiet; toggle in
+/// the open-chat safety section. No third-party sound.
+enum AureaMessageSounds {
+    static let key = "aurea_message_sounds_enabled"
+    static var enabled: Bool {
+        UserDefaults.standard.object(forKey: key) as? Bool
+            ?? true
+    }
+    private static var player: AVAudioPlayer?
+    static func playSend() { play("aurea_send") }
+    static func playReceive() { play("aurea_receive") }
+    private static func play(_ name: String) {
+        guard enabled,
+              let url = Bundle.main.url(
+                forResource: name, withExtension: "wav")
+        else { return }
+        player = try? AVAudioPlayer(contentsOf: url)
+        player?.volume = 0.35
+        player?.play()
+    }
+}
+
 #endif
