@@ -6,13 +6,17 @@ import SwiftUI
 final class ScreenFeed: ObservableObject, PilotEyes {
     @Published private(set) var isSharing = false
     let choosing = false, mayAsk = false, selectionPending = false, awaitingSelection = false
-    let message = String(localized: "Screen sharing is off")
+    @Published private(set) var message = String(localized: "Screen sharing is off")
     let store = ScreenStore()
     var onUnsettled: ((String) -> Void)?
     var alive: Bool { false }
     var colour: ScreenStore.Colour? { nil }
 
-    func start() {}
+    func start() {
+        // This build has no ScreenCaptureKit (SDK without it), so in-app sharing cannot start.
+        // Say so and point at the working route instead of silently doing nothing.
+        message = "このビルドではアプリ内画面共有は準備中です。画面共有は放送（ブロードキャスト）開始から使ってください。"
+    }
     func stop() async {}
     func want(_ labels: Set<String>) {}
     func latest() -> ScreenReading? { nil }
