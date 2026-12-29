@@ -139,6 +139,15 @@ struct AureaBroadcastShareView: View {
     @State private var frozenData: Data?
     @State private var frozenAt: Date?
     @State private var pendingApprovalHash: String?
+    // Numbered-pin guidance: on-device OCR elements of
+    // the shared frame, circled on the preview. Never
+    // sent, never tapped by the app (iOS limit).
+    @State private var guidePins: [AureaScreenGuide.Pin] = []
+    @State private var guideImage: UIImage?
+    @State private var selectedPinNumber: Int?
+    @State private var guideMessage = ""
+    @State private var guideChoices: [String] = []
+    @State private var guideRunning = false
     var close: () -> Void
 
     var body: some View {
@@ -216,7 +225,9 @@ struct AureaBroadcastShareView: View {
                     .accessibilityIdentifier(
                         "broadcast-emergency-stop")
                 }
-                if let frame = state.frame {
+                if let guideImage, !guidePins.isEmpty {
+                    pinnedFrame(guideImage)
+                } else if let frame = state.frame {
                     frame.resizable().scaledToFit()
                         .frame(maxWidth: 260, maxHeight: 260)
                         .clipShape(RoundedRectangle(
@@ -238,6 +249,61 @@ struct AureaBroadcastShareView: View {
                     .foregroundStyle(Theme.ink2)
                     .accessibilityIdentifier(
                         "broadcast-capability-note")
+                Divider()
+                Text(AureaScreenGuide.title)
+                    .font(.headline)
+                    .foregroundStyle(Theme.ink)
+                Text(AureaScreenGuide.note)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink2)
+                Button(guideRunning ? "画面を読んでいます…"
+                       : "番号ピンで案内する") {
+                    Task { await runGuide() }
+                }
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .disabled(guideRunning
+                          || safety.emergencyStopped)
+                .accessibilityIdentifier("broadcast-guide-run")
+                if !guidePins.isEmpty {
+                    ScrollView(.horizontal,
+                               showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(guidePins) { pin in
+                                Button(
+                                    "\(pin.number) \(pin.element.label)"
+                                ) {
+                                    selectPin(pin)
+                                }
+                                .frame(minHeight: 44)
+                                .accessibilityIdentifier(
+                                    "broadcast-guide-pin-\(pin.number)")
+                            }
+                        }
+                    }
+                }
+                if !guideMessage.isEmpty {
+                    Text(guideMessage)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Aurea.gold)
+                        .accessibilityIdentifier(
+                            "broadcast-guide-message")
+                }
+                if !guideChoices.isEmpty {
+                    ScrollView(.horizontal,
+                               showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(guideChoices,
+                                    id: \.self) { choice in
+                                Button(choice) {
+                                    choose(choice)
+                                }
+                                .frame(minHeight: 44)
+                                .accessibilityIdentifier(
+                                    "broadcast-guide-choice")
+                            }
+                        }
+                    }
+                }
                 Divider()
                 Text(AureaScreenShareAI.title)
                     .font(.headline)
@@ -409,6 +475,135 @@ struct AureaBroadcastShareView: View {
         frozenData = nil
         frozenAt = nil
         pendingApprovalHash = nil
+        clearGuide()
+    }
+
+    private func clearGuide() {
+        guidePins = []
+        guideImage = nil
+        selectedPinNumber = nil
+        guideChoices = []
+    }
+
+    /// Frame preview with numbered pins circled at the
+    /// OCR positions; the selected pin also gets a box.
+    /// Display size is computed from the image aspect so
+    /// normalized coordinates map without letterboxing.
+    private func pinnedFrame(_ image: UIImage) -> some View {
+        let scale = (image.size.width > 0
+            && image.size.height > 0)
+            ? min(260.0 / image.size.width,
+                  340.0 / image.size.height) : 1
+        let width = image.size.width * scale
+        let height = image.size.height * scale
+        return Image(uiImage: image)
+            .resizable()
+            .frame(width: width, height: height)
+            .overlay {
+                ZStack {
+                    ForEach(guidePins) { pin in
+                        if pin.number == selectedPinNumber {
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(Aurea.gold,
+                                        lineWidth: 3)
+                                .frame(
+                                    width: max(28,
+                                        pin.element.width
+                                            * width),
+                                    height: max(28,
+                                        pin.element.height
+                                            * height))
+                                .position(
+                                    x: pin.element.centerX
+                                        * width,
+                                    y: pin.element.centerY
+                                        * height)
+                        }
+                        Text("\(pin.number)")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 24, height: 24)
+                            .background(
+                                pin.needsApproval
+                                    ? Aurea.warn : Aurea.gold,
+                                in: Circle())
+                            .position(
+                                x: pin.element.centerX * width,
+                                y: pin.element.centerY
+                                    * height)
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .accessibilityIdentifier("broadcast-guide-frame")
+    }
+
+    private func selectPin(_ pin: AureaScreenGuide.Pin) {
+        let guide = AureaScreenGuide.guide(
+            target: pin.element.label, pins: [pin],
+            secretScreen: false,
+            emergencyStopped: safety.emergencyStopped)
+        selectedPinNumber = guide.pin?.number
+        guideMessage = guide.message
+        guideChoices = guide.choices
+    }
+
+    private func choose(_ choice: String) {
+        if choice == "やめる" {
+            selectedPinNumber = nil
+            guideMessage = "やめました。画面はそのままです"
+            guideChoices = AureaScreenGuide.defaultChoices
+            return
+        }
+        if choice == "内容を確認する" {
+            guideMessage = AureaScreenGuide.approvalLabel
+            return
+        }
+        // Next-step choices fill the question box; the
+        // user still taps ask and passes approval.
+        question = choice
+        guideMessage = "質問に入れました。"
+            + "「今の画面をAIに聞く」を押してください"
+    }
+
+    /// On-device only: OCR the shared/frozen frame into
+    /// elements and number the control-like places.
+    /// Secret screen -> frame deleted, no pins, no
+    /// labels shown. Nothing is sent or tapped.
+    private func runGuide() async {
+        guard !guideRunning else { return }
+        if safety.emergencyStopped {
+            clearGuide()
+            guideMessage = AureaScreenGuide.emergencyLabel
+            return
+        }
+        state.refresh()
+        guard let raw = frozenData ?? state.frameData()
+        else {
+            guideMessage = AureaScreenShareAI.Decision
+                .notSharing.label
+            return
+        }
+        guideRunning = true
+        defer { guideRunning = false }
+        let elements = await Self.ocrElements(raw)
+        let text = elements.map { $0.label }
+            .joined(separator: "\n")
+        if AureaScreenShareAI.isSecretScreen(
+            ocrText: text) {
+            purgeFrames()
+            guideMessage = AureaScreenGuide.secretLabel
+            return
+        }
+        guidePins = AureaScreenGuide.pins(from: elements)
+        guideImage = UIImage(data: raw)
+        selectedPinNumber = nil
+        guideChoices = AureaScreenGuide.defaultChoices
+        guideMessage = guidePins.isEmpty
+            ? "押せそうな場所が見つかりませんでした。"
+                + "画面を変えてからもう一度どうぞ"
+            : "番号をタップすると、次の一手を案内します"
+                + "（送りません・タップはあなた自身です）"
     }
 
     /// Gated send: consent (default OFF) -> emergency
@@ -437,13 +632,23 @@ struct AureaBroadcastShareView: View {
         }
         aiSending = true
         defer { aiSending = false }
-        let ocr = await Self.ocrText(raw)
+        let elements = await Self.ocrElements(raw)
+        let ocr = elements.map { $0.label }
+            .joined(separator: "\n")
         let secret = AureaScreenShareAI
             .isSecretScreen(ocrText: ocr)
         if secret {
             state.deleteFrameFile()
             frozenData = nil
             frozenAt = nil
+            clearGuide()
+        } else {
+            // Same frame the user approved: number its
+            // places on-device so the reply can circle
+            // one. Labels never leave the phone here.
+            guidePins = AureaScreenGuide.pins(
+                from: elements)
+            guideImage = UIImage(data: raw)
         }
         let jpeg = Self.shrunkJPEG(raw) ?? raw
         let hash = AureaScreenShareAI.frameHash(jpeg)
@@ -517,6 +722,10 @@ struct AureaBroadcastShareView: View {
                         .lastSentHashKey)
                 aiReply = reply.text
                 aiStatus = "AIの返事です（画面は保存されません）"
+                if let pin = AureaScreenGuide.highlight(
+                    reply: reply.text, pins: guidePins) {
+                    selectPin(pin)
+                }
             } else {
                 aiReply = ""
                 aiStatus = reply.errorLabel
@@ -530,11 +739,21 @@ struct AureaBroadcastShareView: View {
     /// check and then dropped (never stored or sent).
     nonisolated static func ocrText(_ data: Data) async
         -> String {
+        await ocrElements(data).map { $0.label }
+            .joined(separator: "\n")
+    }
+
+    /// On-device OCR with positions for numbered-pin
+    /// guidance. Vision boxes use a bottom-left origin;
+    /// elements use top-left normalized coordinates.
+    /// Labels stay on the phone.
+    nonisolated static func ocrElements(_ data: Data)
+        async -> [AureaScreenGuide.Element] {
         await Task.detached(priority: .userInitiated) {
             guard let source = CGImageSourceCreateWithData(
                     data as CFData, nil),
                   let image = CGImageSourceCreateImageAtIndex(
-                    source, 0, nil) else { return "" }
+                    source, 0, nil) else { return [] }
             let request = VNRecognizeTextRequest()
             // Accurate: this OCR is the secret-screen
             // gate, so missing a password label is the
@@ -545,9 +764,22 @@ struct AureaBroadcastShareView: View {
             let handler = VNImageRequestHandler(
                 cgImage: image, options: [:])
             try? handler.perform([request])
-            return (request.results ?? [])
-                .compactMap { $0.topCandidates(1).first?.string }
-                .joined(separator: "\n")
+            return (request.results ?? []).compactMap {
+                observation in
+                guard let candidate = observation
+                    .topCandidates(1).first else {
+                    return nil
+                }
+                let box = observation.boundingBox
+                return AureaScreenGuide.Element(
+                    label: candidate.string,
+                    x: Double(box.minX),
+                    y: Double(1 - box.maxY),
+                    width: Double(box.width),
+                    height: Double(box.height),
+                    confidence: Double(
+                        candidate.confidence))
+            }
         }.value
     }
 
