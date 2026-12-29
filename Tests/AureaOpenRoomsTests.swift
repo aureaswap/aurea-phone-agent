@@ -91,7 +91,7 @@ expect(!decodedDraft.sample)
 expect(AureaOpenRooms.decodeDraft("") == nil)
 
 let openRoomHubIds = Set(AureaPreparingHub.items.map(\.id))
-expect(openRoomHubIds.contains("open_rooms"))
+expect(!openRoomHubIds.contains("open_rooms"))
 expectEqual(AureaOpenRooms.officialRooms.map(\.name),
     ["AUREA android AI", "AUREA iPhone AI", "AUREA Windows"])
 expect(AureaOpenRooms.officialRooms.allSatisfy { !$0.sample && $0.visibility == .public })

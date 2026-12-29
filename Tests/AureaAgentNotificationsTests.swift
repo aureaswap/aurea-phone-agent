@@ -166,4 +166,4 @@ expectEqual(Notifications.labels["ja"]?.first, "通知一覧")
 let notificationsHubIds =
     Set(AureaPreparingHub.items.map(\.id))
 expect(notificationsHubIds.contains("agent_notifications"))
-expectEqual(AureaPreparingHub.items.count, 44)
+expectEqual(AureaPreparingHub.items.count, 41)

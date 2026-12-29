@@ -102,8 +102,8 @@ expect(AureaUserIdSearch.gateNotice(.readyPreparing)
     .contains("準備中"))
 
 let userIdHubIds = Set(AureaPreparingHub.items.map(\.id))
-expect(userIdHubIds.contains("user_id_search"))
-expectEqual(AureaPreparingHub.items.count, 44)
+expect(!userIdHubIds.contains("user_id_search"))
+expectEqual(AureaPreparingHub.items.count, 41)
 
 // 2026-12-27: ID・電話番号・メールで探す（完全一致）。
 expectEqual(AureaUserIdSearch.searchTitle,

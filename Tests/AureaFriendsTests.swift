@@ -34,7 +34,7 @@ expect(AureaFriends.gateNotice(.readyPreparing)
     .contains("準備中"))
 
 let hubIds = Set(AureaPreparingHub.items.map(\.id))
-expect(hubIds.contains("friends"))
+expect(!hubIds.contains("friends"))
 for item in AureaFriends.plus {
     expect(hubIds.contains(item.id))
 }

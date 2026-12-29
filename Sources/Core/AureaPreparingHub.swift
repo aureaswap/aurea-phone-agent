@@ -1,4 +1,6 @@
-// Preparing hub (2026-12-25): one in-app entrance +
+// Preparing hub (2026-12-25; 2026-12-29 burndown:
+// friends/open_rooms/user_id_search/phone_cleanup
+// removed as live; 41 items, Android parity): one in-app entrance +
 // approval gate for the server receivers that are
 // live in production but not yet verified end-to-end
 // on a real device with a real account. Every entry
@@ -51,12 +53,6 @@ enum AureaPreparingHub {
              statusEndpoint: "/api/preparing/status"),
         Item(id: "special_login",
              label: "特殊なログイン（ウォレット署名）",
-             statusEndpoint: "/api/preparing/status"),
-        Item(id: "friends", label: "友達・メッセージ",
-             statusEndpoint: "/api/preparing/status"),
-        Item(id: "open_rooms", label: "オープンチャット",
-             statusEndpoint: "/api/preparing/status"),
-        Item(id: "user_id_search", label: "ユーザーID・検索",
              statusEndpoint: "/api/preparing/status"),
         Item(id: "agent_coord", label: "相手のAIと調整",
              statusEndpoint: "/api/preparing/status"),
@@ -122,9 +118,6 @@ enum AureaPreparingHub {
              statusEndpoint: "/api/preparing/status"),
         Item(id: "earn_routes",
              label: "自動で貯まる・受け取る導線の一覧",
-             statusEndpoint: "/api/preparing/status"),
-        Item(id: "phone_cleanup",
-             label: "容量クリーンアップ",
              statusEndpoint: "/api/preparing/status"),
         Item(id: "usage_display",
              label: "利用枠・学習・収益の表示",

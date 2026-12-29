@@ -125,5 +125,5 @@ expectEqual(AureaGpuSharing.labels["ja"]?.first,
 
 let gpuHubItem = AureaPreparingHub.item("gpu_sharing")!
 expectEqual(gpuHubItem.label, "みんなのGPU貸し借り市場")
-expectEqual(AureaPreparingHub.items.count, 44)
+expectEqual(AureaPreparingHub.items.count, 41)
 expect(AureaPreparingHub.items.allSatisfy(\.preparing))

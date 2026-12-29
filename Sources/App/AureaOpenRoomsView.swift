@@ -1,7 +1,9 @@
-// オープンチャット（部屋）(preparing) in-app screen.
-// Real wiring is not connected: real rooms are 0,
-// shown rooms are labelled サンプル, a created room
-// is an on-device draft only, and nothing is sent.
+// オープンチャット（部屋）in-app screen.
+// Live card (2026-12-29, Android parity): room_list
+// official 3 rooms + room_join + room_message_send
+// via /api/dive-social, signed-in only. Below,
+// sample rooms stay labelled サンプル and a created
+// room is an on-device draft only (準備中).
 import SwiftUI
 
 struct AureaOpenRoomsView: View {
@@ -34,6 +36,14 @@ struct AureaOpenRoomsView: View {
     @State private var composer = ""
     @State private var messageSounds: Bool =
         AureaMessageSounds.enabled
+    @State private var liveStatus =
+        "「公式部屋を読み込む」で実データを取得します。"
+        + "未ログインの間は部屋名だけ表示します。"
+    @State private var liveRooms:
+        [(id: String, name: String, desc: String)] = []
+    @State private var liveRoomId = ""
+    @State private var liveRoomName = ""
+    @State private var liveBody = ""
 
     private var allRooms: [AureaOpenRooms.Room] {
         AureaOpenRooms.officialRooms + AureaOpenRooms.sampleRooms + [draft].compactMap { $0 }
@@ -76,6 +86,7 @@ struct AureaOpenRoomsView: View {
                         .font(.system(size: 13))
                         .foregroundStyle(Aurea.muted)
 
+                    liveSection
                     listSection
                     roomSection
                     createSection
@@ -101,6 +112,161 @@ struct AureaOpenRoomsView: View {
                 Text(notice ?? "")
             }
         }
+    }
+
+
+    // MARK: - Live dive-social (2026-12-29)
+
+    private var liveSection: some View {
+        section("公式部屋（参加・投稿）") {
+            Text("公式部屋は3つです。参加と投稿にはログインが必要です。")
+                .font(.system(size: 13))
+                .foregroundStyle(Aurea.muted)
+            Text(emergencyStopped
+                 ? "緊急停止中です。送信しません。"
+                 : liveStatus)
+                .font(.system(size: 14))
+                .foregroundStyle(Aurea.gold)
+            Button("公式部屋を読み込む") {
+                Task { await loadLiveRooms() }
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+            ForEach(liveRooms, id: \.id) { room in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(room.name)
+                            .font(.system(size: 16,
+                                          weight: .semibold))
+                            .foregroundStyle(.white)
+                        Spacer()
+                        Text("公式")
+                            .font(.system(size: 11,
+                                          weight: .bold))
+                            .foregroundStyle(Aurea.gold)
+                    }
+                    Text(room.desc)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Aurea.muted)
+                    Button(liveRoomId == room.id
+                           ? "参加中（投稿先）"
+                           : "参加して投稿先にする") {
+                        Task { await joinLiveRoom(room) }
+                    }
+                    .frame(maxWidth: .infinity,
+                           minHeight: 48)
+                }
+            }
+            Text("投稿先: " + (liveRoomName.isEmpty
+                               ? "未選択" : liveRoomName))
+                .font(.system(size: 14))
+                .foregroundStyle(Aurea.muted)
+            TextField("メッセージ（1000文字まで）",
+                      text: $liveBody)
+                .font(.system(size: 16))
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 12)
+                    .fill(Aurea.navy))
+                .foregroundStyle(.white)
+            Button("公式部屋へ投稿する") {
+                Task { await sendLiveRoom() }
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+        }
+    }
+
+    private func socialError(
+        _ reply: [String: Any]
+    ) -> String? {
+        switch reply["error"] as? String {
+        case nil: return nil
+        case "not_signed_in":
+            return "ログインが必要です。"
+                + "サインインしてから開き直してください。"
+        case "dive_social_preparing":
+            return "実配線は準備中です。"
+        case "room_not_found":
+            return "部屋が見つかりませんでした。"
+        case "invite_required":
+            return "招待制の部屋です。招待が必要です。"
+        case "not_a_member":
+            return "先にこの部屋へ参加してください。"
+        case "invalid_body":
+            return "投稿の内容を確認してください（1〜1000文字）。"
+        case "secret_not_allowed":
+            return "秘密情報らしい内容は投稿できません。"
+        case "profile_required":
+            return "先にユーザーID・検索で自分のIDを決めてください。"
+        case "message_rate_limited", "room_rate_limited":
+            return "操作が多すぎます。少し待ってください。"
+        default:
+            return "できませんでした。時間をおいて試してください。"
+        }
+    }
+
+    private func loadLiveRooms() async {
+        liveStatus = "読み込んでいます…"
+        let reply = await AureaServerClient().diveSocial(
+            ["action": "room_list", "query": "",
+             "category": ""])
+        if let error = socialError(reply) {
+            liveStatus = error
+            return
+        }
+        let rows = reply["rooms"] as? [[String: Any]] ?? []
+        liveRooms = rows.compactMap { row in
+            guard let id = row["id"] as? String,
+                  let name = row["name"] as? String
+            else { return nil }
+            return (id: id, name: name,
+                    desc: row["description"] as? String
+                        ?? "")
+        }
+        liveStatus = liveRooms.isEmpty
+            ? "部屋一覧を取得できませんでした。"
+            : "公式部屋\(liveRooms.count)件を読み込みました。"
+    }
+
+    private func joinLiveRoom(
+        _ room: (id: String, name: String, desc: String)
+    ) async {
+        if emergencyStopped {
+            liveStatus = "緊急停止中です。送信しません。"
+            return
+        }
+        let reply = await AureaServerClient().diveSocial(
+            ["action": "room_join", "room_id": room.id])
+        if let error = socialError(reply) {
+            liveStatus = error
+            return
+        }
+        liveRoomId = room.id
+        liveRoomName = room.name
+        liveStatus = room.name + "に参加しました。"
+    }
+
+    private func sendLiveRoom() async {
+        if emergencyStopped {
+            liveStatus = "緊急停止中です。送信しません。"
+            return
+        }
+        if liveRoomId.isEmpty {
+            liveStatus = "先に公式部屋へ参加してください。"
+            return
+        }
+        if liveBody.isEmpty || liveBody.count > 1000 {
+            liveStatus =
+                "投稿は1〜1000文字で入力してください。"
+            return
+        }
+        let reply = await AureaServerClient().diveSocial(
+            ["action": "room_message_send",
+             "room_id": liveRoomId, "body": liveBody])
+        if let error = socialError(reply) {
+            liveStatus = error
+            return
+        }
+        liveBody = ""
+        liveStatus = liveRoomName + "へ投稿しました。"
     }
 
     private var listSection: some View {
