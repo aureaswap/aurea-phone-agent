@@ -8,12 +8,14 @@ struct SetupActions {
     var openClickTest: () -> Void = {}
     var setUpRest: () -> Void = {}
     var stop: () -> Void = {}
+    var finish: () -> Void = {}
 }
 
 /// The setup checklist, in the order it is done in. While AUREA AI sets the phone up by itself, only the run's
 /// progress shows: the pilot clicks AUREA AI's link to Shortcuts on it, which must be the only one on screen.
 struct SetupView: View {
     @Environment(\.dynamicTypeSize) private var type
+    @ObservedObject var muse: MuseBridge
     let progress: SetupProgress
     var boardName = ""
     @ObservedObject var selfSetup: SelfSetupState

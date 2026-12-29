@@ -269,6 +269,10 @@ struct AureaAgentFleetView: View {
             machineId: target.machineId,
             taskId: target.taskId,
             appEmergencyStopped: emergencyStopped)
+        let peekTitle: String = peek.agentName + " / "
+            + peek.machineLabel + "（"
+            + (peek.kind?.label ?? "") + "）"
+            + (peek.taskTitle.map { " ・ 作業：" + $0 } ?? "")
         return NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -293,13 +297,7 @@ struct AureaAgentFleetView: View {
                             .font(.system(size: 14))
                             .foregroundStyle(Aurea.muted)
                     } else {
-                        Text(peek.agentName + " / "
-                             + peek.machineLabel + "（"
-                             + (peek.kind?.label ?? "")
-                             + "）"
-                             + (peek.taskTitle.map {
-                                 " ・ 作業：" + $0
-                             } ?? ""))
+                        Text(peekTitle)
                             .font(.system(
                                 size: 15, weight: .bold))
                             .foregroundStyle(.white)
