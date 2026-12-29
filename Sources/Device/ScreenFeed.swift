@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Henry Yuan. Licensed under the MIT License; see THIRD_PARTY_NOTICES.md.
 
 // ScreenCaptureKit is absent from the simulator SDK; SimulatorScreenFeed.swift stands in there.
-#if !targetEnvironment(simulator)
+#if !targetEnvironment(simulator) && canImport(ScreenCaptureKit)
 import Combine
 import CoreGraphics
 import CoreImage

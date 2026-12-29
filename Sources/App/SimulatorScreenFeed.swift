@@ -1,4 +1,4 @@
-#if targetEnvironment(simulator) && !LAB_PAD
+#if (targetEnvironment(simulator) || !canImport(ScreenCaptureKit)) && !LAB_PAD
 import SwiftUI
 
 // ScreenCaptureKit is absent from the iOS simulator SDK. Never report a usable frame or permit input.
