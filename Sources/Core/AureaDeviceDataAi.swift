@@ -479,8 +479,8 @@ enum AureaDeviceDataAi {
         }
         out.append("次の一手:")
         out += a.nextSteps.map {
-            "・\($0.text)［\($0.needsApproval
-                ? "承認が必要" : "承認不要")］"
+            "・" + $0.text + "［" + ($0.needsApproval
+                ? "承認が必要" : "承認不要") + "］"
         }
         return out
     }

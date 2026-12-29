@@ -238,8 +238,8 @@ struct AureaImprove7View: View {
                     .accessibilityIdentifier(
                         "improve7-save-memo")
                 ForEach(offlineItems) { item in
-                    Text("・[\(item.kind == "memo"
-                        ? "メモ" : "リマインダー")] "
+                    Text("・[" + (item.kind == "memo"
+                        ? "メモ" : "リマインダー") + "] "
                         + item.text
                         + (item.synced
                             ? "" : "（未同期）"))
