@@ -84,16 +84,21 @@ enum AureaMorningHelpers {
     static func morningLines(_ input: MorningInput)
         -> [String] {
         func clean(_ items: [String]) -> [String] {
-            items.map {
-                $0.split(whereSeparator: \.isWhitespace)
-                    .joined(separator: " ")
-            }.filter { !$0.isEmpty }
-                .map {
-                    $0.count > 80
-                        ? String($0.prefix(80)) + "…"
-                        : $0
+            var out: [String] = []
+            for item in items {
+                let parts: [Substring] =
+                    item.split(whereSeparator: \.isWhitespace)
+                let joined: String =
+                    parts.joined(separator: " ")
+                if joined.isEmpty { continue }
+                if joined.count > 80 {
+                    out.append(String(joined.prefix(80)) + "…")
+                } else {
+                    out.append(joined)
                 }
-                .prefix(10).map { $0 }
+                if out.count >= 10 { break }
+            }
+            return out
         }
         let plans = input.plans.map(clean)
         let todos = input.todos.map(clean)
