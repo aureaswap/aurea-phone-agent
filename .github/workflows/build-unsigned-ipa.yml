@@ -43,9 +43,10 @@ jobs:
 
       - name: Build unsigned app
         run: |
-          set -o pipefail
           SCHEME="$(xcodebuild -list -project AdvPilot.xcodeproj | awk '/Schemes:/{flag=1;next} flag && NF {print $1; exit}')"
           echo "Scheme: $SCHEME"
+          set +e
+          set -o pipefail
           xcodebuild build \
             -project AdvPilot.xcodeproj \
             -scheme "$SCHEME" \
@@ -57,8 +58,8 @@ jobs:
             CODE_SIGN_IDENTITY="" 2>&1 | tee build.log
           BUILD_STATUS=${PIPESTATUS[0]}
           if [ "$BUILD_STATUS" -ne 0 ]; then
-            grep -E "error:|warning: .*\.swift|BUILD FAILED|The following build commands failed" build.log | head -n 40 | while IFS= read -r line; do echo "::error::$line"; done
-            { echo "## Build errors"; echo '```'; grep -E "error:|BUILD FAILED" build.log | head -n 80; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            grep -E "error:|fatal error|BUILD FAILED|The following build commands failed|actool|ibtool|Command .* failed" build.log | head -n 40 | while IFS= read -r line; do echo "::error::$line"; done
+            { echo "## Build errors"; echo '```'; grep -E "error:|fatal error|BUILD FAILED|The following build commands failed" build.log | head -n 80; echo '--- tail ---'; tail -n 60 build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
           exit "$BUILD_STATUS"
 
