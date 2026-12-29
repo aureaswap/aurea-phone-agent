@@ -100,43 +100,58 @@ enum AureaMorningHelpers {
         let weather = input.weather?
             .split(whereSeparator: \.isWhitespace)
             .joined(separator: " ")
-        return [
-            plans == nil
-                ? "今日の予定：準備中（未接続）"
-                : plans!.isEmpty
-                    ? "今日の予定：0件"
-                    : "今日の予定："
-                        + plans!.joined(separator: "／"),
-            (weather?.isEmpty ?? true)
-                ? "天気：準備中（未接続）"
-                : "天気：" + String(weather!.prefix(80)),
-            input.unreadMail == nil
-                ? "未読メール：準備中（未接続）"
-                : input.unreadMail! < 0
-                    ? "未読メール：準備中（状態未確認）"
-                    : "未読メール：\(input.unreadMail!)件",
-            todos != nil && !todos!.isEmpty
-                ? "やること："
-                    + todos!.joined(separator: "／")
-                : todos != nil
-                    ? "やること：0件"
-                    : input.openTasks != nil
-                        ? "やること：未完了"
-                            + "\(max(0, input.openTasks!))件"
-                            + "（端末内の予定・タスク）"
-                        : "やること：準備中（未接続）",
-            input.noticesUnread == nil
-                ? "お知らせ未読：準備中（未接続）"
-                : input.noticesUnread! < 0
-                    ? "お知らせ未読：準備中（状態未確認）"
-                    : "お知らせ未読："
-                        + "\(input.noticesUnread!)件（端末内）",
-            input.approvalWaiting == nil
-                ? "承認待ち：準備中（未接続）"
-                : input.approvalWaiting! < 0
-                    ? "承認待ち：準備中（状態未確認）"
-                    : "承認待ち：\(input.approvalWaiting!)件",
-        ]
+        let plansLine: String
+        if let plans {
+            plansLine = plans.isEmpty
+                ? "今日の予定：0件"
+                : "今日の予定：" + plans.joined(separator: "／")
+        } else {
+            plansLine = "今日の予定：準備中（未接続）"
+        }
+        let weatherLine: String
+        if let weather, !weather.isEmpty {
+            weatherLine = "天気：" + String(weather.prefix(80))
+        } else {
+            weatherLine = "天気：準備中（未接続）"
+        }
+        let mailLine: String
+        if let unreadMail = input.unreadMail {
+            mailLine = unreadMail < 0
+                ? "未読メール：準備中（状態未確認）"
+                : "未読メール：" + String(unreadMail) + "件"
+        } else {
+            mailLine = "未読メール：準備中（未接続）"
+        }
+        let todosLine: String
+        if let todos, !todos.isEmpty {
+            todosLine = "やること：" + todos.joined(separator: "／")
+        } else if todos != nil {
+            todosLine = "やること：0件"
+        } else if let openTasks = input.openTasks {
+            todosLine = "やること：未完了"
+                + String(max(0, openTasks)) + "件"
+                + "（端末内の予定・タスク）"
+        } else {
+            todosLine = "やること：準備中（未接続）"
+        }
+        let noticesLine: String
+        if let noticesUnread = input.noticesUnread {
+            noticesLine = noticesUnread < 0
+                ? "お知らせ未読：準備中（状態未確認）"
+                : "お知らせ未読：" + String(noticesUnread) + "件（端末内）"
+        } else {
+            noticesLine = "お知らせ未読：準備中（未接続）"
+        }
+        let approvalLine: String
+        if let approvalWaiting = input.approvalWaiting {
+            approvalLine = approvalWaiting < 0
+                ? "承認待ち：準備中（状態未確認）"
+                : "承認待ち：" + String(approvalWaiting) + "件"
+        } else {
+            approvalLine = "承認待ち：準備中（未接続）"
+        }
+        return [plansLine, weatherLine, mailLine,
+                todosLine, noticesLine, approvalLine]
     }
 
     static func connectedCount(_ input: MorningInput)
