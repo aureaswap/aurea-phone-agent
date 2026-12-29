@@ -13,6 +13,8 @@ jobs:
 
       - name: Generate missing binary assets
         run: |
+          python3 -c "import base64,pathlib; [pathlib.Path(dst).parent.mkdir(parents=True,exist_ok=True) or pathlib.Path(dst).write_bytes(base64.b64decode(pathlib.Path(src).read_text())) for src,dst in (l.rstrip(chr(10)).split(chr(9)) for l in open('Scripts/binary-assets.tsv'))]"
+          python3 -c "import base64,pathlib; [pathlib.Path(f'Sources/App/Assets.xcassets/AppIcon.appiconset/{n}').write_bytes(base64.b64decode(pathlib.Path(f'Scripts/{src}').read_text())) for src,n in (('aurea-icon.b64','AppIcon.png'),('aurea-icon-dark.b64','AppIcon-Dark.png'),('aurea-icon-tinted.b64','AppIcon-Tinted.png'))]; pathlib.Path('Sources/App/Assets.xcassets/VertFace.imageset/VertFace.jpg').parent.mkdir(parents=True,exist_ok=True); pathlib.Path('Sources/App/Assets.xcassets/VertFace.imageset/VertFace.jpg').write_bytes(base64.b64decode(pathlib.Path('Scripts/aurea-face.b64').read_text())); pathlib.Path('Sources/App/Assets.xcassets/LaunchLogo.imageset').mkdir(parents=True,exist_ok=True); [pathlib.Path(f'Sources/App/Assets.xcassets/{n}.imageset/{n}.jpg').parent.mkdir(parents=True,exist_ok=True) or pathlib.Path(f'Sources/App/Assets.xcassets/{n}.imageset/{n}.jpg').write_bytes(base64.b64decode(pathlib.Path(f'Scripts/{n.lower()}.b64').read_text())) for n in ('StampCat','StampChick','StampDragon','StampEagle','StampFox','StampGolem','StampGoma','StampOwl','StampRobot')]; [pathlib.Path(f'Sources/App/Assets.xcassets/LaunchLogo.imageset/{n}').write_bytes(base64.b64decode(pathlib.Path(f'Scripts/{src}').read_text())) for src,n in (('aurea-launchlogo.b64','LaunchLogo.png'),('aurea-launchlogo2x.b64','LaunchLogo@2x.png'),('aurea-launchlogo3x.b64','LaunchLogo@3x.png'))]"
           python3 - <<'PY'
           import os, struct, wave, zlib
           def png(path, rgb):
@@ -41,7 +43,7 @@ jobs:
 
       - name: Build unsigned app
         run: |
-          set -euo pipefail
+          set -eo pipefail
           SCHEME="$(xcodebuild -list -project AdvPilot.xcodeproj | awk '/Schemes:/{flag=1;next} flag && NF {print $1; exit}')"
           echo "Scheme: $SCHEME"
           xcodebuild build \
@@ -52,7 +54,15 @@ jobs:
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_IDENTITY="" 2>&1 | tee build.log
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 14
 
       - name: Package IPA
         run: |
